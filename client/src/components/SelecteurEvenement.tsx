@@ -3,6 +3,7 @@ import { Select } from 'antd';
 import { api } from '../api';
 import type { ResumeEvenementCalendrier } from '../types';
 import { formatLong } from '../lib/projets';
+import { comparerNoms } from '../lib/libelles';
 
 /** Recherche d'un événement du calendrier (séries regroupées) pour le rattacher à un projet ou une demande. */
 export function SelecteurEvenement({
@@ -31,7 +32,9 @@ export function SelecteurEvenement({
 
   const libelle = (e: ResumeEvenementCalendrier) =>
     `${e.nom} — ${formatLong(e.dateDeDebut)}${e.dateDeFin ? ` → ${formatLong(e.dateDeFin)}` : ''}${e.lieu ? ` · ${e.lieu}` : ''}`;
-  const choix = options.map((e) => ({ value: e._id, label: libelle(e) }));
+  // Menu trié par ordre alphabétique, puis par date pour les événements de même nom.
+  const tries = [...options].sort((a, b) => comparerNoms(a.nom, b.nom) || String(a.dateDeDebut).localeCompare(String(b.dateDeDebut)));
+  const choix = tries.map((e) => ({ value: e._id, label: libelle(e) }));
   if (valeur && !options.some((e) => e._id === valeur)) choix.unshift({ value: valeur, label: libelleInitial ?? 'Événement sélectionné' });
 
   return (

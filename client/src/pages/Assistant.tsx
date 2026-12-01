@@ -24,7 +24,7 @@ import {
 import dayjs, { type Dayjs } from "dayjs";
 import { api } from "../api";
 import { lancer } from "../lib/actionStock";
-import { MAJ } from "../lib/libelles";
+import { MAJ, parNom } from "../lib/libelles";
 
 const { Paragraph, Text } = Typography;
 
@@ -602,7 +602,7 @@ function AssistantPrincipal() {
           </select>
           <select value={fEv} onChange={(e) => setFEv(e.target.value)}>
             <option value="">{MAJ("Tous les événements")}</option>
-            {index.evenements.map((e) => (
+            {parNom(index.evenements).map((e) => (
               <option key={e.code} value={e.code}>
                 {MAJ(e.nom)}
               </option>
@@ -1679,7 +1679,7 @@ function FicheDossier({
             aria-label="Événement"
           >
             <option value="">{MAJ("— sans événement —")}</option>
-            {index.evenements.map((e) => (
+            {parNom(index.evenements).map((e) => (
               <option key={e.code} value={e.code}>
                 {MAJ(e.nom)}
               </option>

@@ -23,3 +23,7 @@ Tous les libellés des menus déroulants s'affichent **en capitales**, dans tout
 `MAJ()` de `client/src/lib/libelles.ts` avec une `value` explicite. Ne jamais mettre les données elles-mêmes en
 capitales (les noms d'événements servent aussi de noms de dossiers Outlook et OneDrive).
 
+Les menus déroulants d'**événements** sont triés **par ordre alphabétique** (`parNom()` / `comparerNoms()` de
+`client/src/lib/libelles.ts` : français, sans tenir compte des accents ni de la casse, « 2026 » avant « 2027 »).
+Les tableaux d'événements gardent l'ordre chronologique.
+
