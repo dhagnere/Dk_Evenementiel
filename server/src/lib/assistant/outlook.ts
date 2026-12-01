@@ -25,8 +25,39 @@ export interface ReglagesOutlook {
   demandePar: string;
   /** Lancement immédiat : session ouverte pour la dernière demande. */
   sessionLancee?: string;
-  /** Page de la tâche planifiée (bouton « Exécuter maintenant »), ouverte par le bouton de l'onglet. */
+  /** Page de la tâche planifiée (ancien lancement manuel ; plus utilisée par le bouton). */
   pageTache?: string;
+  /** Avancement de la mise à jour en cours, affiché dans l'onglet Assistant. */
+  progression?: Progression | null;
+}
+
+export type EtapeProgression = 'en attente' | 'démarrage' | 'lecture' | 'terminé' | 'erreur';
+export interface Progression {
+  etape: EtapeProgression;
+  texte: string;
+  fait?: number;
+  total?: number;
+  maj: string;
+}
+
+/** Une mise à jour est-elle en cours (demandée ou en lecture, avec un signe de vie récent) ? */
+export function miseAJourActive(r: ReglagesOutlook, maintenant = Date.now()): boolean {
+  const p = r.progression;
+  if (p && ['en attente', 'démarrage', 'lecture'].includes(p.etape)) {
+    // En attente : la veille passe toutes les 5 minutes aux heures de bureau, la demande peut attendre.
+    const delai = p.etape === 'en attente' ? 24 * 60 : 20;
+    return maintenant - Date.parse(p.maj) < delai * 60_000;
+  }
+  return !!r.demandeLe && maintenant - Date.parse(r.demandeLe) < 15 * 60_000;
+}
+
+/** Note l'avancement de la mise à jour (appelé par la lecture d'Outlook à chaque étape). */
+export async function noterProgression(p: Omit<Progression, 'maj'>, par: string): Promise<ReglagesOutlook> {
+  const r = await lireReglagesOutlook();
+  r.progression = { ...p, maj: new Date().toISOString() };
+  if (p.etape === 'terminé' || p.etape === 'erreur') r.demandeLe = null;
+  await ecrire(r, par);
+  return r;
 }
 
 const DEFAUT: ReglagesOutlook = {
@@ -89,6 +120,15 @@ export interface BilanPassage {
 export async function enregistrerPassage(b: BilanPassage, par: string): Promise<void> {
   const r = await lireReglagesOutlook();
   r.demandeLe = null;
+  r.progression = {
+    etape: 'terminé',
+    texte: `Mise à jour terminée : ${b.examinees} conversation(s) examinée(s), ${b.deposees} déposée(s), ${b.deplaces} rangée(s)${
+      b.pieces ? `, ${b.pieces} pièce(s) jointe(s)` : ''
+    }.`,
+    fait: b.examinees,
+    total: b.examinees,
+    maj: new Date().toISOString(),
+  };
   if (b.rattrapageAtteint && (!r.rattrapageAtteint || b.rattrapageAtteint < r.rattrapageAtteint)) r.rattrapageAtteint = b.rattrapageAtteint;
   if (b.rattrapageTermine) r.rattrapageTermine = true;
   await ecrire(r, par);
@@ -135,15 +175,18 @@ export class LancementImpossible extends Error {}
  */
 export async function lancerMaintenant(par: string): Promise<ReglagesOutlook> {
   const r = await lireReglagesOutlook();
-  if (r.demandeLe && Date.now() - Date.parse(r.demandeLe) < 15 * 60_000)
-    throw new LancementImpossible('Une mise à jour est déjà en cours : son bilan apparaîtra dans « Derniers passages »');
+  if (miseAJourActive(r)) throw new LancementImpossible('Une mise à jour est déjà demandée ou en cours : suivez son avancement ci-dessous');
   if (!lancementImmediatConfigure()) {
-    // Sans déclencheur API : la demande est notée (la lecture la traitera quelle que soit l'heure) et l'onglet
-    // ouvre la page de la tâche, où « Exécuter maintenant » la démarre.
-    if (!r.pageTache) throw new LancementImpossible('Lancement immédiat non configuré : renseignez la page de la tâche dans les réglages');
+    // La demande est notée ; la veille de l'assistant (toutes les 5 minutes aux heures de bureau) la prend en
+    // charge et fait la mise à jour dans le Chrome du chef de service, en notant son avancement.
     r.demandeLe = new Date().toISOString();
     r.demandePar = par;
     r.sessionLancee = '';
+    r.progression = {
+      etape: 'en attente',
+      texte: "Demande enregistrée : la mise à jour démarre dans les 5 minutes (heures de bureau), l'avancement s'affichera ici.",
+      maj: r.demandeLe,
+    };
     await ecrire(r, par);
     return r;
   }
@@ -179,6 +222,7 @@ export async function annulerDemande(par: string): Promise<ReglagesOutlook> {
   const r = await lireReglagesOutlook();
   r.demandeLe = null;
   r.demandePar = '';
+  r.progression = { etape: 'erreur', texte: `Demande annulée par ${par}.`, maj: new Date().toISOString() };
   await ecrire(r, par);
   return r;
 }

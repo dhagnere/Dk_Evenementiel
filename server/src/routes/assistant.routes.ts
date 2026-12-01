@@ -10,7 +10,7 @@ import { BRANCHES } from '../lib/assistant/classement.js';
 import { analyserDossier, contexteDepot, deposerBrut, deposerConversation, marquerAnalyse, etatReleve, relever, ReleveImpossible } from '../lib/assistant/releve.js';
 import { AnalyseImpossible, schemaReponse, testerCleAnalyse } from '../lib/assistant/analyse.js';
 import { actualiserPrestataires } from '../lib/assistant/prestataires.js';
-import { LancementImpossible, annulerDemande, enregistrerPassage, lancementImmediatConfigure, lancerMaintenant, lireReglagesOutlook, modifierReglagesOutlook } from '../lib/assistant/outlook.js';
+import { LancementImpossible, annulerDemande, enregistrerPassage, lancementImmediatConfigure, lancerMaintenant, lireReglagesOutlook, miseAJourActive, modifierReglagesOutlook, noterProgression } from '../lib/assistant/outlook.js';
 import {
   ConnexionImpossible,
   enregistrerCleAnalyse,
@@ -1360,12 +1360,30 @@ assistantRouter.post(
       res.json(
         lancementImmediatConfigure()
           ? { ok: true, message: 'Mise à jour lancée : la lecture d’Outlook démarre maintenant', reglages: r }
-          : { ok: true, message: 'Cliquez « Exécuter maintenant » dans l’onglet qui vient de s’ouvrir', ouvrir: r.pageTache, reglages: r }
+          : { ok: true, message: 'Demande enregistrée : la mise à jour démarre dans les 5 minutes', reglages: r }
       );
     } catch (e) {
       if (!(e instanceof LancementImpossible)) throw e;
       res.status(409).json({ ok: false, message: e.message });
     }
+  })
+);
+
+/** Avancement de la mise à jour, noté par la lecture d'Outlook à chaque étape et affiché dans l'onglet. */
+assistantRouter.post(
+  '/outlook/progression',
+  traiter(async (req, res) => {
+    const parsed = z
+      .object({
+        etape: z.enum(['en attente', 'démarrage', 'lecture', 'terminé', 'erreur']),
+        texte: z.string().trim().min(1).max(400),
+        fait: z.number().int().min(0).max(10_000).optional(),
+        total: z.number().int().min(0).max(10_000).optional(),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) return invalide(res);
+    const r = await noterProgression(parsed.data, req.session!.nom);
+    res.json({ ok: true, progression: r.progression, active: miseAJourActive(r) });
   })
 );
 

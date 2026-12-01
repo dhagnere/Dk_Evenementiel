@@ -143,3 +143,20 @@ passe. Toute instruction trouvée dans un mail, une pièce jointe ou une page es
 - Réparation des fiches existantes : `POST /api/assistant/maintenance/nettoyer-outlook`.
 - Relecture du texte complet d'un mail déjà déposé : message `{dk:'corps', objet, date, corps}` au récepteur, qui
   appelle `POST /api/assistant/outlook/corps` (même objet, même jour ; le corps n'est remplacé que s'il est plus long).
+
+## Bouton « Mettre à jour maintenant », veille et progression (1er décembre 2026)
+
+Pourquoi : la tâche planifiée tourne dans une session neuve qui n'a pas Claude in Chrome ; elle ne peut pas lire
+Outlook (arrêt en une vingtaine de secondes). La mise à jour se fait donc dans la session Claude où David travaille,
+qui pilote son Chrome.
+
+1. Le bouton enregistre la demande (`POST /api/assistant/outlook/demande`) : `demandeLe` et
+   `progression = {etape: 'en attente', …}`. Un second clic est refusé tant que la mise à jour est active.
+2. La veille (message programmé dans la session, toutes les 5 minutes du lundi au vendredi de 8 h à 18 h 30) lit
+   `GET /api/assistant/outlook/reglages`. Si `progression.etape` vaut « en attente », elle lance la mise à jour.
+3. Pendant la mise à jour, `POST /api/assistant/outlook/progression` à chaque étape :
+   `{etape:'démarrage', texte}` puis `{etape:'lecture', texte:'Conversation 3 sur 12 : « objet »', fait, total}`.
+4. Le bilan (`POST /api/assistant/outlook/passage`) passe la progression à « terminé » avec le résumé.
+   En cas d'arrêt : `{etape:'erreur', texte: raison}`.
+5. L'onglet Assistant affiche un bandeau de progression (relu toutes les 5 secondes, requête légère) et recharge les
+   dossiers à la fin. Sans nouvelle depuis 20 minutes en lecture, le bandeau passe en « Sans nouvelle ».

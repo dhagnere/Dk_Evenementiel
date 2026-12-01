@@ -14,7 +14,8 @@ connecté au compte. Si ce Chrome n'est pas joignable, s'arrêter et le signaler
 ## Mise à jour des dossiers
 
 Une mise à jour demandée (« mets à jour l'assistant », bouton « Mettre à jour maintenant ») se fait tout de suite,
-sans délai. Procédure détaillée : `docs/TACHE-LECTURE-OUTLOOK.md`.
+sans délai. Procédure détaillée : `docs/TACHE-LECTURE-OUTLOOK.md`. Le bouton enregistre la demande ; la veille de la
+session la prend en charge et note l'avancement (`POST /api/assistant/outlook/progression`) à chaque étape.
 
 ## Menus déroulants
 

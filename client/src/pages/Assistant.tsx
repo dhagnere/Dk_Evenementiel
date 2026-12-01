@@ -388,14 +388,27 @@ function AssistantPrincipal() {
   const charger = () => api.get<Index>("/assistant/index").then(recevoir);
   // Tant qu'une mise à jour est en cours, l'état est relu toutes les 20 secondes : le bouton s'arrête de
   // tourner dès que le bilan arrive ou que la demande est annulée (depuis un autre onglet ou un autre poste).
-  const demandeLeCourante = index?.releve.outlook.demandeLe ?? null;
+  // Pendant une mise à jour, l'avancement est relu toutes les 5 secondes (réglages seulement, requête légère) ;
+  // les dossiers sont rechargés quand elle se termine.
+  const [suivi, setSuivi] = useState<ReglagesOutlook | null>(null);
+  const oCourant = suivi ?? index?.releve.outlook ?? null;
+  const enCours = !!oCourant && demandeEnCours(oCourant);
   useEffect(() => {
-    if (!demandeLeCourante) return;
+    if (!enCours) return;
     const minuterie = window.setInterval(() => {
-      api.get<Index>("/assistant/index").then(recevoir).catch(() => undefined);
-    }, 20_000);
+      api
+        .get<{ reglages: ReglagesOutlook }>("/assistant/outlook/reglages")
+        .then((r) => {
+          setSuivi(r.reglages);
+          if (!demandeEnCours(r.reglages)) {
+            setSuivi(null);
+            charger();
+          }
+        })
+        .catch(() => undefined);
+    }, 5_000);
     return () => window.clearInterval(minuterie);
-  }, [demandeLeCourante]);
+  }, [enCours]);
   const [parametres, setParametres] = useSearchParams();
   useEffect(() => {
     // Lien depuis l'accueil ou une fiche projet : /admin/assistant?dossier=D12
@@ -466,7 +479,7 @@ function AssistantPrincipal() {
   const ev = (code: string) => index.evenements.find((e) => e.code === code);
   const dernier = index.dernierImport;
   const releve = index.releve;
-  const o = releve.outlook;
+  const o = suivi ?? releve.outlook;
   // Fraîcheur : dernière lecture d'Outlook, sinon dernier import d'index.
   const reference = releve.derniereLectureOutlook ?? dernier?.createdAt;
   const age = reference
@@ -474,18 +487,11 @@ function AssistantPrincipal() {
     : null;
   const releverMaintenant = async () => {
     setReleveEnCours(true);
-    // Sans déclencheur API, la page de la tâche s'ouvre pour « Exécuter maintenant » : l'onglet est ouvert
-    // dans le geste du clic, sinon le navigateur le bloque.
-    const fenetre = !releve.lancementImmediat && o.pageTache ? window.open("about:blank", "_blank") : null;
     try {
-      const reponse = await api.post<{ ok: boolean; message?: string; ouvrir?: string }>("/assistant/outlook/demande", {});
-      if (fenetre) {
-        if (reponse.ouvrir) fenetre.location.href = reponse.ouvrir;
-        else fenetre.close();
-      }
+      // La demande est enregistrée ; la veille de l'assistant la prend en charge et note son avancement.
+      const reponse = await api.post<{ ok: boolean; message?: string }>("/assistant/outlook/demande", {});
       if (await lancer(Promise.resolve(reponse))) await charger();
     } catch (e) {
-      fenetre?.close();
       await lancer(Promise.reject(e));
     } finally {
       setReleveEnCours(false);
@@ -580,6 +586,18 @@ function AssistantPrincipal() {
           </button>
         </div>
       </header>
+      {o.progression && (demandeEnCours(o) || dayjs().diff(dayjs(o.progression.maj), "minute") < 15) && (
+        <BandeauProgression
+          p={o.progression}
+          actif={demandeEnCours(o)}
+          annuler={async () => {
+            if (await lancer(api.delete("/assistant/outlook/demande"))) {
+              setSuivi(null);
+              charger();
+            }
+          }}
+        />
+      )}
       {age !== null && age > index.joursAvantAlerte && (
         <div className="stale">
           Dernière mise à jour il y a {age} jours : les dossiers ne sont
@@ -2758,13 +2776,72 @@ interface ReglagesOutlook {
   rattrapageTermine: boolean;
   demandeLe: string | null;
   demandePar: string;
+  progression?: Progression | null;
+}
+interface Progression {
+  etape: "en attente" | "démarrage" | "lecture" | "terminé" | "erreur";
+  texte: string;
+  fait?: number;
+  total?: number;
+  maj: string;
 }
 
-/** Lecture lancée il y a moins de 15 minutes et pas encore terminée (au-delà, elle n'a pas abouti). */
-const demandeEnCours = (o: ReglagesOutlook) =>
-  !!o.demandeLe && dayjs().diff(dayjs(o.demandeLe), "minute") < 15;
+/**
+ * Mise à jour demandée ou en cours, avec un signe de vie récent (mêmes règles que le serveur) : en attente,
+ * la demande peut patienter jusqu'au prochain passage de la veille ; en lecture, plus de 20 minutes sans
+ * nouvelle signifie qu'elle s'est interrompue.
+ */
+const demandeEnCours = (o: ReglagesOutlook) => {
+  const p = o.progression;
+  if (p && ["en attente", "démarrage", "lecture"].includes(p.etape))
+    return dayjs().diff(dayjs(p.maj), "minute") < (p.etape === "en attente" ? 24 * 60 : 20);
+  return !!o.demandeLe && dayjs().diff(dayjs(o.demandeLe), "minute") < 15;
+};
 const demandeOubliee = (o: ReglagesOutlook) =>
   !!o.demandeLe && !demandeEnCours(o);
+
+/** Message de progression de la mise à jour, visible en haut de l'onglet. */
+function BandeauProgression({ p, actif, annuler }: { p: Progression; actif: boolean; annuler?: () => void }) {
+  const [, setTic] = useState(0);
+  useEffect(() => {
+    const t = window.setInterval(() => setTic((x) => x + 1), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  const secondes = Math.max(0, dayjs().diff(dayjs(p.maj), "second"));
+  const depuis = secondes < 60 ? `il y a ${secondes} s` : `il y a ${Math.round(secondes / 60)} min`;
+  const pct = p.total ? Math.min(100, Math.round(((p.fait ?? 0) / p.total) * 100)) : null;
+  const libelle: Record<Progression["etape"], string> = {
+    "en attente": "Demande enregistrée",
+    démarrage: "Démarrage",
+    lecture: "Lecture d'Outlook",
+    terminé: "Terminé",
+    erreur: "Interrompu",
+  };
+  const classe = p.etape === "terminé" ? "ok" : p.etape === "erreur" || !actif ? "ko" : "encours";
+  return (
+    <div className={`progression ${classe}`} role="status" aria-live="polite">
+      <div className="ligne">
+        {actif && <SyncOutlined spin />}
+        <b>{!actif && classe === "ko" && p.etape !== "erreur" ? "Sans nouvelle" : libelle[p.etape]}</b>
+        <span className="texte">{p.texte}</span>
+        <span className="muted">{depuis}</span>
+        {actif && annuler && (
+          <button className="lien" onClick={annuler}>
+            annuler
+          </button>
+        )}
+      </div>
+      {pct !== null && (
+        <div className="barre" aria-label={`${p.fait} sur ${p.total}`}>
+          <i style={{ width: `${pct}%` }} />
+          <span>
+            {p.fait} / {p.total}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Avancement du rattrapage, en pourcentage de la période à reprendre (de la date de départ à aujourd'hui). */
 function avancementRattrapage(o: ReglagesOutlook): number | null {
@@ -2991,28 +3068,21 @@ function PanneauMiseAJour({
               )}
               <Text type="secondary">
                 {demandeEnCours(o)
-                  ? `Lancée à ${dayjs(o.demandeLe).format("HH:mm")} : le bilan s’affichera dans « Derniers passages »`
+                  ? o.progression?.texte ?? `Demandée à ${dayjs(o.demandeLe).format("HH:mm")}`
                   : o.automatique
                     ? `Prochain passage automatique vers ${dayjs(releve.prochainPassage).format(dayjs(releve.prochainPassage).isSame(dayjs(), "day") ? "HH:mm" : "ddd DD/MM à HH:mm")}`
                     : "La lecture démarre dès le clic"}
               </Text>
             </Space>
-            {!releve.lancementImmediat && !o.pageTache && (
-              <div className="note">
-                Lancement immédiat pas encore activé : renseignez ci-dessous la page de la tâche planifiée.
-              </div>
-            )}
-            {!releve.lancementImmediat && o.pageTache && (
-              <div className="muted petit" style={{ marginTop: 6 }}>
-                Le bouton ouvre la page de la tâche : cliquez-y « Exécuter maintenant ».
-              </div>
-            )}
+            <div className="muted petit" style={{ marginTop: 6 }}>
+              Le bouton enregistre la demande : la veille de l'assistant la prend en charge dans les 5 minutes
+              (du lundi au vendredi, de 8 h à 18 h 30) et l'avancement s'affiche en haut de l'onglet.
+            </div>
             {demandeOubliee(o) && (
               <div className="note">
-                La mise à jour lancée le {dayjs(o.demandeLe).format("DD/MM à HH:mm")} n'a
-                pas abouti : le poste du chef de service était
-                peut-être éteint, Chrome fermé ou la session Outlook expirée.
-                Vous pouvez relancer.
+                La mise à jour demandée le {dayjs(o.demandeLe).format("DD/MM à HH:mm")} n'a
+                pas abouti : le poste du chef de service était peut-être éteint, Chrome fermé
+                ou la session Outlook expirée. Vous pouvez la relancer.
               </div>
             )}
             <div className="muted petit" style={{ marginTop: 8 }}>
@@ -3180,6 +3250,14 @@ const CSS = `
 .asst .kpi.alert b{color:#ffb4a8}
 .asst .kpi.copil b{color:#ffd88a}
 .asst .btn.primaire{background:var(--sea);color:#fff}
+.asst .progression{margin:10px 0;padding:8px 12px;border-radius:6px;border:1px solid #c9d8e6;background:#f2f7fb}
+.asst .progression.ok{border-color:#bfe0cc;background:#eef8f2}
+.asst .progression.ko{border-color:#f0c8bf;background:#fdf3f1}
+.asst .progression .ligne{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.asst .progression .texte{flex:1;min-width:200px}
+.asst .progression .barre{position:relative;height:16px;margin-top:6px;background:#dfe8f0;border-radius:8px;overflow:hidden}
+.asst .progression .barre i{position:absolute;inset:0 auto 0 0;background:var(--sea);transition:width .6s}
+.asst .progression .barre span{position:relative;font-size:11px;padding-left:8px;line-height:16px;color:#0b2a44}
 .asst .maj{border:1px solid rgba(255,255,255,.6);background:#fff;color:var(--navy);border-radius:6px;padding:6px 14px;font:inherit;font-weight:600;cursor:pointer}
 .asst .maj:hover{background:#e9f2f6}
 .asst .stale .btn.petit{padding:2px 10px;font-size:12px;margin-left:6px;border-color:#8a2a21;color:#8a2a21}
