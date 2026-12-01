@@ -44,7 +44,7 @@ export interface Progression {
 export function miseAJourActive(r: ReglagesOutlook, maintenant = Date.now()): boolean {
   const p = r.progression;
   if (p && ['en attente', 'démarrage', 'lecture'].includes(p.etape)) {
-    // En attente : la veille passe toutes les 5 minutes aux heures de bureau, la demande peut attendre.
+    // En attente : la demande patiente jusqu'à « mets à jour l'assistant » dans Claude.
     const delai = p.etape === 'en attente' ? 24 * 60 : 20;
     return maintenant - Date.parse(p.maj) < delai * 60_000;
   }
@@ -177,14 +177,14 @@ export async function lancerMaintenant(par: string): Promise<ReglagesOutlook> {
   const r = await lireReglagesOutlook();
   if (miseAJourActive(r)) throw new LancementImpossible('Une mise à jour est déjà demandée ou en cours : suivez son avancement ci-dessous');
   if (!lancementImmediatConfigure()) {
-    // La demande est notée ; la veille de l'assistant (toutes les 5 minutes aux heures de bureau) la prend en
-    // charge et fait la mise à jour dans le Chrome du chef de service, en notant son avancement.
+    // La demande est notée ; elle est traitée quand le chef de service demande « mets à jour l'assistant » dans
+    // sa session Claude (pas de veille automatique), qui note alors son avancement.
     r.demandeLe = new Date().toISOString();
     r.demandePar = par;
     r.sessionLancee = '';
     r.progression = {
       etape: 'en attente',
-      texte: "Demande enregistrée : la mise à jour démarre dans les 5 minutes (heures de bureau), l'avancement s'affichera ici.",
+      texte: "Demande enregistrée : elle sera traitée à votre prochaine demande « mets à jour l'assistant » dans Claude ; l'avancement s'affichera ici.",
       maj: r.demandeLe,
     };
     await ecrire(r, par);

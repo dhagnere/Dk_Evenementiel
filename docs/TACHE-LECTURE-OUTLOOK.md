@@ -152,8 +152,8 @@ qui pilote son Chrome.
 
 1. Le bouton enregistre la demande (`POST /api/assistant/outlook/demande`) : `demandeLe` et
    `progression = {etape: 'en attente', …}`. Un second clic est refusé tant que la mise à jour est active.
-2. La veille (message programmé dans la session, toutes les 5 minutes du lundi au vendredi de 8 h à 18 h 30) lit
-   `GET /api/assistant/outlook/reglages`. Si `progression.etape` vaut « en attente », elle lance la mise à jour.
+2. Pas de veille automatique (décision de David, 01/12 13 h 20) : la mise à jour est lancée quand David dit
+   « mets à jour l'assistant » dans sa session Claude. Celle-ci commence par lire `GET /api/assistant/outlook/reglages`.
 3. Pendant la mise à jour, `POST /api/assistant/outlook/progression` à chaque étape :
    `{etape:'démarrage', texte}` puis `{etape:'lecture', texte:'Conversation 3 sur 12 : « objet »', fait, total}`.
 4. Le bilan (`POST /api/assistant/outlook/passage`) passe la progression à « terminé » avec le résumé.

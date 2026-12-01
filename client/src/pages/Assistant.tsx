@@ -488,7 +488,7 @@ function AssistantPrincipal() {
   const releverMaintenant = async () => {
     setReleveEnCours(true);
     try {
-      // La demande est enregistrée ; la veille de l'assistant la prend en charge et note son avancement.
+      // La demande est enregistrée ; elle est traitée à « mets à jour l'assistant » dans Claude, qui note l'avancement.
       const reponse = await api.post<{ ok: boolean; message?: string }>("/assistant/outlook/demande", {});
       if (await lancer(Promise.resolve(reponse))) await charger();
     } catch (e) {
@@ -2792,6 +2792,7 @@ interface Progression {
  * nouvelle signifie qu'elle s'est interrompue.
  */
 const demandeEnCours = (o: ReglagesOutlook) => {
+  // « En attente » : la demande patiente jusqu'à « mets à jour l'assistant » dans Claude.
   const p = o.progression;
   if (p && ["en attente", "démarrage", "lecture"].includes(p.etape))
     return dayjs().diff(dayjs(p.maj), "minute") < (p.etape === "en attente" ? 24 * 60 : 20);
@@ -3075,8 +3076,8 @@ function PanneauMiseAJour({
               </Text>
             </Space>
             <div className="muted petit" style={{ marginTop: 6 }}>
-              Le bouton enregistre la demande : la veille de l'assistant la prend en charge dans les 5 minutes
-              (du lundi au vendredi, de 8 h à 18 h 30) et l'avancement s'affiche en haut de l'onglet.
+              Le bouton enregistre la demande. Elle est traitée dès que vous dites « mets à jour l'assistant » dans
+              Claude ; l'avancement s'affiche alors en haut de l'onglet.
             </div>
             {demandeOubliee(o) && (
               <div className="note">
