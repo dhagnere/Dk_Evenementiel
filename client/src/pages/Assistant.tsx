@@ -75,6 +75,8 @@ interface Fiche {
   dernier_mail?: string;
   /** 'brut' : repris en masse, classé par règles, pas encore lu en détail. Absent ou 'analysé' : lu. */
   niveau?: string;
+  /** Dernier changement de niveau (brut → analysé, ou retour). */
+  niveau_maj?: { le: string; par: string; mode: string };
   /** Fiche annulée : retirée des listes, rétablissable. */
   annulation?: { le: string; par: string; motif?: string; statutAvant?: string };
 }
@@ -1731,6 +1733,9 @@ function FicheDossier({
   const f = dossier.donnees;
   const s = statutDe(dossier);
 
+  const niveau = async (analyse: boolean) => {
+    if (await lancer(api.post(`/assistant/dossiers/${dossier.code}/analyse-faite`, { analyse }))) recharger();
+  };
   const annuler = async () => {
     if (await lancer(api.post(`/assistant/dossiers/${dossier.code}/annuler`, { motif: motifAnnulation.trim() }))) {
       setMotifAnnulation("");
@@ -1810,7 +1815,22 @@ function FicheDossier({
           <span>{dossier.code}</span>
           <span>Priorité {f.priorite.toLowerCase()}</span>
           {dossier.source === "releve" && <span>· ouvert automatiquement</span>}
-          {f.niveau === "brut" && <span className="tag brut">brut, à analyser</span>}
+          {f.niveau === "brut" && (
+            <>
+              <span className="tag brut">brut, à analyser</span>
+              <button className="lien" onClick={() => niveau(true)} title="Retire l'étiquette « brut » et sort la fiche du compteur « À analyser »">
+                marquer comme analysé
+              </button>
+            </>
+          )}
+          {f.niveau === "analysé" && f.niveau_maj && (
+            <span className="muted" title={`Analysé le ${dayjs(f.niveau_maj.le).format("DD/MM/YYYY à HH:mm")} (${f.niveau_maj.par})`}>
+              · analysé{" "}
+              <button className="lien" onClick={() => niveau(false)}>
+                remettre à analyser
+              </button>
+            </span>
+          )}
         </div>
         <h2>{f.titre}</h2>
         <div className="meta">

@@ -7,7 +7,7 @@ import { aujourdhui } from '../lib/projets.js';
 import { creerProjet, ErreurMetier, jalonDuDecalage, schemaInfos } from './projets.routes.js';
 import { mots, nettoyerTexteOutlook, resumeDe } from '../lib/assistant/texte.js';
 import { BRANCHES } from '../lib/assistant/classement.js';
-import { analyserDossier, contexteDepot, deposerBrut, deposerConversation, etatReleve, relever, ReleveImpossible } from '../lib/assistant/releve.js';
+import { analyserDossier, contexteDepot, deposerBrut, deposerConversation, marquerAnalyse, etatReleve, relever, ReleveImpossible } from '../lib/assistant/releve.js';
 import { AnalyseImpossible, schemaReponse, testerCleAnalyse } from '../lib/assistant/analyse.js';
 import { actualiserPrestataires } from '../lib/assistant/prestataires.js';
 import { LancementImpossible, annulerDemande, enregistrerPassage, lancementImmediatConfigure, lancerMaintenant, lireReglagesOutlook, modifierReglagesOutlook } from '../lib/assistant/outlook.js';
@@ -535,6 +535,8 @@ assistantRouter.put(
     const vide = c.statut === undefined && c.note === undefined;
     const corrections = vide ? {} : { ...c, maj: new Date().toISOString(), par: req.session!.nom };
     await executer('UPDATE assistant_dossiers SET corrections = $2, updated_at = now() WHERE code = $1', [d.code, JSON.stringify(corrections)]);
+    // Choisir un statut, c'est avoir relu la fiche : elle n'est plus « brute ».
+    if (typeof parsed.data.statut === 'string') await marquerAnalyse(d.code, req.session!.nom, 'manuel');
     res.json({ ok: true, message: 'Enregistré', corrections });
   })
 );
@@ -696,7 +698,22 @@ assistantRouter.put(
       [d.code, ...colonnes.map((c) => maj[c]), JSON.stringify(donnees)]
     );
     await consigner(identiteDeRequete(req), 'assistant_reclassement', d.code, parsed.data);
-    res.json({ ok: true, message: 'Dossier reclassé' });
+    // Rattacher une fiche à un événement ou une branche, c'est l'avoir relue : elle n'est plus « brute ».
+    const releve = (evenement !== undefined || branche !== undefined) && (await marquerAnalyse(d.code, req.session!.nom, 'manuel'));
+    res.json({ ok: true, message: releve ? 'Dossier reclassé et marqué comme analysé' : 'Dossier reclassé' });
+  })
+);
+
+/** Marque une fiche comme analysée (l'étiquette « brut » disparaît) ou la remet à analyser. */
+assistantRouter.post(
+  '/dossiers/:code/analyse-faite',
+  traiter(async (req, res) => {
+    const parsed = z.object({ analyse: z.boolean().default(true) }).safeParse(req.body ?? {});
+    if (!parsed.success) return invalide(res);
+    const ok = await marquerAnalyse(req.params.code, req.session!.nom, 'manuel', parsed.data.analyse);
+    if (!ok) throw new ErreurMetier(parsed.data.analyse ? "Cette fiche n'est pas à analyser" : 'Cette fiche ne peut pas être remise à analyser');
+    await consigner(identiteDeRequete(req), 'assistant_analyse_manuelle', req.params.code, parsed.data);
+    res.json({ ok: true, message: parsed.data.analyse ? 'Fiche marquée comme analysée' : 'Fiche remise à analyser' });
   })
 );
 

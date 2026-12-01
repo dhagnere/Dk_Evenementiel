@@ -333,3 +333,11 @@ dans le même dossier. Le bilan prend toute sa valeur une fois l'année 2026 rep
 - Filtre actif : bouton « Ordre du jour COPIL » → dossiers regroupés par événement (ordre alphabétique, « Sans
   événement » en dernier), avec demandeur, branche, prochaine échéance, note et résumé. « Copier le texte » (à coller
   dans un mail) ou « Imprimer » (une ligne « Décision : … » par dossier pour la prise de notes en séance).
+
+## Fin de l'étiquette « brut » (décembre 2026)
+
+Un dossier « brut » passe à « analysé » (étiquette retirée, sorti du compteur « À analyser ») :
+- automatiquement après une analyse (bouton d'analyse, analyse en série, lecture détaillée depuis Outlook) ;
+- quand le chef de service le rattache à un événement ou à une branche, ou lui choisit un statut ;
+- par le lien « marquer comme analysé » de la fiche.
+Le lien « remettre à analyser » annule le changement. Route : `POST /api/assistant/dossiers/:code/analyse-faite` {analyse}.

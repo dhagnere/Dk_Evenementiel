@@ -592,6 +592,11 @@ export async function analyserDossier(code: string): Promise<void> {
     const branche = actuel.branche || a.branche || '';
     donnees.evenement = evenement;
     donnees.branche = branche;
+    // Analysé : l'étiquette « brut » tombe et le dossier sort du compteur « À analyser ».
+    if (donnees.niveau === 'brut') {
+      donnees.niveau = 'analysé';
+      donnees.niveau_maj = { le: new Date().toISOString(), par: "analyse de l'assistant", mode: 'automatique' };
+    }
     await executer(
       'UPDATE assistant_dossiers SET donnees = $2, evenement_code = $3, branche = $4, titre = $5, priorite = $6, updated_at = now() WHERE code = $1',
       [code, JSON.stringify(donnees), evenement, branche, String(donnees.titre ?? ''), String(donnees.priorite ?? 'Normale')],
@@ -649,7 +654,7 @@ export async function deposerConversation(c: ConversationDeposee, par: string): 
   void par;
   const code = await enregistrer(t, '', ctx, dossiers, bilan, conf.adresse, c.analyse);
   // Une conversation lue et analysée fait passer son dossier au niveau « analysé ».
-  if (code) await executer(`UPDATE assistant_dossiers SET donnees = jsonb_set(donnees, '{niveau}', '"analysé"') WHERE code = $1`, [code]);
+  if (code) await marquerAnalyse(code, 'lecture détaillée', 'automatique');
   return { dossier: code, bilan };
 }
 
@@ -759,3 +764,22 @@ export async function contexteDepot() {
     })),
   };
 }
+
+/**
+ * Passe un dossier « brut » au niveau « analysé » (ou l'y remet avec `analyse = false`) : l'étiquette disparaît
+ * et le dossier sort du compteur « À analyser ». Sans effet sur un dossier qui n'a jamais été brut.
+ */
+export async function marquerAnalyse(code: string, par: string, mode: 'automatique' | 'manuel', analyse = true): Promise<boolean> {
+  const d = await requeteUne<{ donnees: Record<string, unknown> }>('SELECT donnees FROM assistant_dossiers WHERE code = $1', [code]);
+  if (!d) return false;
+  const niveau = d.donnees.niveau;
+  if (analyse ? niveau !== 'brut' : niveau !== 'analysé' || !d.donnees.niveau_maj) return false;
+  const donnees = {
+    ...d.donnees,
+    niveau: analyse ? 'analysé' : 'brut',
+    niveau_maj: { le: new Date().toISOString(), par, mode },
+  };
+  await executer('UPDATE assistant_dossiers SET donnees = $2, updated_at = now() WHERE code = $1', [code, JSON.stringify(donnees)]);
+  return true;
+}
+
