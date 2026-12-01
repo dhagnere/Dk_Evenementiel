@@ -178,6 +178,8 @@ interface Index {
 
 // --- Règles d'affichage reprises de l'application d'origine ----------------------------------------
 
+/** Statut des dossiers à porter au prochain comité de pilotage. */
+const STATUT_COPIL = "COPIL à arbitrer";
 const STATUTS = [
   "À traiter",
   "En attente de réponse",
@@ -370,6 +372,7 @@ function AssistantPrincipal() {
   const [fVig, setFVig] = useState(false);
   const [fBrut, setFBrut] = useState(false);
   const [fAnn, setFAnn] = useState(false);
+  const [ordreDuJour, setOrdreDuJour] = useState(false);
   const [ouvert, setOuvert] = useState<string | null>(null);
   const [miseAJour, setMiseAJour] = useState(false);
   const [releveEnCours, setReleveEnCours] = useState(false);
@@ -488,6 +491,7 @@ function AssistantPrincipal() {
   };
   const ouverts = index.dossiers.filter((d) => statutOuvert(statutDe(d)));
   const aTraiter = index.dossiers.filter((d) => /traiter/.test(statutDe(d)));
+  const aArbitrer = index.dossiers.filter((d) => statutDe(d) === STATUT_COPIL);
   const semaine = index.dossiers.flatMap((d) =>
     (d.donnees.echeances ?? []).filter(
       (e) => e.date && jours(e.date) >= 0 && jours(e.date) <= 7,
@@ -496,8 +500,8 @@ function AssistantPrincipal() {
   const vigilance = index.dossiers.filter(
     (d) => (d.donnees.vigilance ?? []).length > 0,
   );
-  const kpi = (k: "all" | "todo" | "week" | "vig") => {
-    setFSt(k === "todo" ? "À traiter" : "");
+  const kpi = (k: "all" | "todo" | "week" | "vig" | "copil") => {
+    setFSt(k === "todo" ? "À traiter" : k === "copil" ? STATUT_COPIL : "");
     setFVig(k === "vig");
     setVue(k === "week" ? "echeances" : "dossiers");
   };
@@ -553,6 +557,14 @@ function AssistantPrincipal() {
           <div className="kpi" onClick={() => kpi("vig")}>
             <b>{vigilance.length}</b>
             <span>points de vigilance</span>
+          </div>
+          <div
+            className="kpi copil"
+            onClick={() => kpi("copil")}
+            title="Dossiers au statut « COPIL à arbitrer » : cliquez pour les afficher et préparer l'ordre du jour"
+          >
+            <b>{aArbitrer.length}</b>
+            <span>à arbitrer en COPIL</span>
           </div>
           <button
             className="maj"
@@ -654,6 +666,17 @@ function AssistantPrincipal() {
             </label>
           )}
           <span style={{ marginLeft: "auto" }} />
+          {fSt === STATUT_COPIL && aArbitrer.length > 0 && (
+            <button className="btn primaire" onClick={() => setOrdreDuJour(true)}>
+              Ordre du jour COPIL ({aArbitrer.length})
+            </button>
+          )}
+          <OrdreDuJourCopil
+            ouvert={ordreDuJour}
+            fermer={() => setOrdreDuJour(false)}
+            dossiers={aArbitrer}
+            evenements={index.evenements}
+          />
           <button
             className="btn"
             onClick={exporterCorrections}
@@ -1252,6 +1275,131 @@ function VueAnnuaire({
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** Ordre du jour du COPIL : dossiers « COPIL à arbitrer », regroupés par événement, à copier ou imprimer. */
+function OrdreDuJourCopil({
+  ouvert,
+  fermer,
+  dossiers,
+  evenements,
+}: {
+  ouvert: boolean;
+  fermer: () => void;
+  dossiers: Dossier[];
+  evenements: Evenement[];
+}) {
+  const groupes = useMemo(() => {
+    const parCode = new Map<string, Dossier[]>();
+    for (const d of dossiers) {
+      const c = d.donnees.evenement || "";
+      parCode.set(c, [...(parCode.get(c) ?? []), d]);
+    }
+    const nommes = parNom(
+      [...parCode.keys()].filter(Boolean).map((code) => ({ code, nom: evenements.find((e) => e.code === code)?.nom ?? code })),
+    );
+    const liste = nommes.map((e) => ({ titre: e.nom, dossiers: parCode.get(e.code)! }));
+    if (parCode.has("")) liste.push({ titre: "Sans événement", dossiers: parCode.get("")! });
+    return liste;
+  }, [dossiers, evenements]);
+  const ligne = (d: Dossier) => {
+    const f = d.donnees;
+    const n = prochaineEcheance(f);
+    return {
+      titre: `${d.code} – ${f.titre}`,
+      details: [
+        f.demandeur ? `Demandeur : ${f.demandeur}` : "",
+        f.branche ? `Branche : ${f.branche}` : "",
+        n?.date ? `Échéance : ${fdate(n.date)} – ${n.libelle}` : "",
+      ].filter(Boolean),
+      resume: (f.resume ?? "").slice(0, 280),
+      note: d.corrections.note ?? "",
+    };
+  };
+  const jour = dayjs().format("DD/MM/YYYY");
+  const texte = () =>
+    [
+      `ORDRE DU JOUR – COPIL (préparé le ${jour})`,
+      `${dossiers.length} dossier(s) à arbitrer`,
+      "",
+      ...groupes.flatMap((g, i) => [
+        `${i + 1}. ${g.titre.toLocaleUpperCase("fr-FR")}`,
+        ...g.dossiers.flatMap((d) => {
+          const l = ligne(d);
+          return [`   • ${l.titre}`, ...l.details.map((x) => `     ${x}`), ...(l.note ? [`     Note : ${l.note}`] : []), ...(l.resume ? [`     ${l.resume}`] : [])];
+        }),
+        "",
+      ]),
+    ].join("\n");
+  const copier = async () => {
+    try {
+      await navigator.clipboard.writeText(texte());
+      message.success("Ordre du jour copié : collez-le dans votre mail ou votre document");
+    } catch {
+      message.error("Copie impossible : utilisez le bouton Imprimer");
+    }
+  };
+  const imprimer = () => {
+    const echapper = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const corps = groupes
+      .map(
+        (g, i) =>
+          `<h2>${i + 1}. ${echapper(g.titre)}</h2>` +
+          g.dossiers
+            .map((d) => {
+              const l = ligne(d);
+              return `<div class="d"><b>${echapper(l.titre)}</b><div class="m">${l.details.map(echapper).join(" · ")}</div>${
+                l.note ? `<div class="n">Note : ${echapper(l.note)}</div>` : ""
+              }${l.resume ? `<p>${echapper(l.resume)}</p>` : ""}<div class="dec">Décision : ______________________________</div></div>`;
+            })
+            .join(""),
+      )
+      .join("");
+    const w = window.open("", "_blank");
+    if (!w) return void message.error("Le navigateur a bloqué la fenêtre d'impression");
+    w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Ordre du jour COPIL – ${jour}</title>
+<style>body{font:13px/1.45 Inter,Segoe UI,sans-serif;margin:28px;color:#1b2430}h1{font-size:20px;margin:0}h2{font-size:15px;margin:22px 0 6px;border-bottom:1px solid #ccd3da;padding-bottom:3px;text-transform:uppercase}
+.d{margin:8px 0 12px;page-break-inside:avoid}.m{color:#5b6773;font-size:12px}.n{color:#8a6414}p{margin:4px 0}.dec{margin-top:6px;color:#5b6773}.sous{color:#5b6773;margin:4px 0 14px}</style></head>
+<body><h1>Ordre du jour – COPIL</h1><div class="sous">Préparé le ${jour} · ${dossiers.length} dossier(s) à arbitrer</div>${corps}</body></html>`);
+    w.document.close();
+    w.focus();
+    w.print();
+  };
+  return (
+    <Modal
+      open={ouvert}
+      onCancel={fermer}
+      title={`Ordre du jour COPIL – ${dossiers.length} dossier(s) à arbitrer`}
+      width={760}
+      footer={[
+        <Button key="copier" onClick={copier}>
+          Copier le texte
+        </Button>,
+        <Button key="imprimer" type="primary" onClick={imprimer}>
+          Imprimer
+        </Button>,
+      ]}
+    >
+      {groupes.map((g, i) => (
+        <div key={g.titre} style={{ marginBottom: 14 }}>
+          <Typography.Title level={5} style={{ marginBottom: 6 }}>
+            {i + 1}. {g.titre}
+          </Typography.Title>
+          {g.dossiers.map((d) => {
+            const l = ligne(d);
+            return (
+              <div key={d.code} style={{ marginBottom: 10 }}>
+                <b>{l.titre}</b>
+                {l.details.length > 0 && <div className="muted">{l.details.join(" · ")}</div>}
+                {l.note && <div style={{ color: "#8a6414" }}>Note : {l.note}</div>}
+                {l.resume && <div>{l.resume}</div>}
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </Modal>
   );
 }
 
@@ -3010,6 +3158,8 @@ const CSS = `
 .asst .kpi b{display:block;font-size:20px;line-height:1.1}
 .asst .kpi span{font-size:11px;opacity:.85}
 .asst .kpi.alert b{color:#ffb4a8}
+.asst .kpi.copil b{color:#ffd88a}
+.asst .btn.primaire{background:var(--sea);color:#fff}
 .asst .maj{border:1px solid rgba(255,255,255,.6);background:#fff;color:var(--navy);border-radius:6px;padding:6px 14px;font:inherit;font-weight:600;cursor:pointer}
 .asst .maj:hover{background:#e9f2f6}
 .asst .stale .btn.petit{padding:2px 10px;font-size:12px;margin-left:6px;border-color:#8a2a21;color:#8a2a21}

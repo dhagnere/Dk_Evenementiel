@@ -325,3 +325,11 @@ dans le même dossier. Le bilan prend toute sa valeur une fois l'année 2026 rep
   d'avant l'annulation).
 - Routes : `POST /api/assistant/dossiers/:code/annuler` {motif}, `POST /api/assistant/dossiers/:code/retablir`.
 - Une fiche de l'index (D01…) peut être réécrite par un nouvel import d'index.
+
+## Préparer le COPIL (décembre 2026)
+
+- Statuts « COPIL à arbitrer » et « COPIL validé ».
+- Bandeau : compteur « à arbitrer en COPIL » ; un clic filtre la liste sur ce statut.
+- Filtre actif : bouton « Ordre du jour COPIL » → dossiers regroupés par événement (ordre alphabétique, « Sans
+  événement » en dernier), avec demandeur, branche, prochaine échéance, note et résumé. « Copier le texte » (à coller
+  dans un mail) ou « Imprimer » (une ligne « Décision : … » par dossier pour la prise de notes en séance).
