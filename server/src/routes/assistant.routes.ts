@@ -5,7 +5,7 @@ import { requireSuperAdmin } from '../middleware/auth.js';
 import { consigner, identiteDeRequete } from '../lib/journal.js';
 import { aujourdhui } from '../lib/projets.js';
 import { creerProjet, ErreurMetier, jalonDuDecalage, schemaInfos } from './projets.routes.js';
-import { mots } from '../lib/assistant/texte.js';
+import { mots, nettoyerTexteOutlook, resumeDe } from '../lib/assistant/texte.js';
 import { BRANCHES } from '../lib/assistant/classement.js';
 import { analyserDossier, contexteDepot, deposerBrut, deposerConversation, etatReleve, relever, ReleveImpossible } from '../lib/assistant/releve.js';
 import { AnalyseImpossible, schemaReponse, testerCleAnalyse } from '../lib/assistant/analyse.js';
@@ -735,6 +735,90 @@ assistantRouter.post(
     await executer('UPDATE assistant_dossiers SET statut = $2, donnees = $3, updated_at = now() WHERE code = $1', [d.code, statut, JSON.stringify(donnees)]);
     await consigner(identiteDeRequete(req), 'assistant_retablissement', d.code, { statut });
     res.json({ ok: true, message: `Fiche ${d.code} rétablie (${statut})` });
+  })
+);
+
+/** Retire des mails et des résumés les restes de l'interface d'Outlook (icônes, initiales, en-tête). */
+assistantRouter.post(
+  '/maintenance/nettoyer-outlook',
+  traiter(async (req, res) => {
+    const parasite = '[\uE000-\uF8FF]';
+    const bilan = await transaction(async (client) => {
+      const mails = await requete<{ _id: string; objet: string; corps: string }>(
+        `SELECT m.id, m.objet, m.corps FROM assistant_mails m JOIN assistant_dossiers d ON d.code = m.dossier_code
+          WHERE m.corps ~ $1`,
+        [parasite],
+        client
+      );
+      let corps = 0;
+      for (const m of mails) {
+        const net = nettoyerTexteOutlook(m.corps, m.objet);
+        if (net !== m.corps) {
+          await executer('UPDATE assistant_mails SET corps = $2 WHERE id = $1', [m._id, net], client);
+          corps++;
+        }
+      }
+      const dossiers = await requete<LigneDossier>(
+        `SELECT * FROM assistant_dossiers WHERE donnees->>'niveau' = 'brut' OR donnees->>'resume' ~ $1`,
+        [parasite],
+        client
+      );
+      let resumes = 0;
+      for (const d of dossiers) {
+        const donnees = { ...d.donnees } as Record<string, unknown>;
+        let resume = typeof donnees.resume === 'string' ? donnees.resume : '';
+        if (donnees.niveau === 'brut') {
+          // Résumé refait depuis le dernier mail du dossier, une fois nettoyé.
+          const dernier = await requeteUne<{ objet: string; corps: string }>(
+            'SELECT objet, corps FROM assistant_mails WHERE dossier_code = $1 ORDER BY date_envoi DESC NULLS LAST, numero DESC LIMIT 1',
+            [d.code],
+            client
+          );
+          if (dernier) resume = resumeDe(dernier.corps, dernier.objet) || resume;
+        }
+        resume = resumeDe(resume, String(donnees.titre ?? ''));
+        if (resume !== donnees.resume) {
+          donnees.resume = resume;
+          await executer('UPDATE assistant_dossiers SET donnees = $2, updated_at = now() WHERE code = $1', [d.code, JSON.stringify(donnees)], client);
+          resumes++;
+        }
+      }
+      return { corps, resumes };
+    });
+    await consigner(identiteDeRequete(req), 'assistant_maintenance', 'nettoyage Outlook', bilan);
+    res.json({ ok: true, message: `${bilan.corps} mail(s) et ${bilan.resumes} résumé(s) nettoyés`, ...bilan });
+  })
+);
+
+/**
+ * Texte complet d'un mail relu dans Outlook : remplace un corps tronqué (même objet, même jour),
+ * puis refait le résumé du dossier s'il est encore « brut ».
+ */
+assistantRouter.post(
+  '/outlook/corps',
+  traiter(async (req, res) => {
+    const parsed = z.object({ objet: z.string().max(1000), date: z.string().max(40), corps: z.string().max(60_000) }).safeParse(req.body);
+    if (!parsed.success) return invalide(res);
+    const { objet, date, corps } = parsed.data;
+    const jour = date.slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(jour)) return invalide(res, 'Date invalide');
+    const net = nettoyerTexteOutlook(corps.slice(0, 20_000), objet);
+    const mails = await requete<{ _id: string; corps: string; dossierCode: string }>(
+      `SELECT id, corps, dossier_code FROM assistant_mails WHERE objet = $1 AND to_char(date_envoi AT TIME ZONE 'Europe/Paris', 'YYYY-MM-DD') = $2`,
+      [objet, jour]
+    );
+    let maj = 0;
+    for (const m of mails) {
+      if (net.length <= m.corps.length) continue;
+      await executer('UPDATE assistant_mails SET corps = $2 WHERE id = $1', [m._id, net]);
+      maj++;
+      const d = await requeteUne<LigneDossier>('SELECT * FROM assistant_dossiers WHERE code = $1', [m.dossierCode]);
+      if (d && d.donnees.niveau === 'brut') {
+        const donnees = { ...d.donnees, resume: resumeDe(net, objet) };
+        await executer('UPDATE assistant_dossiers SET donnees = $2, updated_at = now() WHERE code = $1', [d.code, JSON.stringify(donnees)]);
+      }
+    }
+    res.json({ ok: true, trouves: mails.length, maj });
   })
 );
 

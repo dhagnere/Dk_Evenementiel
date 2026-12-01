@@ -7,8 +7,8 @@ import { classer, contactsDe, lireConsigne, type Classement, type ContexteClasse
 import { detecterEcheances } from './echeances.js';
 import { nettoyerAnciensMails } from './maintenance.js';
 import { lancementImmediatConfigure, lireReglagesOutlook, prochainPassageOutlook } from './outlook.js';
-import { formatParis, objetDeFil } from './texte.js';
-import { sansSignature, decoderTransfert, empreinteDe, type MailOrigine, type PieceJointe, type Transfert } from './transferts.js';
+import { formatParis, nettoyerTexteOutlook, objetDeFil, resumeDe } from './texte.js';
+import { decoderTransfert, empreinteDe, type MailOrigine, type PieceJointe, type Transfert } from './transferts.js';
 
 /**
  * Mise à jour automatique des dossiers : lecture des nouveaux mails de la messagerie de l'assistant, toutes
@@ -247,7 +247,7 @@ async function enregistrer(
         statut: 'À traiter',
         priorite: consigne.priorite ?? analyse?.priorite ?? 'Normale',
         echeances,
-        resume: dernier.corps.replace(/\s+/g, ' ').slice(0, 500),
+        resume: resumeDe(dernier.corps, dernier.objet),
         actions: [] as string[],
         vigilance: [] as string[],
         pieces_jointes: pieces,
@@ -700,7 +700,8 @@ export async function deposerBrut(convs: ConversationBrute[]): Promise<{
           destinataires: c.destinataires ?? '',
           date,
           objet: c.objet,
-          corps: sansSignature(c.corps.slice(0, 20_000).split('\n'), [c.expediteurNom]).join('\n'),
+          // Texte du volet de lecture : on retire l'interface d'Outlook, sans couper au premier « À : ».
+          corps: nettoyerTexteOutlook(c.corps.slice(0, 20_000), c.objet),
           piecesJointes: [],
           sens: c.sens ?? (service.includes(adresse) ? 'envoyé' : 'reçu'),
           mode: 'direct' as const,

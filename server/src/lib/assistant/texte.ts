@@ -181,3 +181,48 @@ export function lireAdresse(valeur: string): { nom: string; adresse: string } {
   if (!nom) nom = adresse;
   return { nom, adresse };
 }
+
+// --- Texte lu dans le volet de lecture d'Outlook ----------------------------------------------------
+
+/** Icônes de la police d'Outlook (zone à usage privé), espaces invisibles et caractères de remplacement. */
+const PARASITES = /[-​-‏⁠﻿￼�]|[\u{F0000}-\u{FFFFD}]/gu;
+const LIGNES_INTERFACE = [
+  /^r[ée]sume[rz]? cet e-?mail$/i,
+  /^[A-ZÀ-Ý]{1,3}$/, // initiales de l'avatar
+  /^(de|à|a|cc|cci)\s*:?$/i,
+  /^(suivi|externe|interne|important|r[ée]pondre( à tous)?|transf[ée]rer|plus d.actions)$/i,
+  /^(lun|mar|mer|jeu|ven|sam|dim)\.?\s+\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}$/i,
+  /^\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}$/,
+  /^(merci beaucoup ?!?|c.est parfait\.? je vous en remercie\.?|formidable, merci beaucoup\.?)$/i, // réponses suggérées
+  /^\+ ?\d+ autres?$/i,
+];
+
+/**
+ * Nettoie un texte copié du volet de lecture d'Outlook : retire les icônes, les initiales de l'avatar,
+ * les boutons et l'en-tête (objet répété, « À : », date), sans toucher au contenu du message.
+ */
+export function nettoyerTexteOutlook(texte: string, objet = ''): string {
+  const objetNet = objet.replace(PARASITES, '').trim().toLowerCase();
+  const lignes = texte
+    .replace(PARASITES, ' ')
+    .split('\n')
+    .map((l) => l.replace(/[ \t]+/g, ' ').trim());
+  // En-tête du volet (expéditeur, avatar, destinataires) : tout ce qui précède la première ligne de date.
+  const DATE_ENTETE = /^((lun|mar|mer|jeu|ven|sam|dim)\.?\s+)?\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}$/i;
+  const pleines = lignes.filter(Boolean);
+  const iDate = pleines.slice(0, 20).findIndex((l) => DATE_ENTETE.test(l));
+  const corpsSeul = iDate >= 0 ? pleines.slice(iDate + 1) : pleines;
+  const gardees: string[] = [];
+  for (const l of corpsSeul) {
+    if (/^[^.!?:]{2,200};(\s*\+ ?\d+ autres?)?$/i.test(l)) continue; // ligne des destinataires « Nom; Nom; »
+    if (!l) continue;
+    if (objetNet && l.toLowerCase() === objetNet) continue;
+    if (LIGNES_INTERFACE.some((re) => re.test(l))) continue;
+    if (gardees[gardees.length - 1] === l) continue;
+    gardees.push(l);
+  }
+  return gardees.join('\n');
+}
+
+/** Résumé d'affichage : texte nettoyé sur une ligne, 500 caractères au plus. */
+export const resumeDe = (texte: string, objet = '') => nettoyerTexteOutlook(texte, objet).replace(/\s+/g, ' ').slice(0, 500);
