@@ -85,7 +85,7 @@ Réponds UNIQUEMENT par un objet JSON, sans texte autour, avec ces clés :
 - "titre" : titre court et parlant du dossier ;
 - "resume" : résumé factuel du dossier à jour, en intégrant le résumé existant s'il y en a un (5 phrases au plus) ;
 - "priorite" : "Haute", "Normale" ou "Basse" ;
-- "statut" : un de "À traiter", "En attente de réponse", "En attente de validation", "En cours", "Répondu", "Pour information", "Clos" ;
+- "statut" : un de "À traiter", "En attente de réponse", "En attente de validation", "COPIL à arbitrer" (décision renvoyée au comité de pilotage), "COPIL validé" (arbitrée favorablement en COPIL), "En cours", "Répondu", "Pour information", "Clos" ;
 - "echeances" : [{"date": "AAAA-MM-JJ", "libelle": "…"}] dates à tenir, citées dans les mails ou les pièces jointes ;
 - "actions" : actions concrètes à mener par le service ;
 - "vigilance" : points de vigilance (délai court, pièce manquante, contradiction, risque) ;

@@ -182,6 +182,8 @@ const STATUTS = [
   "À traiter",
   "En attente de réponse",
   "En attente de validation",
+  "COPIL à arbitrer",
+  "COPIL validé",
   "En cours",
   "Rendez-vous fixé",
   "Bon de commande émis",
@@ -216,11 +218,11 @@ const classeStatut = (s: string) =>
     ? "st-annule"
     : /traiter/.test(s)
     ? "st-todo"
-    : /attente/i.test(s)
+    : /attente|arbitrer/i.test(s)
       ? "st-wait"
       : /information/.test(s)
         ? "st-info"
-        : /Clos|Répondu|Validé/.test(s)
+        : /Clos|Répondu|Validé/i.test(s)
           ? "st-done"
           : "st-run";
 const statutOuvert = (s: string) => !/Clos|information|Annulé/.test(s);
