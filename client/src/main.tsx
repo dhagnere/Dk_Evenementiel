@@ -6,6 +6,7 @@ import frFR from 'antd/locale/fr_FR';
 import dayjs from 'dayjs';
 import 'dayjs/locale/fr';
 import 'antd/dist/reset.css';
+import './styles/menus-majuscules.css';
 
 dayjs.locale('fr');
 import '@fontsource/inter/latin-400.css';

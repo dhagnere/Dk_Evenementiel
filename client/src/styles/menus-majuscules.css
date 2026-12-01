@@ -1,0 +1,24 @@
+/*
+ * Menus déroulants : libellés toujours en capitales, dans toute l'application.
+ * C'est un choix d'affichage : les valeurs enregistrées (noms d'événements, statuts, branches…) ne changent pas,
+ * ce qui protège les noms de dossiers Outlook et OneDrive. Tout nouveau menu en hérite automatiquement.
+ */
+select,
+select option,
+select optgroup,
+.ant-select-selector,
+.ant-select-selection-item,
+.ant-select-selection-item-content,
+.ant-select-selection-placeholder,
+.ant-select-selection-search-input,
+.ant-select-item,
+.ant-select-item-option-content,
+.ant-select-item-group,
+.ant-select-tree-title,
+.ant-cascader-picker,
+.ant-cascader-menu-item-content,
+.ant-dropdown-menu-item,
+.ant-dropdown-menu-title-content,
+.ant-dropdown-menu-item-group-title {
+  text-transform: uppercase;
+}

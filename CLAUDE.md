@@ -15,3 +15,11 @@ connecté au compte. Si ce Chrome n'est pas joignable, s'arrêter et le signaler
 
 Une mise à jour demandée (« mets à jour l'assistant », bouton « Mettre à jour maintenant ») se fait tout de suite,
 sans délai. Procédure détaillée : `docs/TACHE-LECTURE-OUTLOOK.md`.
+
+## Menus déroulants
+
+Tous les libellés des menus déroulants s'affichent **en capitales**, dans toute l'application :
+`client/src/styles/menus-majuscules.css` (menus antd et `<select>`) et, pour chaque `<option>` native,
+`MAJ()` de `client/src/lib/libelles.ts` avec une `value` explicite. Ne jamais mettre les données elles-mêmes en
+capitales (les noms d'événements servent aussi de noms de dossiers Outlook et OneDrive).
+

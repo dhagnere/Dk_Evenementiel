@@ -24,6 +24,7 @@ import {
 import dayjs, { type Dayjs } from "dayjs";
 import { api } from "../api";
 import { lancer } from "../lib/actionStock";
+import { MAJ } from "../lib/libelles";
 
 const { Paragraph, Text } = Typography;
 
@@ -592,31 +593,35 @@ function AssistantPrincipal() {
             onChange={(e) => setQ(e.target.value)}
           />
           <select value={fMois} onChange={(e) => setFMois(e.target.value)}>
-            <option value="">Tous les mois</option>
+            <option value="">{MAJ("Tous les mois")}</option>
             {mois.map((k) => (
               <option key={k} value={k}>
-                {MOIS[Number(k.slice(5, 7)) - 1]} {k.slice(0, 4)}
+                {MAJ(`${MOIS[Number(k.slice(5, 7)) - 1]} ${k.slice(0, 4)}`)}
               </option>
             ))}
           </select>
           <select value={fEv} onChange={(e) => setFEv(e.target.value)}>
-            <option value="">Tous les événements</option>
+            <option value="">{MAJ("Tous les événements")}</option>
             {index.evenements.map((e) => (
               <option key={e.code} value={e.code}>
-                {e.nom}
+                {MAJ(e.nom)}
               </option>
             ))}
           </select>
           <select value={fBr} onChange={(e) => setFBr(e.target.value)}>
-            <option value="">Toutes les branches</option>
+            <option value="">{MAJ("Toutes les branches")}</option>
             {branches.map((b) => (
-              <option key={b}>{b}</option>
+              <option key={b} value={b}>
+                {MAJ(b)}
+              </option>
             ))}
           </select>
           <select value={fSt} onChange={(e) => setFSt(e.target.value)}>
-            <option value="">Tous les statuts</option>
+            <option value="">{MAJ("Tous les statuts")}</option>
             {STATUTS.map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} value={s}>
+                {MAJ(s)}
+              </option>
             ))}
           </select>
           <label className="row muted">
@@ -1673,13 +1678,13 @@ function FicheDossier({
             }
             aria-label="Événement"
           >
-            <option value="">— sans événement —</option>
+            <option value="">{MAJ("— sans événement —")}</option>
             {index.evenements.map((e) => (
               <option key={e.code} value={e.code}>
-                {e.nom}
+                {MAJ(e.nom)}
               </option>
             ))}
-            <option value="__nouveau">+ Nouvel événement…</option>
+            <option value="__nouveau">{MAJ("+ Nouvel événement…")}</option>
           </select>
           <NouvelEvenement
             ouvert={creationEv}
@@ -1693,10 +1698,12 @@ function FicheDossier({
             onChange={(e) => reclasser({ branche: e.target.value })}
             aria-label="Branche"
           >
-            <option value="">— branche —</option>
+            <option value="">{MAJ("— branche —")}</option>
             {[...new Set([...index.branches, f.branche].filter(Boolean))].map(
               (b) => (
-                <option key={b}>{b}</option>
+                <option key={b} value={b}>
+                  {MAJ(b)}
+                </option>
               ),
             )}
           </select>
@@ -1706,7 +1713,9 @@ function FicheDossier({
             aria-label="Priorité"
           >
             {["Haute", "Normale", "Basse"].map((x) => (
-              <option key={x}>{x}</option>
+              <option key={x} value={x}>
+                {MAJ(x)}
+              </option>
             ))}
           </select>
         </div>
@@ -1749,7 +1758,9 @@ function FicheDossier({
             onChange={(e) => corriger({ statut: e.target.value })}
           >
             {[...new Set([...STATUTS, s])].map((x) => (
-              <option key={x}>{x}</option>
+              <option key={x} value={x}>
+                {MAJ(x)}
+              </option>
             ))}
           </select>
           {dossier.corrections.statut && (
@@ -2033,15 +2044,15 @@ function MailsDuDossier({
                 aria-label="Déplacer le mail"
                 className="deplacer"
               >
-                <option value="">déplacer vers…</option>
-                <option value="nouveau">un nouveau dossier</option>
+                <option value="">{MAJ("Déplacer vers…")}</option>
+                <option value="nouveau">{MAJ("Un nouveau dossier")}</option>
                 {index.dossiers
                   .filter(
                     (d) => d.code !== dossier.code && statutOuvert(statutDe(d)),
                   )
                   .map((d) => (
                     <option key={d.code} value={d.code}>
-                      {d.code} – {d.donnees.titre.slice(0, 60)}
+                      {MAJ(`${d.code} – ${d.donnees.titre.slice(0, 60)}`)}
                     </option>
                   ))}
               </select>
@@ -2644,11 +2655,10 @@ function ReglagesLecture({
           onChange={(e) => setAuto(e.target.value === "auto")}
         >
           <option value="auto">
-            automatiques, toutes les heures en semaine de 8 h à 18 h, et à la
-            demande
+            {MAJ("Automatiques, toutes les heures en semaine de 8 h à 18 h, et à la demande")}
           </option>
           <option value="demande">
-            à la demande seulement (bouton « Mettre à jour maintenant »)
+            {MAJ("À la demande seulement (bouton « Mettre à jour maintenant »)")}
           </option>
         </select>
       </label>
