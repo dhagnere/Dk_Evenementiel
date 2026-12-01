@@ -284,8 +284,25 @@ function ReceptionOutlook() {
   const [fenetre, setFenetre] = useState<Window | null>(null);
   useEffect(() => {
     const ecoute = async (e: MessageEvent) => {
-      if (!ORIGINES_OUTLOOK.includes(e.origin) || !e.data || e.data.dk !== "lot") return;
+      if (!ORIGINES_OUTLOOK.includes(e.origin) || !e.data || !["lot", "corps"].includes(e.data.dk)) return;
       const repondre = (r: unknown) => (e.source as Window | null)?.postMessage({ dk: "reponse", id: e.data.id, ...(r as object) }, e.origin);
+      if (e.data.dk === "corps") {
+        // Relecture : texte complet d'un mail déjà déposé.
+        try {
+          const r = await api.post<{ ok: boolean; trouves: number; maj: number }>("/assistant/outlook/corps", {
+            objet: e.data.objet,
+            date: e.data.date,
+            corps: e.data.corps,
+          });
+          setCompte((c) => ({ ...c, mails: c.mails + 1, nouveaux: c.nouveaux + (r.maj ?? 0) }));
+          setDernier(new Date().toLocaleTimeString("fr-FR"));
+          repondre({ ok: true, trouves: r.trouves, maj: r.maj });
+        } catch (err) {
+          setCompte((c) => ({ ...c, erreurs: c.erreurs + 1 }));
+          repondre({ ok: false, erreur: (err as Error).message });
+        }
+        return;
+      }
       try {
         const r = await api.post<{
           resultats: { dossier: string | null; dossierOutlook: string; nouveaux: number }[];
