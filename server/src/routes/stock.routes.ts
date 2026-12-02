@@ -1204,17 +1204,19 @@ stockRouter.post(
   traiter(async (req, res) => {
     if (!req.file) return invalide(res, 'Aucun fichier reçu');
     const ajouterEmplacements = req.body?.ajouterEmplacements === 'true';
+    // Import forcé : les anomalies sont corrigées d'office et rectifiées ensuite dans l'application.
+    const forcer = req.body?.forcer === 'true';
     let lecture;
     try {
       lecture = lireCsvCatalogue(decoderFichier(req.file.buffer));
     } catch (err) {
       throw new ErreurMetier(`Fichier illisible : ${err instanceof Error ? err.message : 'format inattendu'}`);
     }
-    const analyse = await analyserCatalogue(lecture.lignes, { ajouterEmplacements, ecartes: lecture.ecartes, erreurs: lecture.erreurs });
+    const analyse = await analyserCatalogue(lecture.lignes, { ajouterEmplacements, forcer, ecartes: lecture.ecartes, erreurs: lecture.erreurs });
     // Aperçu limité aux 500 premières lignes pour l'écran ; les totaux portent sur tout le fichier.
     const rapport = { ...analyse, articles: analyse.articles.slice(0, 500) };
     if (req.query.mode !== 'import') return void res.json({ ok: true, rapport });
-    if (analyse.anomalies.length) throw new ErreurMetier(`${analyse.anomalies.length} anomalie(s) : corrigez le fichier avant l'import`);
+    if (analyse.anomalies.length && !forcer) throw new ErreurMetier(`${analyse.anomalies.length} anomalie(s) : corrigez le fichier avant l'import`);
     const crees = await appliquerCatalogue(analyse, {
       source: `Import du catalogue (${req.file.originalname})`,
       auteurId: req.session!.userId,
@@ -1225,7 +1227,9 @@ stockRouter.post(
       existants: analyse.existants.length,
       ecartes: analyse.ecartes.length,
       emplacementsAjoutes: analyse.emplacementsInconnus,
+      ...(forcer ? { importForce: true, anomaliesCorrigees: analyse.anomalies.length } : {}),
     });
-    res.json({ ok: true, message: `${crees} article(s) créé(s)${analyse.existants.length ? `, ${analyse.existants.length} déjà présent(s) laissé(s) tels quels` : ''}.`, rapport });
+    const corriges = forcer && analyse.anomalies.length ? ` ${analyse.articles.filter((a) => a.aVerifier?.length).length} article(s) corrigé(s) d'office, à vérifier dans leur fiche.` : '';
+    res.json({ ok: true, message: `${crees} article(s) créé(s)${analyse.existants.length ? `, ${analyse.existants.length} déjà présent(s) laissé(s) tels quels` : ''}.${corriges}`, rapport });
   })
 );

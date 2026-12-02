@@ -1,9 +1,9 @@
 import { parse } from 'csv-parse/sync';
 import { stringify } from 'csv-stringify/sync';
 import { z } from 'zod';
-import { insererUn, pool, requete, transaction, type Executant } from '../db.js';
+import { executer, insererUn, pool, requete, transaction, type Executant } from '../db.js';
 import { detecterDelimiteur, parseBoolFr } from './csv.js';
-import { creerMouvement, ecrireParametresStock, lireParametresStock, schemaTauxTva, type Article } from './stock.js';
+import { creerMouvement, ecrireParametresStock, lireParametresStock, prochaineReference, schemaTauxTva, type Article } from './stock.js';
 
 /**
  * Reprise d'un catalogue d'articles dans le module Stock, depuis un CSV (écran d'import du
@@ -11,6 +11,9 @@ import { creerMouvement, ecrireParametresStock, lireParametresStock, schemaTauxT
  *
  * Toujours en deux temps : l'analyse contrôle tout le fichier sans rien écrire ; l'application
  * n'est possible que si l'analyse ne relève aucune anomalie, et se fait en une seule transaction.
+ * Exception : l'import forcé (option `forcer`, super-administrateur) importe malgré les anomalies, en
+ * remplaçant chaque valeur inutilisable par une valeur par défaut (voir reparerLigne) ; les anomalies
+ * restent dans le rapport, et le mouvement « Création » de chaque article corrigé d'office les rappelle.
  * Une référence déjà au catalogue est laissée telle quelle : réimporter ne crée pas de doublon.
  *
  * Colonne « prix » : prix d'achat unitaire TTC, qui fixe aussi le PMP de départ. Colonne « pmp » (facultative,
@@ -43,7 +46,11 @@ export interface Anomalie {
 }
 
 export interface Analyse {
-  articles: (LigneArticle & { ligne: number })[];
+  articles: (LigneArticle & { ligne: number; aVerifier?: string[] })[];
+  /** Lignes du fichier prises en compte (hors lignes vides et lignes « Écarter »). */
+  lignesLues: number;
+  /** Import forcé : les anomalies ont été corrigées d'office et n'empêchent plus l'import. */
+  force: boolean;
   anomalies: Anomalie[];
   ecartes: { ligne: number; reference: string }[];
   existants: string[];
@@ -197,15 +204,64 @@ export function lireCsvCatalogue(texte: string): { lignes: { ligne: number; brut
   return { lignes, ecartes, erreurs };
 }
 
+/** Préfixe d'une référence à attribuer à l'import (absente, trop longue ou en double dans le fichier). */
+export const REFERENCE_A_ATTRIBUER = '__auto__';
+
+const texte = (v: unknown, max: number, defaut: string): string => {
+  const t = String(v ?? '').trim();
+  return t === '' ? defaut : t.slice(0, max);
+};
+const entier = (v: unknown, max: number): number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(Math.round(v), max) : 0;
+const montant = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+
+/**
+ * Import forcé : rend une ligne importable coûte que coûte. Chaque valeur inutilisable est remplacée
+ * par une valeur par défaut, à rectifier ensuite dans la fiche de l'article :
+ * libellé « À compléter », famille « À classer », emplacement « À ranger », catégorie Goodies, TVA 20 %,
+ * quantités illisibles à 0, prix illisible → article « à valoriser ». Sans référence utilisable, la
+ * numérotation de l'application en attribue une à l'import.
+ */
+function reparerLigne(brut: Record<string, unknown>, ligne: number): Record<string, unknown> {
+  const reference = String(brut.reference ?? '').trim();
+  const tva = schemaTauxTva.safeParse(brut.tauxTva ?? 20);
+  return {
+    reference: reference && reference.length <= 30 ? reference : `${REFERENCE_A_ATTRIBUER}${ligne}`,
+    libelle: texte(brut.libelle, 200, `À compléter (ligne ${ligne})`),
+    famille: texte(brut.famille, 100, 'À classer'),
+    categorie: brut.categorie === 'Protocole' ? 'Protocole' : 'Goodies',
+    emplacement: texte(brut.emplacement, 100, 'À ranger'),
+    stockInitial: entier(brut.stockInitial, 1_000_000),
+    prix: montant(brut.prix),
+    pmp: montant(brut.pmp),
+    tauxTva: tva.success ? tva.data : 20,
+    seuil: entier(brut.seuil, 1_000_000),
+    fournisseur: String(brut.fournisseur ?? '').trim().slice(0, 200),
+    delaiJours: entier(brut.delaiJours, 365),
+    actif: typeof brut.actif === 'boolean' ? brut.actif : true,
+    historique: String(brut.historique ?? '').trim().slice(0, 300),
+  };
+}
+
 /** Valorisation de départ : le PMP du fichier (export d'une autre base), sinon le prix d'achat. */
 export const valorisation = (a: LigneArticle): number | null => a.pmp ?? a.prix;
 
 // --- Analyse et application -----------------------------------------------------------------------
 
-/** Contrôle complet, sans écriture. Avec ajouterEmplacements, un emplacement inconnu n'est pas une anomalie. */
+/**
+ * Contrôle complet, sans écriture. Avec ajouterEmplacements, un emplacement inconnu n'est pas une anomalie.
+ * Avec forcer, les anomalies sont relevées puis corrigées d'office (emplacements inconnus ajoutés compris).
+ */
 export async function analyserCatalogue(
   lignes: { ligne: number; brut: Record<string, unknown> }[],
-  options: { emplacements?: string[]; emplacementProtocole?: string; ajouterEmplacements?: boolean; ecartes?: { ligne: number; reference: string }[]; erreurs?: Anomalie[] },
+  options: {
+    emplacements?: string[];
+    emplacementProtocole?: string;
+    ajouterEmplacements?: boolean;
+    forcer?: boolean;
+    ecartes?: { ligne: number; reference: string }[];
+    erreurs?: Anomalie[];
+  },
   executant: Executant = pool
 ): Promise<Analyse> {
   const parametres = await lireParametresStock(executant);
@@ -216,29 +272,45 @@ export async function analyserCatalogue(
   const vues = new Map<string, number>();
   const inconnus = new Set<string>();
 
+  const forcer = !!options.forcer;
+  const ajouterEmplacements = forcer || !!options.ajouterEmplacements;
+  const signaler = (anomalie: Anomalie, aVerifier: string[]) => {
+    anomalies.push(anomalie);
+    aVerifier.push(anomalie.message);
+  };
+
   for (const { ligne, brut } of lignes) {
-    const lu = ligneArticle.safeParse(brut);
+    const aVerifier = (options.erreurs ?? []).filter((e) => e.ligne === ligne).map((e) => e.message);
+    let lu = ligneArticle.safeParse(brut);
     if (!lu.success) {
       const nomChamp = (c: string) => (c === 'tauxTva' ? 'TVA (20, 10, 5,5, 2,1 ou 0)' : c);
       const champs = [...new Set(lu.error.issues.map((e) => nomChamp(String(e.path[0]))))];
-      anomalies.push({ ligne, reference: String(brut.reference ?? ''), message: `à compléter ou corriger : ${champs.join(', ')}` });
-      continue;
+      signaler({ ligne, reference: String(brut.reference ?? ''), message: `à compléter ou corriger : ${champs.join(', ')}` }, aVerifier);
+      if (!forcer) continue;
+      lu = ligneArticle.safeParse(reparerLigne(brut, ligne));
+      if (!lu.success) continue; // ne devrait pas arriver : reparerLigne produit une ligne valide
     }
-    const a = lu.data;
-    if (vues.has(a.reference)) anomalies.push({ ligne, reference: a.reference, message: `référence déjà présente ligne ${vues.get(a.reference)}` });
+    let a = lu.data;
+    if (vues.has(a.reference)) {
+      signaler({ ligne, reference: a.reference, message: `référence déjà présente ligne ${vues.get(a.reference)}` }, aVerifier);
+      if (forcer) a = { ...a, reference: `${REFERENCE_A_ATTRIBUER}${ligne}`, historique: [`référence du fichier : ${a.reference}`, a.historique].filter(Boolean).join(' — ').slice(0, 300) };
+    }
     vues.set(a.reference, ligne);
     if (!emplacements.includes(a.emplacement)) {
-      if (options.ajouterEmplacements) inconnus.add(a.emplacement);
-      else anomalies.push({ ligne, reference: a.reference, message: `emplacement « ${a.emplacement} » absent de la liste (Stock → Paramètres)` });
+      if (ajouterEmplacements) inconnus.add(a.emplacement);
+      else signaler({ ligne, reference: a.reference, message: `emplacement « ${a.emplacement} » absent de la liste (Stock → Paramètres)` }, aVerifier);
     }
     if (a.categorie === 'Protocole' && a.emplacement !== emplacementProtocole) {
-      anomalies.push({
-        ligne,
-        reference: a.reference,
-        message: `un cadeau protocolaire se range en « ${emplacementProtocole} » (emplacement protocole défini dans Stock → Paramètres)`,
-      });
+      signaler(
+        {
+          ligne,
+          reference: a.reference,
+          message: `un cadeau protocolaire se range en « ${emplacementProtocole} » (emplacement protocole défini dans Stock → Paramètres)`,
+        },
+        aVerifier
+      );
     }
-    articles.push({ ...a, ligne });
+    articles.push({ ...a, ligne, ...(aVerifier.length ? { aVerifier } : {}) });
   }
 
   const existants = (
@@ -247,6 +319,8 @@ export async function analyserCatalogue(
   const aCreer = articles.filter((a) => !existants.includes(a.reference));
   return {
     articles,
+    lignesLues: lignes.length,
+    force: forcer,
     anomalies,
     ecartes: options.ecartes ?? [],
     existants,
@@ -264,8 +338,10 @@ export async function appliquerCatalogue(
   analyse: Analyse,
   options: { source: string; emplacements?: string[]; emplacementProtocole?: string; auteurId: string | null; auteurNom: string }
 ): Promise<number> {
-  if (analyse.anomalies.length) throw new Error('Le fichier comporte des anomalies : import refusé');
+  if (analyse.anomalies.length && !analyse.force) throw new Error('Le fichier comporte des anomalies : import refusé');
   return transaction(async (client) => {
+    // Même verrou que la création d'un article à l'écran : les références attribuées ne se télescopent pas.
+    await executer('SELECT pg_advisory_xact_lock(714231)', [], client);
     const parametres = await lireParametresStock(client);
     const emplacements = [...(options.emplacements ?? parametres.emplacements), ...analyse.emplacementsInconnus];
     const emplacementProtocole = options.emplacementProtocole ?? parametres.emplacementProtocole;
@@ -273,12 +349,17 @@ export async function appliquerCatalogue(
       await ecrireParametresStock({ ...parametres, emplacements: [...new Set(emplacements)], emplacementProtocole }, client);
     }
     let crees = 0;
-    for (const a of analyse.articles) {
+    // Références du fichier d'abord, numéros attribués ensuite : un numéro attribué ne peut pas prendre la
+    // place d'une référence écrite plus bas dans le fichier.
+    const auto = (r: string) => r.startsWith(REFERENCE_A_ATTRIBUER);
+    const ordre = [...analyse.articles.filter((x) => !auto(x.reference)), ...analyse.articles.filter((x) => auto(x.reference))];
+    for (const a of ordre) {
       if (analyse.existants.includes(a.reference)) continue;
+      const reference = auto(a.reference) ? await prochaineReference(a.categorie, client) : a.reference;
       const article = await insererUn<{ _id: string }>(
         'stock_articles',
         {
-          reference: a.reference,
+          reference,
           libelle: a.libelle,
           famille: a.famille,
           categorie: a.categorie,
@@ -301,7 +382,13 @@ export async function appliquerCatalogue(
           articleId: article._id,
           quantite: a.stockInitial,
           valeur: a.stockInitial * (valorisation(a) ?? 0),
-          detail: [options.source, a.historique].filter(Boolean).join(' — '),
+          detail: [
+            options.source,
+            a.historique,
+            analyse.force && a.aVerifier?.length ? `Import forcé, à vérifier : ${a.aVerifier.join(' ; ')}` : '',
+          ]
+            .filter(Boolean)
+            .join(' — '),
           statut: 'Appliqué',
           auteurId: options.auteurId,
           auteurNom: options.auteurNom,

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Alert, Button, Checkbox, Descriptions, Drawer, Grid, Space, Table, Tag, Typography, Upload } from 'antd';
+import { Alert, Button, Checkbox, Descriptions, Drawer, Grid, Popconfirm, Space, Table, Tag, Tooltip, Typography, Upload } from 'antd';
 import { DownloadOutlined, UploadOutlined } from '@ant-design/icons';
 import { api } from '../../api';
 import { formatEuro } from '../../lib/formatStock';
@@ -8,7 +8,21 @@ import { lancer } from '../../lib/actionStock';
 const { Text, Paragraph } = Typography;
 
 interface Rapport {
-  articles: { ligne: number; reference: string; libelle: string; famille: string; categorie: string; emplacement: string; stockInitial: number; prix: number | null; pmp: number | null; tauxTva: number; actif: boolean }[];
+  articles: {
+    ligne: number;
+    reference: string;
+    libelle: string;
+    famille: string;
+    categorie: string;
+    emplacement: string;
+    stockInitial: number;
+    prix: number | null;
+    pmp: number | null;
+    tauxTva: number;
+    actif: boolean;
+    aVerifier?: string[];
+  }[];
+  lignesLues: number;
   anomalies: { ligne: number; reference: string; message: string }[];
   ecartes: { ligne: number; reference: string }[];
   existants: string[];
@@ -22,7 +36,8 @@ interface Rapport {
 
 /**
  * Import d'un catalogue depuis un CSV (super-administrateurs) : analyse sans écriture, puis import
- * si l'analyse est propre. Accepte le modèle de l'application et le classeur de reprise enregistré en CSV.
+ * si l'analyse est propre — ou import forcé malgré les anomalies, corrigées d'office et à rectifier
+ * ensuite dans les fiches des articles. Accepte le modèle de l'application et le classeur de reprise enregistré en CSV.
  */
 export function ImportCatalogue({ ouvert, onFerme, onImporte }: { ouvert: boolean; onFerme: () => void; onImporte: () => void }) {
   const mobile = !Grid.useBreakpoint().md;
@@ -31,11 +46,12 @@ export function ImportCatalogue({ ouvert, onFerme, onImporte }: { ouvert: boolea
   const [rapport, setRapport] = useState<Rapport | null>(null);
   const [enCours, setEnCours] = useState(false);
 
-  const envoyer = async (mode: 'analyse' | 'import') => {
+  const envoyer = async (mode: 'analyse' | 'import', forcer = false) => {
     if (!fichier) return;
     const form = new FormData();
     form.append('fichier', fichier);
     form.append('ajouterEmplacements', String(ajouterEmplacements));
+    form.append('forcer', String(forcer));
     setEnCours(true);
     try {
       const res = await api.postForm<{ ok: boolean; message?: string; rapport?: Rapport }>(`/stock/catalogue/import?mode=${mode}`, form);
@@ -113,7 +129,7 @@ export function ImportCatalogue({ ouvert, onFerme, onImporte }: { ouvert: boolea
         {rapport && (
           <>
             <Descriptions size="small" bordered column={{ xs: 1, md: 2 }} title="Résultat de l'analyse">
-              <Descriptions.Item label="Articles lus">{rapport.articles.length + rapport.anomalies.filter((a) => a.message.startsWith('à compléter')).length}</Descriptions.Item>
+              <Descriptions.Item label="Articles lus">{rapport.lignesLues}</Descriptions.Item>
               <Descriptions.Item label="À créer">
                 <Text strong>{rapport.aCreer}</Text>
               </Descriptions.Item>
@@ -134,7 +150,32 @@ export function ImportCatalogue({ ouvert, onFerme, onImporte }: { ouvert: boolea
 
             {rapport.anomalies.length > 0 ? (
               <>
-                <Alert type="error" showIcon message={`${rapport.anomalies.length} anomalie(s) : corrigez le fichier puis analysez-le de nouveau. Rien n'a été importé.`} />
+                <Alert
+                  type="error"
+                  showIcon
+                  message={`${rapport.anomalies.length} anomalie(s). Rien n'a été importé.`}
+                  description="Corrigez le fichier puis analysez-le de nouveau, ou importez-le quand même et rectifiez les articles dans l'application."
+                  action={
+                    <Popconfirm
+                      title="Importer malgré les anomalies ?"
+                      description={
+                        <div style={{ maxWidth: 360 }}>
+                          Les valeurs inutilisables seront remplacées : libellé « À compléter », famille « À classer », emplacement « À ranger »
+                          (ajouté aux paramètres), catégorie Goodies, TVA 20 %, quantités illisibles à 0, prix illisible → à valoriser. Sans
+                          référence utilisable, l'application en attribue une. Chaque article corrigé garde la liste de ses anomalies dans son
+                          mouvement « Création ».
+                        </div>
+                      }
+                      okText="Importer quand même"
+                      cancelText="Annuler"
+                      onConfirm={() => envoyer('import', true)}
+                    >
+                      <Button danger loading={enCours}>
+                        Importer quand même
+                      </Button>
+                    </Popconfirm>
+                  }
+                />
                 <Table
                   rowKey={(a) => `${a.ligne}-${a.message}`}
                   size="small"
@@ -191,7 +232,14 @@ export function ImportCatalogue({ ouvert, onFerme, onImporte }: { ouvert: boolea
                 {
                   title: '',
                   key: 'e',
-                  render: (_, a) => (rapport.existants.includes(a.reference) ? <Tag>Déjà présent</Tag> : null),
+                  render: (_, a) =>
+                    rapport.existants.includes(a.reference) ? (
+                      <Tag>Déjà présent</Tag>
+                    ) : a.aVerifier?.length ? (
+                      <Tooltip title={a.aVerifier.join(' ; ')}>
+                        <Tag color="orange">À vérifier</Tag>
+                      </Tooltip>
+                    ) : null,
                 },
               ]}
             />
