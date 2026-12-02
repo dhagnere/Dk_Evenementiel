@@ -54,7 +54,7 @@ async function main() {
     console.log('[catalogue] Analyse seule : rien n’a été écrit. Relancez avec --appliquer.');
     return;
   }
-  const crees = await appliquerCatalogue(analyse, { source, emplacements, emplacementProtocole, auteurId: null, auteurNom: 'Reprise du catalogue' });
+  const { crees } = await appliquerCatalogue(analyse, { source, emplacements, emplacementProtocole, auteurId: null, auteurNom: 'Reprise du catalogue' });
   console.log(`[catalogue] ${crees} article(s) créé(s).`);
 }
 

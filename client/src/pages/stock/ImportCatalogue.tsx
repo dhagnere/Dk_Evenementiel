@@ -32,6 +32,8 @@ interface Rapport {
   retires: number;
   aValoriser: number;
   emplacementsInconnus: string[];
+  aRevaloriser: { reference: string; libelle: string; prix: number | null; pmp: number; stock: number }[];
+  valeurRevalorisee: number;
 }
 
 /**
@@ -43,6 +45,7 @@ export function ImportCatalogue({ ouvert, onFerme, onImporte }: { ouvert: boolea
   const mobile = !Grid.useBreakpoint().md;
   const [fichier, setFichier] = useState<File | null>(null);
   const [ajouterEmplacements, setAjouterEmplacements] = useState(false);
+  const [majPrix, setMajPrix] = useState(false);
   const [rapport, setRapport] = useState<Rapport | null>(null);
   const [enCours, setEnCours] = useState(false);
 
@@ -52,6 +55,7 @@ export function ImportCatalogue({ ouvert, onFerme, onImporte }: { ouvert: boolea
     form.append('fichier', fichier);
     form.append('ajouterEmplacements', String(ajouterEmplacements));
     form.append('forcer', String(forcer));
+    form.append('majPrix', String(majPrix));
     setEnCours(true);
     try {
       const res = await api.postForm<{ ok: boolean; message?: string; rapport?: Rapport }>(`/stock/catalogue/import?mode=${mode}`, form);
@@ -87,7 +91,8 @@ export function ImportCatalogue({ ouvert, onFerme, onImporte }: { ouvert: boolea
           accepté tel quel ; ses lignes marquées « Écarter » sont ignorées.
         </Paragraph>
         <Paragraph type="secondary" style={{ margin: 0 }}>
-          Un article dont la référence existe déjà n'est pas modifié : réimporter le même fichier ne crée pas de doublon. Chaque
+          Un article dont la référence existe déjà n'est pas modifié (sauf la valorisation, si vous cochez l'option ci-dessous) :
+          réimporter le même fichier ne crée pas de doublon. Chaque
           article créé reçoit son stock initial et une ligne « Création » au journal des mouvements.
         </Paragraph>
         <Space wrap>
@@ -120,6 +125,18 @@ export function ImportCatalogue({ ouvert, onFerme, onImporte }: { ouvert: boolea
         >
           Ajouter aux paramètres les emplacements absents de la liste
         </Checkbox>
+        <Checkbox
+          checked={majPrix}
+          onChange={(e) => {
+            setMajPrix(e.target.checked);
+            setRapport(null);
+          }}
+        >
+          Valoriser avec le prix du fichier les articles déjà au catalogue encore « à valoriser »
+          <Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+            Le prix devient leur prix d'achat et leur PMP, comme une saisie dans la fiche. Les articles déjà valorisés ne changent pas.
+          </Text>
+        </Checkbox>
         <div>
           <Button type="primary" disabled={!fichier} loading={enCours && !rapport} onClick={() => envoyer('analyse')}>
             Analyser le fichier
@@ -139,6 +156,12 @@ export function ImportCatalogue({ ouvert, onFerme, onImporte }: { ouvert: boolea
               <Descriptions.Item label="Retirés du catalogue">{rapport.retires}</Descriptions.Item>
               <Descriptions.Item label="À valoriser (sans prix)">{rapport.aValoriser}</Descriptions.Item>
               <Descriptions.Item label="Valeur reprise">{formatEuro(rapport.valeur)}</Descriptions.Item>
+              {majPrix && (
+                <Descriptions.Item label="Prix mis à jour (articles à valoriser)" span={2}>
+                  <Text strong>{rapport.aRevaloriser.length}</Text>
+                  {rapport.aRevaloriser.length > 0 && ` · valeur de stock apportée ${formatEuro(rapport.valeurRevalorisee)}`}
+                </Descriptions.Item>
+              )}
               {rapport.emplacementsInconnus.length > 0 && (
                 <Descriptions.Item label="Emplacements ajoutés" span={2}>
                   {rapport.emplacementsInconnus.map((e) => (
@@ -190,13 +213,23 @@ export function ImportCatalogue({ ouvert, onFerme, onImporte }: { ouvert: boolea
               </>
             ) : (
               <Alert
-                type={rapport.aCreer > 0 ? 'success' : 'info'}
+                type={rapport.aCreer + rapport.aRevaloriser.length > 0 ? 'success' : 'info'}
                 showIcon
-                message={rapport.aCreer > 0 ? 'Aucune anomalie : le fichier peut être importé.' : 'Aucun article nouveau à créer.'}
+                message={
+                  rapport.aCreer + rapport.aRevaloriser.length > 0
+                    ? 'Aucune anomalie : le fichier peut être importé.'
+                    : 'Aucun article nouveau à créer ni prix à mettre à jour.'
+                }
                 action={
-                  rapport.aCreer > 0 && (
+                  rapport.aCreer + rapport.aRevaloriser.length > 0 && (
                     <Button type="primary" loading={enCours} onClick={() => envoyer('import')}>
-                      Importer {rapport.aCreer} article(s)
+                      {[
+                        rapport.aCreer > 0 ? `Créer ${rapport.aCreer} article(s)` : '',
+                        rapport.aRevaloriser.length > 0 ? `valoriser ${rapport.aRevaloriser.length} article(s)` : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' et ')
+                        .replace(/^v/, 'V')}
                     </Button>
                   )
                 }
@@ -233,7 +266,9 @@ export function ImportCatalogue({ ouvert, onFerme, onImporte }: { ouvert: boolea
                   title: '',
                   key: 'e',
                   render: (_, a) =>
-                    rapport.existants.includes(a.reference) ? (
+                    rapport.aRevaloriser.some((r) => r.reference === a.reference) ? (
+                      <Tag color="green">Prix mis à jour</Tag>
+                    ) : rapport.existants.includes(a.reference) ? (
                       <Tag>Déjà présent</Tag>
                     ) : a.aVerifier?.length ? (
                       <Tooltip title={a.aVerifier.join(' ; ')}>

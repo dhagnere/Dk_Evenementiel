@@ -14,6 +14,10 @@ import { creerMouvement, ecrireParametresStock, lireParametresStock, prochaineRe
  * Exception : l'import forcé (option `forcer`, super-administrateur) importe malgré les anomalies, en
  * remplaçant chaque valeur inutilisable par une valeur par défaut (voir reparerLigne) ; les anomalies
  * restent dans le rapport, et le mouvement « Création » de chaque article corrigé d'office les rappelle.
+ *
+ * Option `majPrix` : un article déjà au catalogue reste inchangé, sauf s'il est encore « à valoriser » et que le
+ * fichier lui donne un prix. Il reçoit alors ce prix comme prix d'achat et PMP, exactement comme lorsqu'on saisit
+ * le prix dans sa fiche. Un article déjà valorisé n'est jamais touché : son PMP vient des réceptions.
  * Une référence déjà au catalogue est laissée telle quelle : réimporter ne crée pas de doublon.
  *
  * Colonne « prix » : prix d'achat unitaire TTC, qui fixe aussi le PMP de départ. Colonne « pmp » (facultative,
@@ -60,6 +64,10 @@ export interface Analyse {
   retires: number;
   aValoriser: number;
   emplacementsInconnus: string[];
+  /** Option majPrix : articles déjà au catalogue, encore à valoriser, qui reçoivent le prix du fichier. */
+  aRevaloriser: { reference: string; libelle: string; prix: number | null; pmp: number; stock: number }[];
+  /** Valeur de stock apportée par ces mises à jour de prix. */
+  valeurRevalorisee: number;
 }
 
 // --- Lecture du CSV ------------------------------------------------------------------------------
@@ -259,6 +267,7 @@ export async function analyserCatalogue(
     emplacementProtocole?: string;
     ajouterEmplacements?: boolean;
     forcer?: boolean;
+    majPrix?: boolean;
     ecartes?: { ligne: number; reference: string }[];
     erreurs?: Anomalie[];
   },
@@ -313,10 +322,24 @@ export async function analyserCatalogue(
     articles.push({ ...a, ligne, ...(aVerifier.length ? { aVerifier } : {}) });
   }
 
-  const existants = (
-    await requete<{ reference: string }>('SELECT reference FROM stock_articles WHERE reference = ANY($1)', [[...vues.keys()]], executant)
-  ).map((r) => r.reference);
+  const enBase = await requete<{ reference: string; libelle: string; aValoriser: boolean; stockPhysique: number }>(
+    'SELECT reference, libelle, a_valoriser, stock_physique FROM stock_articles WHERE reference = ANY($1)',
+    [[...vues.keys()]],
+    executant
+  );
+  const existants = enBase.map((r) => r.reference);
   const aCreer = articles.filter((a) => !existants.includes(a.reference));
+  const aRevaloriser: Analyse['aRevaloriser'] = [];
+  if (options.majPrix) {
+    const parReference = new Map(articles.map((a) => [a.reference, a]));
+    for (const b of enBase) {
+      const a = parReference.get(b.reference);
+      const v = a ? valorisation(a) : null;
+      if (b.aValoriser && a && v !== null && v > 0) {
+        aRevaloriser.push({ reference: b.reference, libelle: b.libelle, prix: a.prix ?? v, pmp: v, stock: Number(b.stockPhysique) });
+      }
+    }
+  }
   return {
     articles,
     lignesLues: lignes.length,
@@ -330,14 +353,19 @@ export async function analyserCatalogue(
     retires: aCreer.filter((a) => !a.actif).length,
     aValoriser: aCreer.filter((a) => valorisation(a) === null).length,
     emplacementsInconnus: [...inconnus],
+    aRevaloriser,
+    valeurRevalorisee: Math.round(aRevaloriser.reduce((t, r) => t + r.stock * r.pmp, 0) * 100) / 100,
   };
 }
 
-/** Écrit les articles nouveaux (et, s'il y a lieu, les emplacements ajoutés), en une transaction. */
+/**
+ * Écrit les articles nouveaux (et, s'il y a lieu, les emplacements ajoutés), puis les prix des articles encore à
+ * valoriser relevés par l'option majPrix, en une seule transaction.
+ */
 export async function appliquerCatalogue(
   analyse: Analyse,
   options: { source: string; emplacements?: string[]; emplacementProtocole?: string; auteurId: string | null; auteurNom: string }
-): Promise<number> {
+): Promise<{ crees: number; revalorises: number }> {
   if (analyse.anomalies.length && !analyse.force) throw new Error('Le fichier comporte des anomalies : import refusé');
   return transaction(async (client) => {
     // Même verrou que la création d'un article à l'écran : les références attribuées ne se télescopent pas.
@@ -397,7 +425,17 @@ export async function appliquerCatalogue(
       );
       crees++;
     }
-    return crees;
+    // La condition « a_valoriser » est relue au moment d'écrire : un article valorisé entre l'analyse et l'import
+    // (réception, saisie dans la fiche) garde son PMP.
+    let revalorises = 0;
+    for (const r of analyse.aRevaloriser) {
+      revalorises += await executer(
+        'UPDATE stock_articles SET prix_achat = $2, pmp = $3, a_valoriser = false WHERE reference = $1 AND a_valoriser',
+        [r.reference, r.prix, r.pmp],
+        client
+      );
+    }
+    return { crees, revalorises };
   });
 }
 
