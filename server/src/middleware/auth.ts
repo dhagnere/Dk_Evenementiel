@@ -1,6 +1,6 @@
 import type { Request, Response, NextFunction } from 'express';
 import { config } from '../config.js';
-import { verifySession } from '../lib/session.js';
+import { sessionARenouveler, setSessionCookie, signSession, verifySession } from '../lib/session.js';
 import { chargerProfil, type ProfilCompte } from '../lib/comptes.js';
 import { niveauSuffit, type CodeModule, type Niveau } from '../lib/droits.js';
 
@@ -17,13 +17,17 @@ declare global {
  * Lit la session depuis le cookie si présente, sans bloquer la requête. Le profil (droits, statut)
  * est relu en base : un compte suspendu ou supprimé perd sa session immédiatement.
  */
-export async function readSession(req: Request, _res: Response, next: NextFunction): Promise<void> {
+export async function readSession(req: Request, res: Response, next: NextFunction): Promise<void> {
   try {
     const token = req.cookies?.[config.cookieName];
     const jeton = token ? verifySession(token) : null;
     if (jeton) {
       const profil = await chargerProfil(jeton.userId);
-      if (profil) req.session = profil;
+      if (profil) {
+        req.session = profil;
+        // Session glissante : reconduite tant que le compte travaille (voir lib/session.ts).
+        if (sessionARenouveler(jeton) && req.path !== '/api/auth/deconnexion') setSessionCookie(res, signSession({ userId: jeton.userId }));
+      }
     }
     next();
   } catch (err) {

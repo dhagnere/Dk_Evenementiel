@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api } from '../api';
+import { api, EVENEMENT_SESSION_EXPIREE, MESSAGE_SESSION_EXPIREE } from '../api';
 import type { DefinitionModule, Droits, Niveau } from '../types';
 import { niveauSuffit } from '../lib/droits';
 
@@ -26,6 +26,8 @@ interface AuthContextValue {
   connexion: (email: string, motDePasse: string) => Promise<{ ok: boolean; message: string }>;
   deconnexion: () => Promise<void>;
   refresh: () => Promise<void>;
+  /** Raison du dernier retour forcé à l'écran de connexion (session expirée), affichée sur cet écran. */
+  motifDeconnexion: string | null;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -39,6 +41,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [modules, setModules] = useState<DefinitionModule[]>([]);
   const [loading, setLoading] = useState(true);
+  const [motifDeconnexion, setMotifDeconnexion] = useState<string | null>(null);
+
+  // Une requête refusée en 401 (session expirée page ouverte) vide la session : l'écran repasse
+  // alors à la connexion, avec le motif affiché, au lieu de laisser des boutons qui ne marchent plus.
+  useEffect(() => {
+    const surExpiration = () => {
+      setMotifDeconnexion(MESSAGE_SESSION_EXPIREE);
+      setSession(null);
+    };
+    window.addEventListener(EVENEMENT_SESSION_EXPIREE, surExpiration);
+    return () => window.removeEventListener(EVENEMENT_SESSION_EXPIREE, surExpiration);
+  }, []);
 
   const refresh = async () => {
     try {
@@ -62,6 +76,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       motDePasse,
     });
     if (data.ok && data.session) {
+      setMotifDeconnexion(null);
       setSession(data.session);
       if (data.modules) setModules(data.modules);
     }
@@ -90,6 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         connexion,
         deconnexion,
         refresh,
+        motifDeconnexion,
       }}
     >
       {children}

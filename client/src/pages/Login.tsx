@@ -8,7 +8,7 @@ import { LOGO_DUNKERQUE_CUD } from '../logos';
 const { Title, Text, Link } = Typography;
 
 export default function Login() {
-  const { session, connexion } = useAuth();
+  const { session, connexion, motifDeconnexion } = useAuth();
   const [adminExiste, setAdminExiste] = useState<boolean | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
@@ -109,6 +109,14 @@ export default function Login() {
                 ? 'Demander un accès'
                 : 'Connexion — DK Événementiel'}
           </Title>
+
+          {motifDeconnexion && !message && (
+            <Text
+              style={{ display: 'block', marginBottom: 12, fontSize: 13, background: '#fffbe6', color: '#874d00', padding: '6px 12px', borderRadius: 6 }}
+            >
+              {motifDeconnexion}
+            </Text>
+          )}
 
           {message && (
             <Text

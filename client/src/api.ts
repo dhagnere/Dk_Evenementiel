@@ -1,5 +1,8 @@
 const API_BASE = '/api';
 
+export const EVENEMENT_SESSION_EXPIREE = 'dk:session-expiree';
+export const MESSAGE_SESSION_EXPIREE = 'Votre session a expiré. Reconnectez-vous, puis relancez votre action.';
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -23,6 +26,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const data = isJson ? await res.json() : null;
 
   if (!res.ok) {
+    // 401 hors des routes de connexion : la session a expiré alors que la page restait ouverte.
+    // L'AuthContext écoute cet événement, vide la session et renvoie vers l'écran de connexion.
+    if (res.status === 401 && !path.startsWith('/auth/')) {
+      window.dispatchEvent(new Event(EVENEMENT_SESSION_EXPIREE));
+      throw new ApiError(MESSAGE_SESSION_EXPIREE, 401);
+    }
     throw new ApiError((data && data.message) || `Erreur ${res.status}`, res.status);
   }
   return data as T;
