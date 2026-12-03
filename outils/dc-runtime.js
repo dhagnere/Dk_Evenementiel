@@ -1,4 +1,4 @@
-// Moteur minimal pour afficher hors de Claude une maquette au format Design Component.
+// Moteur minimal pour afficher hors de l'éditeur une maquette au format Design Component.
 // Gère : DCLogic (state, setState, props), {{chemins}}, <sc-for>, <sc-if>, événements onClick / onChange.
 (function () {
   var SVG_NS = 'http://www.w3.org/2000/svg';
