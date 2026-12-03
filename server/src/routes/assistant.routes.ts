@@ -1360,7 +1360,7 @@ assistantRouter.post(
       res.json(
         lancementImmediatConfigure()
           ? { ok: true, message: 'Mise à jour lancée : la lecture d’Outlook démarre maintenant', reglages: r }
-          : { ok: true, message: 'Demande enregistrée : dites « mets à jour l’assistant » dans Claude pour la lancer', reglages: r }
+          : { ok: true, message: 'Demande enregistrée : dites « mets à jour l’assistant » pour la lancer', reglages: r }
       );
     } catch (e) {
       if (!(e instanceof LancementImpossible)) throw e;

@@ -44,7 +44,7 @@ export interface Progression {
 export function miseAJourActive(r: ReglagesOutlook, maintenant = Date.now()): boolean {
   const p = r.progression;
   if (p && ['en attente', 'démarrage', 'lecture'].includes(p.etape)) {
-    // En attente : la demande patiente jusqu'à « mets à jour l'assistant » dans Claude.
+    // En attente : la demande patiente jusqu'à « mets à jour l'assistant » dans la session de travail.
     const delai = p.etape === 'en attente' ? 24 * 60 : 20;
     return maintenant - Date.parse(p.maj) < delai * 60_000;
   }
@@ -178,13 +178,13 @@ export async function lancerMaintenant(par: string): Promise<ReglagesOutlook> {
   if (miseAJourActive(r)) throw new LancementImpossible('Une mise à jour est déjà demandée ou en cours : suivez son avancement ci-dessous');
   if (!lancementImmediatConfigure()) {
     // La demande est notée ; elle est traitée quand le chef de service demande « mets à jour l'assistant » dans
-    // sa session Claude (pas de veille automatique), qui note alors son avancement.
+    // sa session de travail (pas de veille automatique), qui note alors son avancement.
     r.demandeLe = new Date().toISOString();
     r.demandePar = par;
     r.sessionLancee = '';
     r.progression = {
       etape: 'en attente',
-      texte: "Demande enregistrée : elle sera traitée à votre prochaine demande « mets à jour l'assistant » dans Claude ; l'avancement s'affichera ici.",
+      texte: "Demande enregistrée : elle sera traitée à votre prochaine demande « mets à jour l'assistant » ; l'avancement s'affichera ici.",
       maj: r.demandeLe,
     };
     await ecrire(r, par);
