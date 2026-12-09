@@ -7,7 +7,7 @@ import { aujourdhui } from '../lib/projets.js';
 import { creerProjet, ErreurMetier, jalonDuDecalage, schemaInfos } from './projets.routes.js';
 import { mots, nettoyerTexteOutlook, resumeDe } from '../lib/assistant/texte.js';
 import { BRANCHES } from '../lib/assistant/classement.js';
-import { analyserDossier, contexteDepot, deposerBrut, deposerConversation, marquerAnalyse, etatReleve, relever, ReleveImpossible } from '../lib/assistant/releve.js';
+import { analyserDossier, appliquerAnalyseFournie, contexteDepot, deposerBrut, deposerConversation, marquerAnalyse, etatReleve, relever, ReleveImpossible } from '../lib/assistant/releve.js';
 import { AnalyseImpossible, schemaReponse, testerCleAnalyse } from '../lib/assistant/analyse.js';
 import { actualiserPrestataires } from '../lib/assistant/prestataires.js';
 import { LancementImpossible, annulerDemande, enregistrerPassage, lancementImmediatConfigure, lancerMaintenant, lireReglagesOutlook, miseAJourActive, modifierReglagesOutlook, noterProgression } from '../lib/assistant/outlook.js';
@@ -1011,6 +1011,19 @@ assistantRouter.post(
     }
     await consigner(identiteDeRequete(req), 'assistant_analyse', req.params.code);
     res.json({ ok: true, message: 'Dossier analysé' });
+  })
+);
+
+/** Applique à un dossier existant une analyse faite par la lecture détaillée (même format que le dépôt Outlook). */
+assistantRouter.post(
+  '/dossiers/:code/analyse-fournie',
+  traiter(async (req, res) => {
+    const parsed = schemaReponse.safeParse(req.body);
+    if (!parsed.success) return invalide(res, `Analyse invalide : ${parsed.error.issues[0]?.path.join('.')} ${parsed.error.issues[0]?.message}`);
+    if (!(await appliquerAnalyseFournie(req.params.code, parsed.data))) return void res.status(404).json({ ok: false, message: 'Dossier introuvable' });
+    if (parsed.data.budget?.length) await actualiserPrestataires().catch(() => undefined);
+    await consigner(identiteDeRequete(req), 'assistant_analyse', `${req.params.code} (lecture détaillée)`);
+    res.json({ ok: true, message: 'Analyse appliquée' });
   })
 );
 

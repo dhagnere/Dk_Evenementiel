@@ -605,6 +605,35 @@ export async function analyserDossier(code: string): Promise<void> {
   });
 }
 
+/**
+ * Analyse faite hors de l'application (lecture détaillée dans le Chrome du chef de service) et appliquée à un
+ * dossier déjà enregistré, sans nouveau mail. Mêmes règles que l'analyse du service : l'événement et la branche
+ * déjà choisis sont conservés, le titre et la priorité ne sont posés qu'à la première analyse.
+ */
+export async function appliquerAnalyseFournie(code: string, a: ResultatAnalyse): Promise<boolean> {
+  return transaction(async (client) => {
+    const actuel = await requeteUne<DossierEnBase>('SELECT code, evenement_code, branche, donnees, source FROM assistant_dossiers WHERE code = $1 FOR UPDATE', [code], client);
+    if (!actuel) return false;
+    const donnees = { ...actuel.donnees };
+    appliquerAnalyse(donnees, a, !donnees.analyse);
+    const evenement = actuel.evenementCode || a.evenement || '';
+    const branche = actuel.branche || a.branche || '';
+    donnees.evenement = evenement;
+    donnees.branche = branche;
+    if (a.statut) donnees.statut = a.statut;
+    if (donnees.niveau === 'brut') {
+      donnees.niveau = 'analysé';
+      donnees.niveau_maj = { le: new Date().toISOString(), par: 'lecture détaillée', mode: 'automatique' };
+    }
+    await executer(
+      'UPDATE assistant_dossiers SET donnees = $2, evenement_code = $3, branche = $4, titre = $5, priorite = $6, statut = coalesce(nullif($7, \'\'), statut), updated_at = now() WHERE code = $1',
+      [code, JSON.stringify(donnees), evenement, branche, String(donnees.titre ?? ''), String(donnees.priorite ?? 'Normale'), a.statut ?? ''],
+      client
+    );
+    return true;
+  });
+}
+
 // --- Dépôt de conversations lues dans Outlook Web ---------------------------------------------------
 //
 // Méthode principale depuis novembre 2026 : le Chrome du chef de service lit Outlook Web (comme l'assistant
