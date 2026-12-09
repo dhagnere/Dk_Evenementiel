@@ -1027,6 +1027,50 @@ assistantRouter.post(
   })
 );
 
+/**
+ * Ajoute ou complète les pièces jointes d'un dossier (reprise en masse : noms relevés dans les mails, puis liens
+ * OneDrive une fois les fichiers rangés). Une pièce de même nom est mise à jour, jamais doublée.
+ */
+assistantRouter.post(
+  '/dossiers/:code/pieces',
+  traiter(async (req, res) => {
+    const parsed = z
+      .object({
+        pieces: z
+          .array(
+            z.object({
+              nom: z.string().trim().min(1).max(300),
+              type: z.string().max(60).optional(),
+              taille: z.string().max(40).optional(),
+              emplacement: z.string().max(300).optional(),
+              onedrive: z.string().url().max(1000).optional(),
+            })
+          )
+          .min(1)
+          .max(40),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) return invalide(res);
+    const d = await requeteUne<LigneDossier>('SELECT code, donnees FROM assistant_dossiers WHERE code = $1', [req.params.code]);
+    if (!d) return void res.status(404).json({ ok: false, message: 'Dossier introuvable' });
+    const donnees = { ...d.donnees } as Record<string, unknown>;
+    const liste = (Array.isArray(donnees.pieces_jointes) ? donnees.pieces_jointes : []) as Record<string, unknown>[];
+    let ajoutees = 0;
+    for (const p of parsed.data.pieces) {
+      const existante = liste.find((x) => String(x.nom ?? '').toLowerCase() === p.nom.toLowerCase());
+      const valeurs = Object.fromEntries(Object.entries(p).filter(([, v]) => v !== undefined && v !== ''));
+      if (existante) Object.assign(existante, valeurs);
+      else {
+        liste.push(valeurs);
+        ajoutees++;
+      }
+    }
+    donnees.pieces_jointes = liste;
+    await executer('UPDATE assistant_dossiers SET donnees = $2, updated_at = now() WHERE code = $1', [d.code, JSON.stringify(donnees)]);
+    res.json({ ok: true, message: `${ajoutees} pièce(s) ajoutée(s)`, ajoutees });
+  })
+);
+
 /** Analyse les dossiers ouverts automatiquement qui ne l'ont pas encore été (20 au plus par appel). */
 assistantRouter.post(
   '/analyser-dossiers',
