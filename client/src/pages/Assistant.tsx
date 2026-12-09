@@ -239,6 +239,8 @@ const euros = (v?: number | null) =>
 const estAnnulee = (d: Dossier) => !!d.donnees.annulation || /^annul/i.test(d.donnees.statut);
 const statutDe = (d: Dossier) => (estAnnulee(d) ? "Annulé" : d.corrections.statut ?? d.donnees.statut);
 const SANS_EVENEMENT = "";
+const SANS_ANNEE = "sans-date";
+const TOUTES = "toutes";
 const MOTIFS: Record<string, string> = {
   consigne: "classé par votre consigne",
   fil: "même conversation",
@@ -850,12 +852,62 @@ function VueDossiers({
   index: Index;
   ouvrir: (c: string) => void;
 }) {
-  if (!dossiers.length)
+  // Année de rangement : date de l'événement, sinon année écrite dans son nom ou son code (« … 2025 », « DFM27 »),
+  // sinon (rubriques sans date, dossiers sans événement) année du dernier mail du dossier.
+  const anneeDe = useMemo(() => {
+    const dates = new Map((index.mails ?? []).map((m) => [m.numero, m.date]));
+    const parEvenement = new Map(
+      index.evenements.map((e) => {
+        const nom = e.nom.match(/\b(20\d{2})\b/)?.[1];
+        const code = e.code.match(/(?:^|[A-Z])(\d{2})$/)?.[1];
+        return [e.code, e.dateJour?.slice(0, 4) || nom || (code ? `20${code}` : "")] as const;
+      }),
+    );
+    return (d: Dossier) => {
+      const a = parEvenement.get(d.donnees.evenement);
+      if (a) return a;
+      const derniere = (d.donnees.mails ?? [])
+        .map((n) => dates.get(n) ?? "")
+        .concat(d.donnees.dernier_mail ?? "")
+        .filter((x) => /^\d{4}/.test(x))
+        .sort()
+        .pop();
+      return derniere?.slice(0, 4) ?? SANS_ANNEE;
+    };
+  }, [index]);
+  const annees = useMemo(() => {
+    const n = new Map<string, number>();
+    dossiers.forEach((d) => n.set(anneeDe(d), (n.get(anneeDe(d)) ?? 0) + 1));
+    return n;
+  }, [dossiers, anneeDe]);
+  const enCours = String(aujourdhui().year());
+  const [annee, setAnnee] = useState<string>(enCours);
+  // L'année choisie n'a plus de dossier (filtres) : on montre la plus proche de l'année en cours qui en a.
+  const listeAnnees = [...annees.keys()].filter((a) => a !== SANS_ANNEE).sort();
+  const choisie =
+    annee === TOUTES || annees.has(annee)
+      ? annee
+      : (listeAnnees.find((a) => a >= enCours) ?? listeAnnees[listeAnnees.length - 1] ?? (annees.has(SANS_ANNEE) ? SANS_ANNEE : TOUTES));
+  const visibles = choisie === TOUTES ? dossiers : dossiers.filter((d) => anneeDe(d) === choisie);
+  const barre = (
+    <div className="annees">
+      {[...listeAnnees, ...(annees.has(SANS_ANNEE) ? [SANS_ANNEE] : []), TOUTES].map((a) => (
+        <button key={a} className={choisie === a ? "on" : ""} onClick={() => setAnnee(a)}>
+          {a === TOUTES ? "Toutes" : a === SANS_ANNEE ? "Sans date" : a}
+          <span>{a === TOUTES ? [...annees.values()].reduce((x, y) => x + y, 0) : annees.get(a)}</span>
+        </button>
+      ))}
+    </div>
+  );
+  if (!visibles.length)
     return (
-      <div className="empty">Aucun dossier ne correspond aux filtres.</div>
+      <>
+        {barre}
+        <div className="empty">Aucun dossier ne correspond aux filtres.</div>
+      </>
     );
   const parEv = new Map<string, Dossier[]>();
-  dossiers.forEach((d) =>
+  visibles.forEach((d) =>
     parEv.set(d.donnees.evenement, [
       ...(parEv.get(d.donnees.evenement) ?? []),
       d,
@@ -880,6 +932,7 @@ function VueDossiers({
   ];
   return (
     <>
+      {barre}
       {ordre
         .filter((code) => parEv.has(code))
         .map((code) => {
@@ -3292,6 +3345,10 @@ const CSS = `
 .asst .btn{border:1px solid var(--sea);color:var(--sea);background:#fff;border-radius:5px;padding:7px 12px;font:inherit;cursor:pointer}
 .asst .lien{border:0;background:none;color:var(--sea);cursor:pointer;font:inherit;font-size:12px;padding:0 4px}
 .asst main{padding:0 24px 30px}
+.asst .annees{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.asst .annees button{border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:5px 12px;font:inherit;color:var(--muted);cursor:pointer}
+.asst .annees button.on{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600}
+.asst .annees button span{margin-left:6px;font-size:11px;opacity:.75}
 .asst .group{margin:18px 0 6px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .asst .group h2{font-size:15px;margin:0;color:var(--navy)}
 .asst .group small{color:var(--muted)}
