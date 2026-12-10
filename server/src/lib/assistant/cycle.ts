@@ -99,11 +99,15 @@ export function cycleDe(d: DossierCycle, mails: MailCycle[], evenement: Evenemen
     return { cycle: 'garder', motif: `Événement du ${fr(evenement.dateJour)}` };
   }
 
+  if (evenement) {
+    const annee = anneeEvenement(evenement);
+    if (annee && annee > Number(auj.slice(0, 4))) return { cycle: 'garder', motif: `Événement ${annee} à venir` };
+  }
   if (STATUT_SANS_SUITE.test(statut) && dernier && dernier < plusJours(auj, -JOURS_AVANT_ARCHIVAGE))
     return { cycle: 'archiver', motif: `« ${statut} », sans échange depuis plus de ${JOURS_AVANT_ARCHIVAGE} jours` };
   if (evenement) {
     const annee = anneeEvenement(evenement);
-    if (annee && annee >= Number(auj.slice(0, 4))) return { cycle: 'garder', motif: `Événement ${annee} à venir` };
+    if (annee && annee === Number(auj.slice(0, 4))) return { cycle: 'garder', motif: `Événement ${annee} en cours d'année` };
   }
   if (dernier && dernier >= plusJours(auj, -JOURS_ECHANGE_RECENT)) return { cycle: 'garder', motif: 'Échange récent' };
   return { cycle: 'trier', motif: brut ? 'Ancien dossier jamais relu, sans échéance' : 'Sans échéance ni échange récent' };
