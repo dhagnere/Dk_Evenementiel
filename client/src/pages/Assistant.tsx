@@ -241,6 +241,16 @@ const statutDe = (d: Dossier) => (estAnnulee(d) ? "Annulé" : d.corrections.stat
 const SANS_EVENEMENT = "";
 const SANS_ANNEE = "sans-date";
 const TOUTES = "toutes";
+/** OneDrive du chef de service : les pièces jointes de chaque événement sont rangées dans Mes fichiers › Assistant › <dossier>. */
+const ONEDRIVE_PERSO = "https://dunkerquegrandlittoral-my.sharepoint.com/personal/david_hagnere_cud_fr";
+/** Même règle que le serveur : dossier choisi, sinon nom court de l'événement (« Fonctionnement du service » à part). */
+const dossierPiecesJointes = (e: Evenement) => {
+  if (e.dossierOnedrive) return e.dossierOnedrive;
+  const court = e.nom.split(/\s+[–—-]\s+/)[0].replace(/[\\/:*?"<>|#%]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+  return /^fonctionnement du service/i.test(court) ? "Fonctionnement du service" : court;
+};
+const lienPiecesJointes = (dossier: string) =>
+  `${ONEDRIVE_PERSO}/_layouts/15/onedrive.aspx?id=${encodeURIComponent(`/personal/david_hagnere_cud_fr/Documents/Assistant/${dossier}`)}`;
 const MOTIFS: Record<string, string> = {
   consigne: "classé par votre consigne",
   fil: "même conversation",
@@ -959,6 +969,16 @@ function VueDossiers({
                   {e?.lieu ? ` · ${e.lieu}` : ""} · {items.length} dossier
                   {items.length > 1 ? "s" : ""}
                   {e?.projetTitre ? ` · projet : ${e.projetTitre}` : ""}
+                  {" · "}
+                  <a
+                    className="lien-pj"
+                    href={lienPiecesJointes(e ? dossierPiecesJointes(e) : "À classer")}
+                    target="_blank"
+                    rel="noreferrer"
+                    title="Ouvrir le dossier OneDrive des pièces jointes de cet événement"
+                  >
+                    📂 Pièces jointes
+                  </a>
                 </small>
               </div>
               <div className="grid">
@@ -1696,6 +1716,16 @@ function VueProjets({
                     }
                   }}
                 />
+                <a
+                  className="lien-pj"
+                  href={lienPiecesJointes(dossierPiecesJointes(e))}
+                  target="_blank"
+                  rel="noreferrer"
+                  title="Ouvrir le dossier OneDrive des pièces jointes"
+                  style={{ marginLeft: 8 }}
+                >
+                  📂 Ouvrir
+                </a>
               </td>
             </tr>
           ))}
@@ -3410,6 +3440,8 @@ const CSS = `
 .asst .jauge{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 4px}
 .asst .jauge span{display:block;height:100%;background:var(--sea)}
 .asst tr.choisi td{background:#eef5f8}
+.asst a.lien-pj{color:var(--sea);text-decoration:none;font-weight:600;white-space:nowrap}
+.asst a.lien-pj:hover{text-decoration:underline}
 .asst input.champ-od{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:4px;padding:3px 6px;width:180px}
 .asst ul.aide{margin:6px 0 0;padding-left:18px}
 .asst ul.aide li{margin-bottom:4px}
