@@ -10,6 +10,7 @@ import { BRANCHES } from '../lib/assistant/classement.js';
 import { analyserDossier, appliquerAnalyseFournie, contexteDepot, deposerBrut, deposerConversation, marquerAnalyse, etatReleve, relever, ReleveImpossible } from '../lib/assistant/releve.js';
 import { AnalyseImpossible, schemaReponse, testerCleAnalyse } from '../lib/assistant/analyse.js';
 import { actualiserPrestataires } from '../lib/assistant/prestataires.js';
+import { appliquerLot, archiverEvenementsTermines, calculerCycles, JOURS_AVANT_ARCHIVAGE } from '../lib/assistant/cycle.js';
 import { LancementImpossible, annulerDemande, enregistrerPassage, lancementImmediatConfigure, lancerMaintenant, lireReglagesOutlook, miseAJourActive, modifierReglagesOutlook, noterProgression } from '../lib/assistant/outlook.js';
 import {
   ConnexionImpossible,
@@ -484,6 +485,13 @@ assistantRouter.post(
 assistantRouter.get(
   '/index',
   traiter(async (_req, res) => {
+    // Une fois par jour : les dossiers des événements terminés depuis plus de 30 jours partent aux archives.
+    try {
+      const archives = await archiverEvenementsTermines();
+      if (archives.length) await consigner({ userId: null, nom: 'Archivage automatique', email: '' }, 'assistant_archivage_automatique', archives.length + ' dossiers', { codes: archives });
+    } catch (err) {
+      console.error('[assistant] archivage automatique impossible', err);
+    }
     const [dernier, evenements, dossiers, mails, prestataires, projets] = await Promise.all([
       requeteUne('SELECT * FROM assistant_imports ORDER BY created_at DESC LIMIT 1'),
       requete<{ code: string; nom: string; dateJour: string | null; lieu: string; projetId: string | null }>(
@@ -508,6 +516,14 @@ assistantRouter.get(
       mails,
       prestataires,
       projets,
+      joursAvantArchivage: JOURS_AVANT_ARCHIVAGE,
+      cycles: Object.fromEntries(
+        calculerCycles(
+          dossiers.map((d) => ({ code: d.code, statut: String(d.donnees.statut ?? ''), donnees: d.donnees, corrections: d.corrections })),
+          mails as { dossierCode: string; expediteur: string; objet: string; date: string }[],
+          evenements
+        )
+      ),
     });
   })
 );
@@ -752,6 +768,34 @@ assistantRouter.post(
     await executer('UPDATE assistant_dossiers SET statut = $2, donnees = $3, updated_at = now() WHERE code = $1', [d.code, statut, JSON.stringify(donnees)]);
     await consigner(identiteDeRequete(req), 'assistant_retablissement', d.code, { statut });
     res.json({ ok: true, message: `Fiche ${d.code} rétablie (${statut})` });
+  })
+);
+
+/**
+ * Même action sur plusieurs dossiers à la fois : archiver (« Clos »), rouvrir, annuler ou rétablir.
+ * Tout passe ou rien ne passe ; chaque dossier garde son statut d'avant pour pouvoir revenir en arrière.
+ */
+assistantRouter.post(
+  '/dossiers/lot',
+  traiter(async (req, res) => {
+    const parsed = z
+      .object({
+        codes: z.array(z.string().min(1).max(40)).min(1).max(3000),
+        action: z.enum(['clore', 'rouvrir', 'annuler', 'retablir']),
+        motif: z.string().trim().max(300).optional(),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) return invalide(res);
+    const { codes, action, motif } = parsed.data;
+    const { faits, ignores } = await appliquerLot([...new Set(codes)], action, req.session!.nom, motif ?? '');
+    await consigner(identiteDeRequete(req), `assistant_lot_${action}`, `${faits.length} dossiers`, { motif: motif ?? '', codes: faits });
+    const verbe = { clore: 'archivé', rouvrir: 'rouvert', annuler: 'annulé', retablir: 'rétabli' }[action];
+    res.json({
+      ok: true,
+      faits,
+      ignores,
+      message: `${faits.length} dossier${faits.length > 1 ? 's' : ''} ${verbe}${faits.length > 1 ? 's' : ''}` + (ignores.length ? ` (${ignores.length} déjà dans cet état)` : ''),
+    });
   })
 );
 

@@ -176,7 +176,16 @@ interface Index {
   mails: Mail[];
   prestataires: Prestataire[];
   projets: { _id: string; titre: string; dateJour: string }[];
+  /** Cycle de vie proposé pour chaque dossier (calculé par le serveur, voir lib/assistant/cycle.ts). */
+  cycles: Record<string, EtatCycle>;
+  joursAvantArchivage: number;
 }
+type Cycle = "garder" | "archiver" | "eliminer" | "trier" | "archive" | "elimine";
+interface EtatCycle {
+  cycle: Cycle;
+  motif: string;
+}
+type ActionLot = "clore" | "rouvrir" | "annuler" | "retablir";
 
 // --- Règles d'affichage reprises de l'application d'origine ----------------------------------------
 
@@ -239,6 +248,16 @@ const euros = (v?: number | null) =>
 const estAnnulee = (d: Dossier) => !!d.donnees.annulation || /^annul/i.test(d.donnees.statut);
 const statutDe = (d: Dossier) => (estAnnulee(d) ? "Annulé" : d.corrections.statut ?? d.donnees.statut);
 const SANS_EVENEMENT = "";
+/** Filtre « Cycle de vie » : libellés des propositions. Les dossiers archivés ne s'affichent que sur demande. */
+const CYCLES: [Cycle, string][] = [
+  ["garder", "À garder"],
+  ["trier", "À trier"],
+  ["archiver", "À archiver"],
+  ["eliminer", "À éliminer"],
+  ["archive", "Archivés"],
+];
+const cycleDe = (index: Index, d: Dossier): EtatCycle =>
+  index.cycles?.[d.code] ?? { cycle: estAnnulee(d) ? "elimine" : /^clos/i.test(statutDe(d)) ? "archive" : "garder", motif: "" };
 const SANS_ANNEE = "sans-date";
 const TOUTES = "toutes";
 /** OneDrive du chef de service : les pièces jointes de chaque événement sont rangées dans Mes fichiers › Assistant › <dossier>. */
@@ -386,6 +405,7 @@ function AssistantPrincipal() {
   const [fVig, setFVig] = useState(false);
   const [fBrut, setFBrut] = useState(false);
   const [fAnn, setFAnn] = useState(false);
+  const [fCycle, setFCycle] = useState<"" | Cycle>("");
   const [ordreDuJour, setOrdreDuJour] = useState(false);
   const [ouvert, setOuvert] = useState<string | null>(null);
   const [miseAJour, setMiseAJour] = useState(false);
@@ -468,7 +488,10 @@ function AssistantPrincipal() {
     const r = q.trim().toLowerCase();
     return (fAnn ? annulees : index.dossiers).filter((d) => {
       const f = d.donnees;
+      const c = cycleDe(index, d).cycle;
       return (
+        // Les archives restent hors des listes, sauf si on les demande (cycle « Archivés » ou statut « Clos »).
+        (fAnn || (fCycle ? c === fCycle : c !== "archive" || fSt === "Clos")) &&
         (!fMois ||
           (f.mails ?? []).some(
             (n) => mailParNumero.get(n)?.date.slice(0, 7) === fMois,
@@ -483,7 +506,7 @@ function AssistantPrincipal() {
           (d.corrections.note ?? "").toLowerCase().includes(r))
       );
     });
-  }, [index, annulees, q, fMois, fEv, fBr, fSt, fVig, fBrut, fAnn, mailParNumero]);
+  }, [index, annulees, q, fMois, fEv, fBr, fSt, fVig, fBrut, fAnn, fCycle, mailParNumero]);
 
   if (!index)
     return <div style={{ padding: 24, color: "#5f6b73" }}>Chargement…</div>;
@@ -532,6 +555,16 @@ function AssistantPrincipal() {
   ).length;
   const sansProjet = index.evenements.filter((e) => !e.projetId).length;
   const nbBruts = index.dossiers.filter((d) => d.donnees.niveau === "brut").length;
+  const parCycle = new Map<Cycle, number>();
+  index.dossiers.forEach((d) => {
+    const c = cycleDe(index, d).cycle;
+    parCycle.set(c, (parCycle.get(c) ?? 0) + 1);
+  });
+  const lot = async (codes: string[], action: ActionLot, motif?: string) => {
+    const ok = await lancer(api.post("/assistant/dossiers/lot", { codes, action, motif }));
+    if (ok) await charger();
+    return ok;
+  };
 
   const exporterCorrections = () => {
     window.location.href = "/api/assistant/corrections/export";
@@ -670,6 +703,18 @@ function AssistantPrincipal() {
               </option>
             ))}
           </select>
+          <select
+            value={fCycle}
+            onChange={(e) => setFCycle(e.target.value as "" | Cycle)}
+            title="Proposition de tri : garder, archiver, éliminer, ou à trier à la main"
+          >
+            <option value="">{MAJ("Cycle de vie : tous (hors archives)")}</option>
+            {CYCLES.map(([c, l]) => (
+              <option key={c} value={c}>
+                {MAJ(`${l} (${parCycle.get(c) ?? 0})`)}
+              </option>
+            ))}
+          </select>
           <label className="row muted">
             <input
               type="checkbox"
@@ -720,7 +765,7 @@ function AssistantPrincipal() {
       )}
       <main>
         {vue === "dossiers" && (
-          <VueDossiers dossiers={filtres} index={index} ouvrir={setOuvert} />
+          <VueDossiers dossiers={filtres} index={index} ouvrir={setOuvert} lot={lot} cycle={fAnn ? "elimine" : fCycle} />
         )}
         {vue === "echeances" && (
           <VueEcheances dossiers={filtres} ev={ev} ouvrir={setOuvert} />
@@ -807,15 +852,37 @@ function AssistantPrincipal() {
 
 // --- Vues ----------------------------------------------------------------------------------------
 
-function Carte({ d, ouvrir }: { d: Dossier; ouvrir: (c: string) => void }) {
+function Carte({
+  d,
+  ouvrir,
+  cycle,
+  coche,
+  basculer,
+}: {
+  d: Dossier;
+  ouvrir: (c: string) => void;
+  cycle?: EtatCycle;
+  coche?: boolean;
+  basculer?: (c: string) => void;
+}) {
   const f = d.donnees;
   const s = statutDe(d);
   const n = prochaineEcheance(f);
   const nbMails = (f.mails ?? []).length;
   const nbTaches = Object.keys(d.converties).length;
   return (
-    <div className={`card p-${f.priorite}`} onClick={() => ouvrir(d.code)}>
+    <div className={`card p-${f.priorite}${coche ? " coche" : ""}`} onClick={() => ouvrir(d.code)}>
       <div className="meta">
+        {basculer && (
+          <input
+            type="checkbox"
+            className="case"
+            checked={!!coche}
+            onClick={(e) => e.stopPropagation()}
+            onChange={() => basculer(d.code)}
+            title="Cocher pour une action groupée"
+          />
+        )}
         <span className="tag">{f.branche || "Branche à préciser"}</span>
         <span className={`tag st ${classeStatut(s)}`}>{s}</span>
         <span>
@@ -828,6 +895,11 @@ function Carte({ d, ouvrir }: { d: Dossier; ouvrir: (c: string) => void }) {
         {f.niveau === "brut" && (
           <span className="tag brut" title="Repris en masse, classé automatiquement, pas encore lu en détail">
             brut
+          </span>
+        )}
+        {cycle && cycle.cycle !== "garder" && cycle.cycle !== "elimine" && (
+          <span className={`tag cy-${cycle.cycle}`} title={cycle.motif}>
+            {CYCLES.find(([c]) => c === cycle.cycle)?.[1]}
           </span>
         )}
       </div>
@@ -857,11 +929,30 @@ function VueDossiers({
   dossiers,
   index,
   ouvrir,
+  lot,
+  cycle,
 }: {
   dossiers: Dossier[];
   index: Index;
   ouvrir: (c: string) => void;
+  lot: (codes: string[], action: ActionLot, motif?: string) => Promise<boolean>;
+  /** Cycle affiché par le filtre (vide : tous hors archives ; « elimine » : fiches annulées). */
+  cycle: "" | Cycle;
 }) {
+  const [choisis, setChoisis] = useState<Set<string>>(new Set());
+  const basculer = (code: string) =>
+    setChoisis((c) => {
+      const n = new Set(c);
+      if (n.has(code)) n.delete(code);
+      else n.add(code);
+      return n;
+    });
+  const cocher = (codes: string[], oui = true) =>
+    setChoisis((c) => {
+      const n = new Set(c);
+      codes.forEach((k) => (oui ? n.add(k) : n.delete(k)));
+      return n;
+    });
   // Année de rangement : date de l'événement, sinon année écrite dans son nom ou son code (« … 2025 », « DFM27 »),
   // sinon (rubriques sans date, dossiers sans événement) année du dernier mail du dossier.
   const anneeDe = useMemo(() => {
@@ -899,7 +990,78 @@ function VueDossiers({
       ? annee
       : (listeAnnees.find((a) => a >= enCours) ?? listeAnnees[listeAnnees.length - 1] ?? (annees.has(SANS_ANNEE) ? SANS_ANNEE : TOUTES));
   const visibles = choisie === TOUTES ? dossiers : dossiers.filter((d) => anneeDe(d) === choisie);
+  // Seuls les dossiers cochés encore affichés comptent (un filtre a pu en masquer).
+  const selection = visibles.filter((d) => choisis.has(d.code));
+  const codesSel = selection.map((d) => d.code);
+  const nbSel = selection.length;
+  const s = nbSel > 1 ? "s" : "";
+  const agir = async (action: ActionLot, motif: string) => {
+    if (await lot(codesSel, action, motif)) setChoisis(new Set());
+  };
+  const tousCoches = visibles.length > 0 && nbSel === visibles.length;
+  const actions = (
+    <div className="lot">
+      <label className="row">
+        <input type="checkbox" checked={tousCoches} onChange={() => cocher(visibles.map((d) => d.code), !tousCoches)} />{" "}
+        {nbSel ? `${nbSel} dossier${s} coché${s}` : `Tout cocher (${visibles.length})`}
+      </label>
+      {nbSel === 0 ? (
+        <span className="muted petit">
+          {cycle === "archiver"
+            ? "Dossiers proposés aux archives : cochez-les puis « Archiver »."
+            : cycle === "eliminer"
+              ? "Notifications et données RH proposées à l'élimination : vérifiez, cochez, puis « Éliminer »."
+              : "Cochez des dossiers pour les archiver, les éliminer ou les rouvrir en une fois."}
+        </span>
+      ) : (
+        <>
+          {cycle !== "archive" && cycle !== "elimine" && (
+            <Popconfirm
+              title={`Archiver ${nbSel} dossier${s} ?`}
+              description="Ils passent en « Clos » et quittent les listes. Un nouveau mail les rouvre ; « Rouvrir » aussi."
+              okText="Archiver"
+              cancelText="Annuler"
+              onConfirm={() => agir("clore", "Archivé en lot")}
+            >
+              <Button size="small" type="primary">
+                Archiver
+              </Button>
+            </Popconfirm>
+          )}
+          {cycle !== "elimine" && (
+            <Popconfirm
+              title={`Éliminer ${nbSel} dossier${s} ?`}
+              description="Les fiches sont annulées : elles sortent des listes et des compteurs, mais restent consultables et peuvent être rétablies."
+              okText="Éliminer"
+              cancelText="Annuler"
+              okButtonProps={{ danger: true }}
+              onConfirm={() => agir("annuler", "Éliminé en lot")}
+            >
+              <Button size="small" danger>
+                Éliminer
+              </Button>
+            </Popconfirm>
+          )}
+          {cycle === "archive" && (
+            <Button size="small" onClick={() => agir("rouvrir", "")}>
+              Rouvrir
+            </Button>
+          )}
+          {cycle === "elimine" && (
+            <Button size="small" onClick={() => agir("retablir", "")}>
+              Rétablir
+            </Button>
+          )}
+          <button className="lien" onClick={() => setChoisis(new Set())}>
+            tout décocher
+          </button>
+        </>
+      )}
+    </div>
+  );
   const barre = (
+    <>
+    {actions}
     <div className="annees">
       {[...listeAnnees, ...(annees.has(SANS_ANNEE) ? [SANS_ANNEE] : []), TOUTES].map((a) => (
         <button key={a} className={choisie === a ? "on" : ""} onClick={() => setAnnee(a)}>
@@ -908,6 +1070,7 @@ function VueDossiers({
         </button>
       ))}
     </div>
+    </>
   );
   if (!visibles.length)
     return (
@@ -979,11 +1142,25 @@ function VueDossiers({
                   >
                     📂 Pièces jointes
                   </a>
+                  {" · "}
+                  <button
+                    className="lien"
+                    onClick={() => cocher(items.map((d) => d.code), !items.every((d) => choisis.has(d.code)))}
+                  >
+                    {items.every((d) => choisis.has(d.code)) ? "décocher le groupe" : "cocher le groupe"}
+                  </button>
                 </small>
               </div>
               <div className="grid">
                 {items.map((d) => (
-                  <Carte key={d.code} d={d} ouvrir={ouvrir} />
+                  <Carte
+                    key={d.code}
+                    d={d}
+                    ouvrir={ouvrir}
+                    cycle={cycleDe(index, d)}
+                    coche={choisis.has(d.code)}
+                    basculer={basculer}
+                  />
                 ))}
               </div>
             </div>
@@ -3376,6 +3553,13 @@ const CSS = `
 .asst .lien{border:0;background:none;color:var(--sea);cursor:pointer;font:inherit;font-size:12px;padding:0 4px}
 .asst main{padding:0 24px 30px}
 .asst .annees{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 10px}
+.asst .lot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 8px;min-height:32px;position:sticky;top:0;z-index:2;background:var(--bg,#f5f7f9);padding:4px 0}
+.asst .card .case{margin:0 2px 0 0;cursor:pointer}
+.asst .card.coche{outline:2px solid var(--navy);outline-offset:-2px}
+.asst .tag.cy-archiver{background:#eef1f4;color:#5f6b73}
+.asst .tag.cy-eliminer{background:#fdecec;color:#b42318}
+.asst .tag.cy-trier{background:#fff6e5;color:#9a6700}
+.asst .tag.cy-archive{background:#eef1f4;color:#5f6b73}
 .asst .annees button{border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:5px 12px;font:inherit;color:var(--muted);cursor:pointer}
 .asst .annees button.on{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600}
 .asst .annees button span{margin-left:6px;font-size:11px;opacity:.75}
