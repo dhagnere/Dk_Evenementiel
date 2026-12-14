@@ -289,10 +289,20 @@ et des mails de l'événement :
 Le délai de réponse est le temps entre le premier message reçu d'un échange et la réponse du service qui le suit,
 dans le même dossier. Le bilan prend toute sa valeur une fois l'année 2026 reprise.
 
-## Idées retenues pour la suite
+## Fiche d'un dossier en grande fenêtre (décembre 2026)
 
-- **Répondre dans ma messagerie** : bouton dans la fiche dossier qui ouvre le brouillon de réponse dans Outlook,
-  prêt à relire et envoyer depuis la messagerie professionnelle.
+La fiche s'ouvre au centre de l'écran (jusqu'à 1 320 px de large) et non plus en volet latéral :
+
+- **Synthèse** (colonne principale) : résumé, **proposition de réponse**, **pièces jointes**, échéances, actions,
+  points de vigilance, suivi budgétaire, consignes.
+- **Proposition de réponse** toujours affichée : le brouillon avec « copier » et **Ouvrir la réponse dans Outlook**
+  (nouveau message prérempli : objet « RE : … » du dernier mail reçu, texte du brouillon, destinataire si son adresse
+  figure dans les contacts ; rien n'est envoyé sans le chef de service). Sans brouillon, la fiche dit pourquoi
+  (dossier brut en attente d'analyse, aucune réponse attendue, dernier message envoyé par le service).
+- **Pièces jointes** : celles de la fiche et celles de chaque mail du dossier, sans doublon, avec l'expéditeur, la
+  date et l'emplacement OneDrive (lien direct quand la pièce est rangée ou copiée).
+- **Suivi du dossier** (colonne de droite) : classement, rangement, projet, statut, demandeur, contacts, notes.
+- **Mails du dossier** en pleine largeur sous les deux colonnes. Sur un écran étroit, les colonnes s'empilent.
 
 ## Reprise de l'historique en deux vitesses (novembre 2026)
 

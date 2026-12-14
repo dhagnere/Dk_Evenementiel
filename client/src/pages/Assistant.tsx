@@ -2129,15 +2129,66 @@ function FicheDossier({
       <span className="muted">—</span>
     );
 
+  // Toutes les pièces jointes du dossier : celles de la fiche et celles de chaque mail, sans doublon.
+  const piecesDuDossier: { nom: string; type?: string; taille?: string; lien?: string; emplacement: string; origine?: string }[] = [];
+  const vues = new Set<string>();
+  for (const p of f.pieces_jointes ?? []) {
+    if (!p.nom || vues.has(p.nom)) continue;
+    vues.add(p.nom);
+    piecesDuDossier.push({
+      nom: p.nom,
+      type: p.type,
+      taille: p.taille,
+      lien: p.fichierId ? `/api/assistant/fichiers/${p.fichierId}` : typeof p.onedrive === "string" ? p.onedrive : undefined,
+      emplacement: p.emplacement || (p.fichierId ? "cliquez pour ouvrir" : "à récupérer"),
+    });
+  }
+  for (const m of mails)
+    for (const p of m.piecesJointes ?? []) {
+      if (vues.has(p.nom) || /\.(vcf|p7s)$|^winmail\.dat$/i.test(p.nom)) continue;
+      vues.add(p.nom);
+      piecesDuDossier.push({
+        nom: p.nom,
+        type: p.type,
+        taille: p.taille ? ko(p.taille) : undefined,
+        lien: p.fichierId ? `/api/assistant/fichiers/${p.fichierId}` : p.onedrive?.lien,
+        emplacement: p.onedrive
+          ? `OneDrive › ${p.onedrive.chemin.replace(/^Mes fichiers\//, "").split("/").slice(0, -1).join(" › ")}`
+          : "dans le mail",
+        origine: `reçue le ${fdate(m.date)} de ${m.expediteur}`,
+      });
+    }
+  // Proposition de réponse : nouveau message prérempli dans Outlook (rien n'est envoyé automatiquement).
+  const recus = mails.filter((m) => m.sens !== "envoyé");
+  const dernierRecu = [...mails].sort((x, y) => x.date.localeCompare(y.date)).pop()?.sens === "envoyé" ? null : recus[recus.length - 1] ?? null;
+  const adresseDe = (nom: string) =>
+    (f.contacts ?? [])
+      .filter((c) => nom && c.toLowerCase().includes(nom.toLowerCase().split(" ").pop() ?? ""))
+      .map((c) => c.match(/[\w.+-]+@[\w-]+(\.[\w-]+)+/)?.[0])
+      .find(Boolean) ?? "";
+  const lienReponseOutlook = (texte: string) => {
+    const objet = dernierRecu?.objet ?? f.titre;
+    const params = new URLSearchParams({
+      subject: /^(re|tr|fw|fwd)\s*:/i.test(objet) ? objet : `RE : ${objet}`,
+      body: texte,
+    });
+    const a = dernierRecu ? adresseDe(dernierRecu.expediteur) : "";
+    if (a) params.set("to", a);
+    return `https://outlook.office.com/mail/deeplink/compose?${params.toString().replace(/\+/g, "%20")}`;
+  };
+
   return (
-    <Drawer
+    <Modal
       open
-      width={640}
-      onClose={fermer}
+      onCancel={fermer}
+      footer={null}
       closable={false}
-      styles={{ body: { padding: 0 } }}
+      width="min(1320px, 95vw)"
+      style={{ top: 24, paddingBottom: 0 }}
+      styles={{ container: { padding: 0, overflow: "hidden" }, body: { padding: 0 } }}
+      destroyOnHidden
     >
-      <div className="asst fiche">
+      <div className="asst fiche grande">
         <style>{CSS}</style>
         <button className="close" aria-label="Fermer" onClick={fermer}>
           ×
@@ -2169,272 +2220,293 @@ function FicheDossier({
           {evenement?.nom ?? (f.evenement || "Sans événement")}
           {evenement?.dateJour ? ` · ${fdate(evenement.dateJour)}` : ""}
         </div>
-        <h4>Classement</h4>
-        <div className="row classement">
-          <select
-            value={f.evenement}
-            onChange={(e) =>
-              e.target.value === "__nouveau"
-                ? setCreationEv(true)
-                : reclasser({ evenement: e.target.value })
-            }
-            aria-label="Événement"
-          >
-            <option value="">{MAJ("— sans événement —")}</option>
-            {parNom(index.evenements).map((e) => (
-              <option key={e.code} value={e.code}>
-                {MAJ(e.nom)}
-              </option>
-            ))}
-            <option value="__nouveau">{MAJ("+ Nouvel événement…")}</option>
-          </select>
-          <NouvelEvenement
-            ouvert={creationEv}
-            fermer={() => setCreationEv(false)}
-            existants={index.evenements.map((e) => e.code)}
-            nomPropose={f.titre.slice(0, 80)}
-            cree={(code) => reclasser({ evenement: code })}
-          />
-          <select
-            value={f.branche}
-            onChange={(e) => reclasser({ branche: e.target.value })}
-            aria-label="Branche"
-          >
-            <option value="">{MAJ("— branche —")}</option>
-            {[...new Set([...index.branches, f.branche].filter(Boolean))].map(
-              (b) => (
-                <option key={b} value={b}>
-                  {MAJ(b)}
-                </option>
-              ),
-            )}
-          </select>
-          <select
-            value={f.priorite}
-            onChange={(e) => reclasser({ priorite: e.target.value })}
-            aria-label="Priorité"
-          >
-            {["Haute", "Normale", "Basse"].map((x) => (
-              <option key={x} value={x}>
-                {MAJ(x)}
-              </option>
-            ))}
-          </select>
-        </div>
-        {dossier.source === "index" && (
-          <div className="muted petit">
-            Fiche de l'assistant : un nouvel import d'index réécrira ce
-            classement.
-          </div>
-        )}
-        {index.rangement?.dossiers[dossier.code] && (
-          <div className="muted petit">
-            Rangé dans{" "}
-            {index.releve.outlook?.deplacerVers
-              ? `${index.releve.outlook.deplacerVers} › `
-              : ""}
-            {index.rangement.dossiers[dossier.code].replace(/\//g, " › ")} ·{" "}
-            <a
-              className="lien-pj"
-              href={lienPiecesJointes(index.rangement.dossiers[dossier.code])}
-              target="_blank"
-              rel="noreferrer"
-            >
-              OneDrive
-            </a>
-            {" "}(un changement de classement déplace les mails et les pièces à la prochaine mise à jour)
-          </div>
-        )}
-        <h4>Projet</h4>
-        {evenement?.projetId ? (
-          <a
-            href="#"
-            onClick={(e) => {
-              e.preventDefault();
-              ouvrirProjet(evenement.projetId!);
-            }}
-          >
-            {evenement.projetTitre}
-          </a>
-        ) : (
-          <span className="muted">
-            Événement non rattaché : voir l'onglet « Rattachement aux projets ».
-          </span>
-        )}
-        {f.annulation && (
-          <div className="annulee">
-            Fiche annulée le {dayjs(f.annulation.le).format("DD/MM/YYYY à HH:mm")} par {f.annulation.par}
-            {f.annulation.motif ? ` – ${f.annulation.motif}` : ""}.{" "}
-            <button className="btn" onClick={retablir}>
-              Rétablir la fiche
-            </button>
-          </div>
-        )}
-        <h4>Statut</h4>
-        <div className="row">
-          <select
-            disabled={!!f.annulation}
-            value={s}
-            onChange={(e) => corriger({ statut: e.target.value })}
-          >
-            {[...new Set([...STATUTS, s])].map((x) => (
-              <option key={x} value={x}>
-                {MAJ(x)}
-              </option>
-            ))}
-          </select>
-          {dossier.corrections.statut && (
-            <>
-              <span className="tag">
-                modifié par vous (assistant : {f.statut})
-              </span>
-              <button
-                className="lien"
-                onClick={() => corriger({ statut: null })}
-              >
-                annuler
-              </button>
-            </>
-          )}
-        </div>
-        {!f.annulation && (
-          <div className="row" style={{ marginTop: 6 }}>
-            <Popconfirm
-              title="Annuler cette fiche ?"
-              description={
-                <div style={{ maxWidth: 300 }}>
-                  Elle sort des listes et des compteurs. Ses mails sont conservés et elle peut être rétablie.
-                  <Input
-                    style={{ marginTop: 8 }}
-                    placeholder="Motif (facultatif)"
-                    value={motifAnnulation}
-                    onChange={(e) => setMotifAnnulation(e.target.value)}
-                  />
-                </div>
-              }
-              okText="Annuler la fiche"
-              cancelText="Garder"
-              onConfirm={annuler}
-            >
-              <button className="lien danger">Annuler la fiche</button>
-            </Popconfirm>
-          </div>
-        )}
-        <h4>Demandeur</h4>
-        <div>{f.demandeur || "—"}</div>
-        <h4>Contacts</h4>
-        {liste(f.contacts ?? [])}
-        <h4>Résumé</h4>
-        <div>{f.resume || "—"}</div>
-        {f.analyse && (
-          <div className="muted petit">
-            Analysé le {dayjs(f.analyse).format("DD/MM/YYYY à HH:mm")}
-          </div>
-        )}
-        <h4>Échéances</h4>
-        {(f.echeances ?? []).length ? (
-          <ul>
-            {(f.echeances ?? []).map((e, i) => (
-              <li key={i}>
-                {fdate(e.date)} – {e.libelle} {boutonTache("echeance", i)}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <span className="muted">—</span>
-        )}
-        <h4>Actions à mener</h4>
-        {(f.actions ?? []).length ? (
-          <ul>
-            {(f.actions ?? []).map((a, i) => (
-              <li key={i}>
-                {a} {boutonTache("action", i)}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <span className="muted">—</span>
-        )}
-        {(f.vigilance ?? []).length > 0 && (
-          <>
-            <h4 style={{ color: "var(--amber)" }}>Points de vigilance</h4>
-            {liste(f.vigilance ?? [])}
-          </>
-        )}
-        <h4>Pièces jointes</h4>
-        {(f.pieces_jointes ?? []).length ? (
-          (f.pieces_jointes ?? []).map((p, i) => (
-            <div className="pj" key={i}>
-              <div>
-                {p.fichierId ? (
-                  <a
-                    href={`/api/assistant/fichiers/${p.fichierId}`}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {p.nom}
-                  </a>
-                ) : (
-                  p.nom
-                )}
+        <div className="fiche-colonnes">
+          <section className="synthese">
+            <h3 className="bloc">Synthèse</h3>
+            <h4>Résumé</h4>
+            <div>{f.resume || "—"}</div>
+            {f.analyse && (
+              <div className="muted petit">
+                Analysé le {dayjs(f.analyse).format("DD/MM/YYYY à HH:mm")}
               </div>
-              <span>
-                {p.type} · {p.taille}
-                <br />
-                {p.emplacement?.startsWith("OneDrive") ? (
-                  typeof p.onedrive === "string" ? (
-                    <a href={p.onedrive} target="_blank" rel="noreferrer">
-                      {p.emplacement}
-                    </a>
-                  ) : (
-                    p.emplacement
-                  )
-                ) : p.fichierId ? (
-                  "cliquez pour ouvrir"
-                ) : (
-                  p.emplacement || "à récupérer"
-                )}
-              </span>
-            </div>
-          ))
-        ) : (
-          <span className="muted">Aucune</span>
-        )}
-        {(f.budget ?? []).length > 0 && (
-          <>
-            <h4>Suivi budgétaire</h4>
-            {liste(
-              (f.budget ?? []).map(
-                (b) =>
-                  `${b.type ?? ""} ${b.reference ?? ""} – ${b.fournisseur ?? ""} : ${
-                    b.montant_ttc == null
-                      ? "montant à lire"
-                      : `${euros(b.montant_ttc)} TTC`
-                  } (${b.statut_lecture ?? ""})`,
-              ),
             )}
-          </>
-        )}
-        {f.brouillon && (
-          <>
-            <h4>Brouillon de réponse</h4>
-            <Paragraph
-              copyable={{
-                text: f.brouillon,
-                tooltips: ["Copier le brouillon", "Copié"],
-              }}
-              style={{ margin: 0 }}
-            >
-              <pre className="draft">{f.brouillon}</pre>
-            </Paragraph>
-          </>
-        )}
-        {(f.remarques ?? []).length > 0 && (
-          <>
-            <h4>Vos consignes</h4>
-            {liste(f.remarques ?? [])}
-          </>
-        )}
+            <h4>Proposition de réponse</h4>
+            {f.brouillon ? (
+              <>
+                <Paragraph
+                  copyable={{
+                    text: f.brouillon,
+                    tooltips: ["Copier la proposition", "Copiée"],
+                  }}
+                  style={{ margin: 0 }}
+                >
+                  <pre className="draft">{f.brouillon}</pre>
+                </Paragraph>
+                <div className="row" style={{ marginTop: 6 }}>
+                  <a className="btn" href={lienReponseOutlook(f.brouillon)} target="_blank" rel="noreferrer">
+                    Ouvrir la réponse dans Outlook
+                  </a>
+                  <span className="muted petit">
+                    Ouvre un nouveau message prérempli dans votre messagerie : rien n'est envoyé sans vous.
+                  </span>
+                </div>
+              </>
+            ) : (
+              <div className="muted">
+                {f.niveau === "brut"
+                  ? "Pas encore de proposition : ce dossier attend son analyse (00_Entrants). Elle sera rédigée à la prochaine lecture détaillée."
+                  : dernierRecu
+                    ? "Aucune proposition : la lecture a jugé qu'aucune réponse n'était attendue."
+                    : "Aucune proposition : le dernier message du dossier vient du service."}
+              </div>
+            )}
+            <h4>Pièces jointes ({piecesDuDossier.length})</h4>
+            {piecesDuDossier.length ? (
+              <div className="pj-liste">
+                {piecesDuDossier.map((p, i) => (
+                  <div className="pj" key={i}>
+                    <div>
+                      {p.lien ? (
+                        <a href={p.lien} target="_blank" rel="noreferrer">
+                          📎 {p.nom}
+                        </a>
+                      ) : (
+                        <>📎 {p.nom}</>
+                      )}
+                      {p.origine && <div className="muted petit">{p.origine}</div>}
+                    </div>
+                    <span>
+                      {[p.type, p.taille].filter(Boolean).join(" · ")}
+                      <br />
+                      {p.emplacement}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <span className="muted">Aucune pièce jointe dans les mails de ce dossier.</span>
+            )}
+            <h4>Échéances</h4>
+            {(f.echeances ?? []).length ? (
+              <ul>
+                {(f.echeances ?? []).map((e, i) => (
+                  <li key={i}>
+                    {fdate(e.date)} – {e.libelle} {boutonTache("echeance", i)}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <span className="muted">—</span>
+            )}
+            <h4>Actions à mener</h4>
+            {(f.actions ?? []).length ? (
+              <ul>
+                {(f.actions ?? []).map((a, i) => (
+                  <li key={i}>
+                    {a} {boutonTache("action", i)}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <span className="muted">—</span>
+            )}
+            {(f.vigilance ?? []).length > 0 && (
+              <>
+                <h4 style={{ color: "var(--amber)" }}>Points de vigilance</h4>
+                {liste(f.vigilance ?? [])}
+              </>
+            )}
+            {(f.budget ?? []).length > 0 && (
+              <>
+                <h4>Suivi budgétaire</h4>
+                {liste(
+                  (f.budget ?? []).map(
+                    (b) =>
+                      `${b.type ?? ""} ${b.reference ?? ""} – ${b.fournisseur ?? ""} : ${
+                        b.montant_ttc == null
+                          ? "montant à lire"
+                          : `${euros(b.montant_ttc)} TTC`
+                      } (${b.statut_lecture ?? ""})`,
+                  ),
+                )}
+              </>
+            )}
+            {(f.remarques ?? []).length > 0 && (
+              <>
+                <h4>Vos consignes</h4>
+                {liste(f.remarques ?? [])}
+              </>
+            )}
+          </section>
+          <aside className="gestion">
+            <h3 className="bloc">Suivi du dossier</h3>
+            <h4>Classement</h4>
+            <div className="row classement">
+              <select
+                value={f.evenement}
+                onChange={(e) =>
+                  e.target.value === "__nouveau"
+                    ? setCreationEv(true)
+                    : reclasser({ evenement: e.target.value })
+                }
+                aria-label="Événement"
+              >
+                <option value="">{MAJ("— sans événement —")}</option>
+                {parNom(index.evenements).map((e) => (
+                  <option key={e.code} value={e.code}>
+                    {MAJ(e.nom)}
+                  </option>
+                ))}
+                <option value="__nouveau">{MAJ("+ Nouvel événement…")}</option>
+              </select>
+              <NouvelEvenement
+                ouvert={creationEv}
+                fermer={() => setCreationEv(false)}
+                existants={index.evenements.map((e) => e.code)}
+                nomPropose={f.titre.slice(0, 80)}
+                cree={(code) => reclasser({ evenement: code })}
+              />
+              <select
+                value={f.branche}
+                onChange={(e) => reclasser({ branche: e.target.value })}
+                aria-label="Branche"
+              >
+                <option value="">{MAJ("— branche —")}</option>
+                {[...new Set([...index.branches, f.branche].filter(Boolean))].map(
+                  (b) => (
+                    <option key={b} value={b}>
+                      {MAJ(b)}
+                    </option>
+                  ),
+                )}
+              </select>
+              <select
+                value={f.priorite}
+                onChange={(e) => reclasser({ priorite: e.target.value })}
+                aria-label="Priorité"
+              >
+                {["Haute", "Normale", "Basse"].map((x) => (
+                  <option key={x} value={x}>
+                    {MAJ(x)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {dossier.source === "index" && (
+              <div className="muted petit">
+                Fiche de l'assistant : un nouvel import d'index réécrira ce
+                classement.
+              </div>
+            )}
+            {index.rangement?.dossiers[dossier.code] && (
+              <div className="muted petit">
+                Rangé dans{" "}
+                {index.releve.outlook?.deplacerVers
+                  ? `${index.releve.outlook.deplacerVers} › `
+                  : ""}
+                {index.rangement.dossiers[dossier.code].replace(/\//g, " › ")} ·{" "}
+                <a
+                  className="lien-pj"
+                  href={lienPiecesJointes(index.rangement.dossiers[dossier.code])}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  OneDrive
+                </a>
+                {" "}(un changement de classement déplace les mails et les pièces à la prochaine mise à jour)
+              </div>
+            )}
+            <h4>Projet</h4>
+            {evenement?.projetId ? (
+              <a
+                href="#"
+                onClick={(e) => {
+                  e.preventDefault();
+                  ouvrirProjet(evenement.projetId!);
+                }}
+              >
+                {evenement.projetTitre}
+              </a>
+            ) : (
+              <span className="muted">
+                Événement non rattaché : voir l'onglet « Rattachement aux projets ».
+              </span>
+            )}
+            {f.annulation && (
+              <div className="annulee">
+                Fiche annulée le {dayjs(f.annulation.le).format("DD/MM/YYYY à HH:mm")} par {f.annulation.par}
+                {f.annulation.motif ? ` – ${f.annulation.motif}` : ""}.{" "}
+                <button className="btn" onClick={retablir}>
+                  Rétablir la fiche
+                </button>
+              </div>
+            )}
+            <h4>Statut</h4>
+            <div className="row">
+              <select
+                disabled={!!f.annulation}
+                value={s}
+                onChange={(e) => corriger({ statut: e.target.value })}
+              >
+                {[...new Set([...STATUTS, s])].map((x) => (
+                  <option key={x} value={x}>
+                    {MAJ(x)}
+                  </option>
+                ))}
+              </select>
+              {dossier.corrections.statut && (
+                <>
+                  <span className="tag">
+                    modifié par vous (assistant : {f.statut})
+                  </span>
+                  <button
+                    className="lien"
+                    onClick={() => corriger({ statut: null })}
+                  >
+                    annuler
+                  </button>
+                </>
+              )}
+            </div>
+            {!f.annulation && (
+              <div className="row" style={{ marginTop: 6 }}>
+                <Popconfirm
+                  title="Annuler cette fiche ?"
+                  description={
+                    <div style={{ maxWidth: 300 }}>
+                      Elle sort des listes et des compteurs. Ses mails sont conservés et elle peut être rétablie.
+                      <Input
+                        style={{ marginTop: 8 }}
+                        placeholder="Motif (facultatif)"
+                        value={motifAnnulation}
+                        onChange={(e) => setMotifAnnulation(e.target.value)}
+                      />
+                    </div>
+                  }
+                  okText="Annuler la fiche"
+                  cancelText="Garder"
+                  onConfirm={annuler}
+                >
+                  <button className="lien danger">Annuler la fiche</button>
+                </Popconfirm>
+              </div>
+            )}
+            <h4>Demandeur</h4>
+            <div>{f.demandeur || "—"}</div>
+            <h4>Contacts</h4>
+            {liste(f.contacts ?? [])}
+            <h4>Mes notes</h4>
+            <textarea
+              placeholder="Notes personnelles, enregistrées dans l'application"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              onBlur={() =>
+                note !== (dossier.corrections.note ?? "") && corriger({ note })
+              }
+            />
+          </aside>
+        </div>
+        <div className="fiche-mails">
         <h4>Mails du dossier</h4>
         <MailsDuDossier
           mails={mails}
@@ -2442,17 +2514,9 @@ function FicheDossier({
           index={index}
           recharger={recharger}
         />
-        <h4>Mes notes</h4>
-        <textarea
-          placeholder="Notes personnelles, enregistrées dans l'application"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          onBlur={() =>
-            note !== (dossier.corrections.note ?? "") && corriger({ note })
-          }
-        />
+        </div>
       </div>
-    </Drawer>
+    </Modal>
   );
 }
 
@@ -3760,6 +3824,18 @@ const CSS = `
 .asst .h3{font-size:14px;color:var(--navy);margin:18px 0 0}
 .asst footer{color:var(--muted);font-size:12px;padding:0 24px 20px}
 .asst.fiche{background:var(--panel);padding:22px 26px;border-radius:0;position:relative;min-height:100%}
+.asst.fiche.grande{padding:22px 30px 26px;max-height:calc(100vh - 48px);overflow:auto;border-radius:8px}
+.asst.fiche.grande h2{font-size:21px;padding-right:30px}
+.asst .fiche-colonnes{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:28px;margin-top:10px}
+.asst .fiche-colonnes .synthese{min-width:0}
+.asst .fiche-colonnes .gestion{background:#f6f7f4;border:1px solid var(--line);border-radius:8px;padding:4px 16px 14px;align-self:start}
+.asst .fiche-colonnes .gestion .row.classement{flex-wrap:wrap}
+.asst .fiche-colonnes .gestion select{max-width:100%}
+.asst h3.bloc{margin:12px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--navy);border-bottom:2px solid var(--navy);padding-bottom:4px}
+.asst .fiche-mails{margin-top:22px;border-top:1px solid var(--line)}
+.asst .pj-liste{border:1px solid var(--line);border-radius:6px;padding:2px 10px}
+.asst .pj-liste .pj:last-child{border-bottom:0}
+@media (max-width:900px){.asst .fiche-colonnes{grid-template-columns:1fr}}
 .asst.fiche h2{margin:6px 0 4px;font-size:18px;color:var(--navy)}
 .asst.fiche h4{margin:18px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
 .asst.fiche ul{margin:0;padding-left:18px}
