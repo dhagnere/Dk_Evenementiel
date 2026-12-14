@@ -171,8 +171,9 @@ chez un prestataire).
 ## Pièces jointes rangées dans OneDrive
 
 Les pièces jointes des mails arrivés automatiquement se rangent dans le OneDrive professionnel du chef de service,
-comme le faisait l'assistant de bureau : **Mes fichiers → Assistant → dossier de l'événement** (« La Féerique 2026 »,
-« Carnaval 2027 »…), ou **Fonctionnement du service** pour un dossier sans événement.
+comme le faisait l'assistant de bureau, selon le **rangement en trois niveaux** décrit plus bas :
+**Mes fichiers → Assistant → 01_Evenements → La Féerique 2026**, **02_Branches → Logistique** pour un dossier sans
+événement, **03_Non_classes** sinon.
 
 - Le rangement se fait **à la demande** (« range les pièces jointes »), dans le Chrome du chef de service, ouvert et
   connecté à Microsoft 365 : pour chaque pièce, le mail d'origine est retrouvé dans Outlook Web, la pièce est enregistrée
@@ -341,3 +342,38 @@ Un dossier « brut » passe à « analysé » (étiquette retirée, sorti du com
 - quand le chef de service le rattache à un événement ou à une branche, ou lui choisit un statut ;
 - par le lien « marquer comme analysé » de la fiche.
 Le lien « remettre à analyser » annule le changement. Route : `POST /api/assistant/dossiers/:code/analyse-faite` {analyse}.
+
+## Rangement en trois niveaux (décembre 2026)
+
+Reprise de l'organisation de l'assistant de bureau d'origine (`D:\Evenementiel_Assistant`). La même arborescence sert
+dans OneDrive (Mes fichiers → Assistant) et dans Outlook (DKEVENTS) :
+
+| Dossier | Contenu |
+|---|---|
+| `00_Entrants` | le sas : mails repris en dépôt brut, pas encore analysés |
+| `01_Evenements/<événement>` | dossiers rattachés à un événement (nom court, ou « Dossier OneDrive et Outlook » réglé) |
+| `02_Branches/<branche>` | dossiers sans événement : Protocole, Animation, Logistique, Affichage, KIOSC, VSL, Pilotage du service, Informations générales |
+| `03_Non_classes` | ni événement ni branche |
+| `99_Index` | copie de l'index (`donnees.json`, `registre_mails.csv`), remplacée à chaque mise à jour |
+
+- **Calcul unique** : `server/src/lib/assistant/rangement.ts`. Les dépôts (`/outlook/depot`, `/outlook/depot-brut`)
+  renvoient pour chaque conversation `dossierOutlook` et `dossierOnedrive` ; `/outlook/contexte` donne `rangement`
+  (niveaux, chemin de chaque branche) et le chemin de chaque événement et de chaque dossier ouvert.
+- **Pseudo-événements** : « Fonctionnement du service » et « Vie de la collectivité » ne sont plus des événements
+  (migration 019, et à chaque import d'index) : leurs dossiers passent sans événement, branche « Pilotage du service »
+  ou « Informations générales » quand ils n'en avaient pas. La branche « Informations générales » s'ajoute à la liste
+  (consigne `#info`).
+- **Emplacement des mails** : `assistant_mails.rangement_outlook` (NULL = inconnu), noté au dépôt.
+- **Reclassement** : un dossier rattaché à un événement, changé de branche ou sorti du « brut » ne déplace rien tout
+  de suite. `GET /api/assistant/rangement/a-deplacer` liste les mails (emplacement ≠ rangement attendu) et les pièces
+  OneDrive à déplacer ; la mise à jour demandée les déplace et les note (`POST /api/assistant/rangement/deplace`,
+  `POST /api/assistant/pieces/rangement`). Procédure : `TACHE-LECTURE-OUTLOOK.md`, § 2 bis. La première mise à jour
+  après la migration réorganise ainsi tout l'existant (emplacements inconnus retrouvés par recherche dans Outlook).
+- **99_Index** : `GET /api/assistant/index-export/donnees.json` et `/registre_mails.csv` (sans le texte des mails),
+  déposés dans OneDrive par la mise à jour via le récepteur (`?reception=outlook`, message `{dk:'index'}` depuis
+  l'onglet OneDrive) ; `POST /api/assistant/index-export/depose` note la date.
+- **Écran** : panneau « état et réglages » → bloc **Rangement** (arborescence cliquable vers OneDrive, mails à
+  déplacer par dossier, date de la dernière copie de l'index). Liste des dossiers : groupes « Hors événement –
+  <branche> » après les événements. Fiche : ligne « Rangé dans DKEVENTS › … · OneDrive ».
+- Les anciens dossiers vidés (DKEVENTS/La Féerique 2026, Assistant/Fonctionnement du service…) ne sont jamais
+  supprimés automatiquement.

@@ -7,6 +7,8 @@ import { aujourdhui } from '../lib/projets.js';
 import { creerProjet, ErreurMetier, jalonDuDecalage, schemaInfos } from './projets.routes.js';
 import { mots, nettoyerTexteOutlook, resumeDe } from '../lib/assistant/texte.js';
 import { BRANCHES } from '../lib/assistant/classement.js';
+import { brancheDuPseudoEvenement, cheminDuCode, cheminOutlook, cheminRangement, cheminsDesDossiers, dossierDeLaPiece, NIVEAUX, RACINE_ONEDRIVE } from '../lib/assistant/rangement.js';
+import { dernierIndexDepose, FICHIERS_INDEX, indexJson, noterIndexDepose, registreCsv } from '../lib/assistant/indexExport.js';
 import { analyserDossier, appliquerAnalyseFournie, contexteDepot, deposerBrut, deposerConversation, marquerAnalyse, etatReleve, relever, ReleveImpossible } from '../lib/assistant/releve.js';
 import { AnalyseImpossible, schemaReponse, testerCleAnalyse } from '../lib/assistant/analyse.js';
 import { actualiserPrestataires } from '../lib/assistant/prestataires.js';
@@ -116,11 +118,21 @@ interface LigneDossier {
 }
 
 /** Remplace l'index par celui fourni, en conservant rattachements et tâches déjà créées. */
-export async function importerIndex(index: IndexAssistant, par: string) {
+export async function importerIndex(brut: IndexAssistant, par: string) {
+  const codesEv0 = new Set(brut.evenements.map((e) => e.id));
+  const codesDos = new Set(brut.dossiers.map((d) => d.id));
+  if (codesEv0.size !== brut.evenements.length) throw new ErreurMetier("L'index contient deux événements de même identifiant");
+  if (codesDos.size !== brut.dossiers.length) throw new ErreurMetier("L'index contient deux dossiers de même identifiant");
+  // « Fonctionnement du service » et « Vie de la collectivité » ne sont pas des événements mais des branches.
+  const pseudo = new Map(brut.evenements.flatMap((e) => (brancheDuPseudoEvenement(e.nom) ? [[e.id, brancheDuPseudoEvenement(e.nom)!]] : [])));
+  const index: IndexAssistant = {
+    ...brut,
+    evenements: brut.evenements.filter((e) => !pseudo.has(e.id)),
+    dossiers: brut.dossiers.map((d) =>
+      pseudo.has(d.evenement) ? { ...d, evenement: '', branche: d.branche || pseudo.get(d.evenement)! } : d
+    ),
+  };
   const codesEv = new Set(index.evenements.map((e) => e.id));
-  const codesDos = new Set(index.dossiers.map((d) => d.id));
-  if (codesEv.size !== index.evenements.length) throw new ErreurMetier("L'index contient deux événements de même identifiant");
-  if (codesDos.size !== index.dossiers.length) throw new ErreurMetier("L'index contient deux dossiers de même identifiant");
 
   return transaction(async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['assistant-import']);
@@ -511,8 +523,14 @@ assistantRouter.get(
       releve: await etatReleve(),
       branches: BRANCHES,
       joursAvantAlerte: JOURS_AVANT_ALERTE,
-      evenements: evenements.map((e) => ({ ...e, proposition: e.projetId ? null : proposerProjet(e, projets) })),
+      evenements: evenements.map((e) => ({
+        ...e,
+        dossierRangement: cheminRangement({ evenement: e as { nom: string; dossierOnedrive?: string } }),
+        proposition: e.projetId ? null : proposerProjet(e, projets),
+      })),
       dossiers,
+      // Chemin de rangement de chaque dossier (OneDrive → Assistant → …, DKEVENTS → …).
+      rangement: { niveaux: NIVEAUX, dossiers: Object.fromEntries(await cheminsDesDossiers()) },
       mails,
       prestataires,
       projets,
@@ -1230,14 +1248,6 @@ assistantRouter.get(
 // OneDrive » → Mes fichiers → Assistant → dossier de l'événement), comme le faisait l'assistant de bureau.
 // L'application fournit la liste de ce qui attend et note l'emplacement de chaque pièce rangée.
 
-const DOSSIER_SANS_EVENEMENT = 'Fonctionnement du service';
-/** « La Féerique 2026 – Marché de Noël et château du Père Noël » → « La Féerique 2026 ». */
-const nomCourt = (nom: string) => {
-  const court = nom.split(/\s+[–—-]\s+/)[0].replace(/[\\/:*?"<>|#%]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
-  // « Fonctionnement du service (hors événement) » rejoint le dossier commun sans événement.
-  return /^fonctionnement du service/i.test(court) ? DOSSIER_SANS_EVENEMENT : court;
-};
-
 interface PieceEnBase {
   nom: string;
   type: string;
@@ -1262,6 +1272,7 @@ assistantRouter.get(
         WHERE m.source = 'releve' AND jsonb_array_length(m.pieces_jointes) > 0
         ORDER BY m.date`
     );
+    const chemins = await cheminsDesDossiers();
     const pieces = lignes.flatMap((l) =>
       (l.piecesJointes ?? [])
         .filter((p) => !p.onedrive && !/\.(vcf|p7s)$|^winmail\.dat$/i.test(p.nom))
@@ -1275,10 +1286,10 @@ assistantRouter.get(
           dossier: l.dossierCode,
           titreDossier: l.titre ?? '',
           evenement: l.evenementCode ?? '',
-          dossierOneDrive: l.dossierOnedrive || (l.evenementNom ? nomCourt(l.evenementNom) : DOSSIER_SANS_EVENEMENT),
+          dossierOneDrive: cheminDuCode(chemins, l.dossierCode),
         }))
     );
-    res.json({ racine: 'Mes fichiers/Assistant', pieces });
+    res.json({ racine: RACINE_ONEDRIVE, pieces });
   })
 );
 
@@ -1322,6 +1333,129 @@ assistantRouter.post(
     });
     if (fait) await consigner(identiteDeRequete(req), 'assistant_piece_rangee', nom, { chemin });
     res.json({ ok: true, message: 'Pièce jointe notée comme rangée' });
+  })
+);
+
+// --- Rangement en trois niveaux (00_Entrants, 01_Evenements, 02_Branches, 03_Non_classes, 99_Index) -------
+//
+// Quand un dossier change de classement (rattaché à un événement, autre branche, fin du « brut »), ses mails et
+// ses pièces déjà rangés ne sont plus au bon endroit. L'application ne déplace rien elle-même : elle tient la
+// liste, et la mise à jour demandée par le chef de service fait les déplacements dans Outlook et OneDrive.
+
+/** Mails et pièces jointes à déplacer vers leur dossier de rangement. `limite` : nombre de lignes détaillées. */
+assistantRouter.get(
+  '/rangement/a-deplacer',
+  traiter(async (req, res) => {
+    const limite = Math.min(500, Math.max(0, Number(req.query.limite ?? 40) || 0));
+    const reglages = await lireReglagesOutlook();
+    const chemins = await cheminsDesDossiers();
+    const lignes = await requete<{
+      _id: string; numero: number; date: string; expediteur: string; objet: string; dossierCode: string;
+      rangementOutlook: string | null; piecesJointes: PieceEnBase[] | null;
+    }>('SELECT id, numero, date, expediteur, objet, dossier_code, rangement_outlook, pieces_jointes FROM assistant_mails ORDER BY date DESC, numero DESC');
+    const mails = !reglages.deplacerVers
+      ? []
+      : lignes
+          .map((m) => ({ ...m, cible: cheminOutlook(cheminDuCode(chemins, m.dossierCode), reglages) }))
+          .filter((m) => m.rangementOutlook !== m.cible);
+    const pieces = lignes.flatMap((m) =>
+      (m.piecesJointes ?? [])
+        .filter((p) => p.onedrive?.chemin)
+        .map((p) => ({
+          mailId: m._id,
+          objet: m.objet,
+          date: m.date,
+          nom: p.nom,
+          chemin: p.onedrive!.chemin,
+          actuel: dossierDeLaPiece(p.onedrive!.chemin),
+          cible: cheminDuCode(chemins, m.dossierCode),
+        }))
+        .filter((p) => p.actuel !== p.cible)
+    );
+    const parCible: Record<string, number> = {};
+    for (const m of mails) parCible[m.cible] = (parCible[m.cible] ?? 0) + 1;
+    res.json({
+      dossierOutlook: reglages.deplacerVers,
+      racineOneDrive: RACINE_ONEDRIVE,
+      totaux: { mails: mails.length, inconnus: mails.filter((m) => m.rangementOutlook === null).length, pieces: pieces.length },
+      parCible,
+      mails: mails.slice(0, limite).map((m) => ({
+        id: m._id,
+        numero: m.numero,
+        date: m.date,
+        expediteur: m.expediteur,
+        objet: m.objet,
+        dossier: m.dossierCode,
+        actuel: m.rangementOutlook,
+        cible: m.cible,
+      })),
+      pieces: pieces.slice(0, limite),
+    });
+  })
+);
+
+/**
+ * Emplacement Outlook constaté après déplacement (`outlook`), ou `null` quand le mail n'a pas été retrouvé ou
+ * pas déplacé : il reste alors dans la liste des déplacements à faire. Les pièces se notent par /pieces/rangement.
+ */
+assistantRouter.post(
+  '/rangement/deplace',
+  traiter(async (req, res) => {
+    const parsed = z
+      .object({ mails: z.array(z.object({ id: z.string().min(1).max(60), outlook: z.string().trim().min(1).max(300).nullable() })).min(1).max(500) })
+      .safeParse(req.body);
+    if (!parsed.success) return invalide(res);
+    const { mails } = parsed.data;
+    const n = await executer(
+      `UPDATE assistant_mails m SET rangement_outlook = v.o, updated_at = now()
+         FROM (SELECT unnest($1::text[]) AS id, unnest($2::text[]) AS o) v WHERE m.id = v.id`,
+      [mails.map((m) => m.id), mails.map((m) => m.outlook)]
+    );
+    const deplaces = mails.filter((m) => m.outlook).length;
+    await consigner(identiteDeRequete(req), 'assistant_rangement', `${deplaces} mail(s) rangé(s)`, { notes: n });
+    res.json({ ok: true, message: `${n} emplacement(s) noté(s)` });
+  })
+);
+
+/** Arborescence de rangement, pour l'écran : chemins par branche, dernière copie de l'index. */
+assistantRouter.get(
+  '/rangement',
+  traiter(async (_req, res) => {
+    const reglages = await lireReglagesOutlook();
+    res.json({
+      niveaux: NIVEAUX,
+      racineOneDrive: RACINE_ONEDRIVE,
+      dossierOutlook: reglages.deplacerVers,
+      branches: BRANCHES.map((b) => ({ branche: b, chemin: cheminRangement({ branche: b }) })),
+      index: await dernierIndexDepose(),
+    });
+  })
+);
+
+/** Copie de l'index pour 99_Index : donnees.json et registre_mails.csv, au format de l'assistant d'origine. */
+assistantRouter.get(
+  '/index-export/donnees.json',
+  traiter(async (_req, res) => {
+    res.setHeader('Content-Disposition', `attachment; filename="${FICHIERS_INDEX.donnees}"`);
+    res.json(await indexJson());
+  })
+);
+assistantRouter.get(
+  '/index-export/registre_mails.csv',
+  traiter(async (_req, res) => {
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="${FICHIERS_INDEX.registre}"`);
+    res.send(await registreCsv());
+  })
+);
+/** La lecture note qu'elle a déposé la copie de l'index dans OneDrive. */
+assistantRouter.post(
+  '/index-export/depose',
+  traiter(async (req, res) => {
+    const parsed = z.object({ chemin: z.string().trim().min(1).max(500) }).safeParse(req.body);
+    if (!parsed.success) return invalide(res);
+    await noterIndexDepose(parsed.data.chemin, req.session!.nom);
+    res.json({ ok: true, message: 'Copie de l’index notée' });
   })
 );
 
@@ -1378,10 +1512,19 @@ assistantRouter.post(
   traiter(async (req, res) => {
     const parsed = z.object({ conversations: z.array(schemaConversation).min(1).max(50) }).safeParse(req.body);
     if (!parsed.success) return invalide(res, `Dépôt invalide : ${parsed.error.issues[0]?.path.join('.')} ${parsed.error.issues[0]?.message}`);
-    const resultats: { objet: string; dossier: string | null; nouveaux: number; doublons: number }[] = [];
+    // Chaque résultat donne la destination de la conversation : dossierOutlook (où la déplacer) et dossierOnedrive.
+    const resultats: { objet: string; dossier: string | null; chemin: string; dossierOutlook: string; dossierOnedrive: string; nouveaux: number; doublons: number }[] = [];
     for (const c of parsed.data.conversations) {
       const r = await deposerConversation(c, req.session!.nom);
-      resultats.push({ objet: c.mails[c.mails.length - 1].objet, dossier: r.dossier, nouveaux: r.bilan.nouveaux, doublons: r.bilan.doublons });
+      resultats.push({
+        objet: c.mails[c.mails.length - 1].objet,
+        dossier: r.dossier,
+        chemin: r.chemin,
+        dossierOutlook: r.dossierOutlook,
+        dossierOnedrive: r.dossierOnedrive,
+        nouveaux: r.bilan.nouveaux,
+        doublons: r.bilan.doublons,
+      });
     }
     const nouveaux = resultats.reduce((n, r) => n + r.nouveaux, 0);
     const annuaire = await actualiserPrestataires().catch(() => ({ crees: 0, completes: 0 }));

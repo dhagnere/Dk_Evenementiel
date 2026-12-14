@@ -11,7 +11,7 @@ import { mots, normaliser, objetDeFil } from './texte.js';
  * Les règles 4 et 5 ouvrent un nouveau dossier.
  */
 
-export const BRANCHES = ['Protocole', 'Animation', 'Logistique', 'Affichage', 'KIOSC', 'VSL', 'Pilotage du service'];
+export const BRANCHES = ['Protocole', 'Animation', 'Logistique', 'Affichage', 'KIOSC', 'VSL', 'Pilotage du service', 'Informations générales'];
 const BRANCHE_PAR_MOT: Record<string, string> = {
   protocole: 'Protocole',
   animation: 'Animation',
@@ -20,6 +20,8 @@ const BRANCHE_PAR_MOT: Record<string, string> = {
   kiosc: 'KIOSC',
   vsl: 'VSL',
   pilotage: 'Pilotage du service',
+  info: 'Informations générales',
+  infos: 'Informations générales',
 };
 
 export interface DossierConnu {

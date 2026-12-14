@@ -104,6 +104,8 @@ interface Evenement {
   proposition: { projetId: string; titre: string } | null;
   /** Dossier OneDrive des pièces jointes (Mes fichiers → Assistant → …) ; vide = nom court de l'événement. */
   dossierOnedrive: string;
+  /** Chemin de rangement calculé par le serveur : « 01_Evenements/La Féerique 2026 ». */
+  dossierRangement?: string;
 }
 interface Mail {
   _id: string;
@@ -179,6 +181,8 @@ interface Index {
   /** Cycle de vie proposé pour chaque dossier (calculé par le serveur, voir lib/assistant/cycle.ts). */
   cycles: Record<string, EtatCycle>;
   joursAvantArchivage: number;
+  /** Rangement en trois niveaux (00_Entrants, 01_Evenements, 02_Branches, 03_Non_classes) : chemin de chaque dossier. */
+  rangement?: { niveaux: Record<string, string>; dossiers: Record<string, string> };
 }
 type Cycle = "garder" | "archiver" | "eliminer" | "trier" | "archive" | "elimine";
 interface EtatCycle {
@@ -263,7 +267,12 @@ const TOUTES = "toutes";
 /** OneDrive du chef de service : les pièces jointes de chaque événement sont rangées dans Mes fichiers › Assistant › <dossier>. */
 const ONEDRIVE_PERSO = "https://dunkerquegrandlittoral-my.sharepoint.com/personal/david_hagnere_cud_fr";
 /** Même règle que le serveur : dossier choisi, sinon nom court de l'événement (« Fonctionnement du service » à part). */
+const NON_CLASSES = "03_Non_classes";
+const PREFIXE_BRANCHES = "02_Branches/";
+/** Groupe d'affichage d'un dossier sans événement rangé dans une branche : « #Logistique ». */
+const GROUPE_BRANCHE = "#";
 const dossierPiecesJointes = (e: Evenement) => {
+  if (e.dossierRangement) return e.dossierRangement;
   if (e.dossierOnedrive) return e.dossierOnedrive;
   const court = e.nom.split(/\s+[–—-]\s+/)[0].replace(/[\\/:*?"<>|#%]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
   return /^fonctionnement du service/i.test(court) ? "Fonctionnement du service" : court;
@@ -316,14 +325,37 @@ const ONGLETS: [Vue, string][] = [
  * le récepteur les dépose et renvoie le dossier Outlook où ranger chaque mail.
  */
 const ORIGINES_OUTLOOK = ["https://outlook.cloud.microsoft", "https://outlook.office.com", "https://outlook.office365.com"];
+/** OneDrive professionnel : la copie de l'index (99_Index) y est déposée depuis l'onglet OneDrive. */
+const ORIGINE_ONEDRIVE = "https://dunkerquegrandlittoral-my.sharepoint.com";
 function ReceptionOutlook() {
   const [compte, setCompte] = useState({ lots: 0, mails: 0, nouveaux: 0, dossiers: 0, erreurs: 0 });
   const [dernier, setDernier] = useState("");
   const [fenetre, setFenetre] = useState<Window | null>(null);
   useEffect(() => {
     const ecoute = async (e: MessageEvent) => {
-      if (!ORIGINES_OUTLOOK.includes(e.origin) || !e.data || !["lot", "corps"].includes(e.data.dk)) return;
       const repondre = (r: unknown) => (e.source as Window | null)?.postMessage({ dk: "reponse", id: e.data.id, ...(r as object) }, e.origin);
+      // Copie de l'index pour OneDrive → Assistant → 99_Index : l'onglet OneDrive la demande, puis signale le dépôt.
+      if (e.origin === ORIGINE_ONEDRIVE && e.data && ["index", "indexDepose"].includes(e.data.dk)) {
+        try {
+          if (e.data.dk === "indexDepose") {
+            await api.post("/assistant/index-export/depose", { chemin: String(e.data.chemin ?? "") });
+            repondre({ ok: true });
+          } else {
+            const lire = async (f: string) => {
+              const r = await fetch(`/api/assistant/index-export/${f}`, { credentials: "same-origin" });
+              if (!r.ok) throw new Error(`${f} : erreur ${r.status}`);
+              return r.text();
+            };
+            repondre({ ok: true, fichiers: { "donnees.json": await lire("donnees.json"), "registre_mails.csv": await lire("registre_mails.csv") } });
+          }
+          setDernier(new Date().toLocaleTimeString("fr-FR"));
+        } catch (err) {
+          setCompte((c) => ({ ...c, erreurs: c.erreurs + 1 }));
+          repondre({ ok: false, erreur: (err as Error).message });
+        }
+        return;
+      }
+      if (!ORIGINES_OUTLOOK.includes(e.origin) || !e.data || !["lot", "corps"].includes(e.data.dk)) return;
       if (e.data.dk === "corps") {
         // Relecture : texte complet d'un mail déjà déposé.
         try {
@@ -1079,12 +1111,15 @@ function VueDossiers({
         <div className="empty">Aucun dossier ne correspond aux filtres.</div>
       </>
     );
+  // Comme l'assistant d'origine : événements, puis dossiers hors événement par branche (02_Branches), puis à classer.
+  const groupeDe = (d: Dossier) => {
+    if (d.donnees.evenement) return d.donnees.evenement;
+    const chemin = index.rangement?.dossiers[d.code] ?? "";
+    return chemin.startsWith(PREFIXE_BRANCHES) ? GROUPE_BRANCHE + chemin.slice(PREFIXE_BRANCHES.length) : SANS_EVENEMENT;
+  };
   const parEv = new Map<string, Dossier[]>();
   visibles.forEach((d) =>
-    parEv.set(d.donnees.evenement, [
-      ...(parEv.get(d.donnees.evenement) ?? []),
-      d,
-    ]),
+    parEv.set(groupeDe(d), [...(parEv.get(groupeDe(d)) ?? []), d]),
   );
   // Événements à venir d'abord (du plus proche au plus lointain), puis sans date, puis passés.
   const rang = (e: Evenement) =>
@@ -1100,8 +1135,9 @@ function VueDossiers({
     ...tries.map((e) => e.code),
     ...[...parEv.keys()].filter(
       (k) =>
-        k !== SANS_EVENEMENT && !index.evenements.some((e) => e.code === k),
+        k !== SANS_EVENEMENT && !k.startsWith(GROUPE_BRANCHE) && !index.evenements.some((e) => e.code === k),
     ),
+    ...[...parEv.keys()].filter((k) => k.startsWith(GROUPE_BRANCHE)).sort((a, b) => a.localeCompare(b, "fr")),
   ];
   return (
     <>
@@ -1125,7 +1161,9 @@ function VueDossiers({
                 <h2>
                   {code === SANS_EVENEMENT
                     ? "À classer – sans événement"
-                    : (e?.nom ?? code)}
+                    : code.startsWith(GROUPE_BRANCHE)
+                      ? `Hors événement – ${code.slice(GROUPE_BRANCHE.length)}`
+                      : (e?.nom ?? code)}
                 </h2>
                 <small>
                   {e?.dateJour ? fdate(e.dateJour) : ""}
@@ -1135,7 +1173,13 @@ function VueDossiers({
                   {" · "}
                   <a
                     className="lien-pj"
-                    href={lienPiecesJointes(e ? dossierPiecesJointes(e) : "À classer")}
+                    href={lienPiecesJointes(
+                      e
+                        ? dossierPiecesJointes(e)
+                        : code.startsWith(GROUPE_BRANCHE)
+                          ? PREFIXE_BRANCHES + code.slice(GROUPE_BRANCHE.length)
+                          : NON_CLASSES,
+                    )}
                     target="_blank"
                     rel="noreferrer"
                     title="Ouvrir le dossier OneDrive des pièces jointes de cet événement"
@@ -2173,6 +2217,24 @@ function FicheDossier({
             classement.
           </div>
         )}
+        {index.rangement?.dossiers[dossier.code] && (
+          <div className="muted petit">
+            Rangé dans{" "}
+            {index.releve.outlook?.deplacerVers
+              ? `${index.releve.outlook.deplacerVers} › `
+              : ""}
+            {index.rangement.dossiers[dossier.code].replace(/\//g, " › ")} ·{" "}
+            <a
+              className="lien-pj"
+              href={lienPiecesJointes(index.rangement.dossiers[dossier.code])}
+              target="_blank"
+              rel="noreferrer"
+            >
+              OneDrive
+            </a>
+            {" "}(un changement de classement déplace les mails et les pièces à la prochaine mise à jour)
+          </div>
+        )}
         <h4>Projet</h4>
         {evenement?.projetId ? (
           <a
@@ -3193,9 +3255,10 @@ function ReglagesLecture({
           disabled={!deplacer}
           onChange={(e) => setParEvenement(e.target.checked)}
         />{" "}
-        Dans un sous-dossier par événement, aux mêmes noms que dans OneDrive (
-        {dossier.trim() || "DKEVENTS"} → La Féerique 2026…). Les mails sans
-        événement vont dans « Fonctionnement du service ».
+        Ranger en trois niveaux, comme dans OneDrive : {dossier.trim() || "DKEVENTS"} →
+        01_Evenements → La Féerique 2026, 02_Branches → Logistique (hors
+        événement), 03_Non_classes ; 00_Entrants pour les mails pas encore
+        analysés.
       </label>
       <label>
         Page de la tâche planifiée
@@ -3223,6 +3286,88 @@ function ReglagesLecture({
           Enregistrer
         </Button>
       </Space>
+    </div>
+  );
+}
+
+interface EtatRangement {
+  niveaux: Record<string, string>;
+  racineOneDrive: string;
+  dossierOutlook: string;
+  branches: { branche: string; chemin: string }[];
+  index: { le: string; chemin: string } | null;
+}
+interface ADeplacer {
+  totaux: { mails: number; inconnus: number; pieces: number };
+  parCible: Record<string, number>;
+}
+
+/**
+ * Arborescence de rangement, sur le modèle de l'assistant d'origine (00_Entrants, 01_Evenements, 02_Branches,
+ * 03_Non_classes, 99_Index), avec les déplacements qui attendent la prochaine mise à jour.
+ */
+function BlocRangement({ ouvert }: { ouvert: boolean }) {
+  const [etat, setEtat] = useState<EtatRangement | null>(null);
+  const [attente, setAttente] = useState<ADeplacer | null>(null);
+  useEffect(() => {
+    if (!ouvert) return;
+    api.get<EtatRangement>("/assistant/rangement").then(setEtat).catch(() => setEtat(null));
+    api.get<ADeplacer>("/assistant/rangement/a-deplacer?limite=0").then(setAttente).catch(() => setAttente(null));
+  }, [ouvert]);
+  if (!etat) return null;
+  const n = etat.niveaux;
+  const compte = (prefixe: string) =>
+    Object.entries(attente?.parCible ?? {})
+      .filter(([c]) => c.includes(`/${prefixe}`))
+      .reduce((t, [, v]) => t + v, 0);
+  const contenu = (chemin: string, libelle: string) => {
+    const k = compte(chemin);
+    return (
+      <>
+        <a className="lien-pj" href={lienPiecesJointes(chemin)} target="_blank" rel="noreferrer">
+          {chemin.split("/").pop()}
+        </a>{" "}
+        {libelle && <span className="muted">{libelle}</span>}
+        {k > 0 && <span className="tag">{k} mail{k > 1 ? "s" : ""} à y déplacer</span>}
+      </>
+    );
+  };
+  const ligne = (chemin: string, libelle: string) => <li key={chemin}>{contenu(chemin, libelle)}</li>;
+  return (
+    <div>
+      <Text strong>Rangement</Text>
+      <Paragraph type="secondary" style={{ margin: "4px 0" }}>
+        Même arborescence dans OneDrive ({etat.racineOneDrive.replace("/", " → ")}) et dans Outlook (
+        {etat.dossierOutlook || "mails laissés dans la boîte de réception"}).
+      </Paragraph>
+      <ul className="aide arbo">
+        {ligne(n.entrants, "mails repris sans analyse, en attente")}
+        {ligne(n.evenements, "un dossier par événement")}
+        <li>
+          {contenu(n.branches, "hors événement")}
+          <ul>{etat.branches.map((b) => ligne(b.chemin, ""))}</ul>
+        </li>
+        {ligne(n.nonClasses, "ni événement ni branche")}
+        <li>
+          <a className="lien-pj" href={lienPiecesJointes(n.index)} target="_blank" rel="noreferrer">
+            {n.index}
+          </a>{" "}
+          <span className="muted">
+            {etat.index
+              ? `copie de l'index déposée le ${dayjs(etat.index.le).format("DD/MM/YYYY à HH:mm")}`
+              : "copie de l'index : pas encore déposée"}
+          </span>
+        </li>
+      </ul>
+      {attente && (attente.totaux.mails > 0 || attente.totaux.pieces > 0) ? (
+        <Paragraph type="secondary" style={{ margin: 0 }}>
+          À la prochaine mise à jour : {attente.totaux.mails} mail{attente.totaux.mails > 1 ? "s" : ""} à ranger
+          {attente.totaux.inconnus ? ` (dont ${attente.totaux.inconnus} dont l'emplacement actuel est inconnu, retrouvés par recherche)` : ""}
+          {attente.totaux.pieces ? ` et ${attente.totaux.pieces} pièce${attente.totaux.pieces > 1 ? "s" : ""} jointe${attente.totaux.pieces > 1 ? "s" : ""} à déplacer dans OneDrive` : ""}.
+        </Paragraph>
+      ) : (
+        attente && <Paragraph type="secondary" style={{ margin: 0 }}>Tout est rangé à sa place.</Paragraph>
+      )}
     </div>
   );
 }
@@ -3306,7 +3451,7 @@ function PanneauMiseAJour({
               rangées dans OneDrive et les montants alimentent le suivi
               budgétaire.
               {o.deplacerVers
-                ? ` Les mails traités sont ensuite déplacés vers le dossier Outlook « ${o.deplacerVers} »${o.sousDossiers ? ", dans le sous-dossier de leur événement" : ""}.`
+                ? ` Les mails traités sont ensuite déplacés vers le dossier Outlook « ${o.deplacerVers} »${o.sousDossiers ? ", rangés par événement, par branche ou en non classés" : ""}.`
                 : ""}
             </Paragraph>
             <Space wrap>
@@ -3378,6 +3523,8 @@ function PanneauMiseAJour({
             o={o}
             apres={apres}
           />
+
+          <BlocRangement ouvert={ouvert} />
 
           {aRanger && (
             <div>
@@ -3629,6 +3776,8 @@ const CSS = `
 .asst input.champ-od{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:4px;padding:3px 6px;width:180px}
 .asst ul.aide{margin:6px 0 0;padding-left:18px}
 .asst ul.aide li{margin-bottom:4px}
+.asst ul.aide.arbo ul{margin:4px 0 0;padding-left:18px}
+.asst ul.aide.arbo .tag{margin-left:6px}
 .asst ul.aide code{background:var(--sand);border-radius:3px;padding:0 4px}
 .asst table.releves{margin-top:6px;font-size:12px}
 .asst .pj{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:13px}

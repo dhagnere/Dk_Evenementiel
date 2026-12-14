@@ -3,12 +3,13 @@ import { executer, insererUn, pool, requete, requeteUne, transaction } from '../
 import { enregistrerFichier, lireObjet, stockageActif } from '../stockage.js';
 import { connecter, ConnexionImpossible, empreinteIdentifiants, estConfiguree, lireConfiguration, masquer } from './configuration.js';
 import { AnalyseImpossible, analyseActive, analyser, appliquerAnalyse, type DossierPourAnalyse, type ResultatAnalyse } from './analyse.js';
-import { classer, contactsDe, lireConsigne, type Classement, type ContexteClassement } from './classement.js';
+import { BRANCHES, classer, contactsDe, lireConsigne, type Classement, type ContexteClassement } from './classement.js';
 import { detecterEcheances } from './echeances.js';
 import { nettoyerAnciensMails } from './maintenance.js';
 import { lancementImmediatConfigure, lireReglagesOutlook, prochainPassageOutlook } from './outlook.js';
 import { formatParis, nettoyerTexteOutlook, objetDeFil, resumeDe } from './texte.js';
 import { decoderTransfert, empreinteDe, type MailOrigine, type PieceJointe, type Transfert } from './transferts.js';
+import { brancheDuPseudoEvenement, cheminDuCode, cheminOutlook, cheminRangement, cheminsDesDossiers, NIVEAUX, RACINE_ONEDRIVE } from './rangement.js';
 
 /**
  * Mise à jour automatique des dossiers : lecture des nouveaux mails de la messagerie de l'assistant, toutes
@@ -656,7 +657,10 @@ export interface ConversationDeposee {
   analyse: ResultatAnalyse;
 }
 
-export async function deposerConversation(c: ConversationDeposee, par: string): Promise<{ dossier: string | null; bilan: BilanReleve }> {
+export async function deposerConversation(
+  c: ConversationDeposee,
+  par: string
+): Promise<{ dossier: string | null; chemin: string; dossierOutlook: string; dossierOnedrive: string; bilan: BilanReleve }> {
   const bilan: BilanReleve = { lus: c.mails.length, nouveaux: 0, doublons: 0, dossiersCrees: 0, analyses: 0, ignores: 0, erreur: '' };
   const conf = await lireConfiguration();
   const service = [...conf.adressesService, conf.adresse].filter(Boolean);
@@ -684,7 +688,20 @@ export async function deposerConversation(c: ConversationDeposee, par: string): 
   const code = await enregistrer(t, '', ctx, dossiers, bilan, conf.adresse, c.analyse);
   // Une conversation lue et analysée fait passer son dossier au niveau « analysé ».
   if (code) await marquerAnalyse(code, 'lecture détaillée', 'automatique');
-  return { dossier: code, bilan };
+  // Où ranger la conversation : 01_Evenements/…, 02_Branches/… ou 03_Non_classes.
+  const chemin = cheminDuCode(await cheminsDesDossiers(code ? [code] : []), code);
+  const dossierOutlook = cheminOutlook(chemin, await lireReglagesOutlook());
+  await noterEmplacement(t.mails, dossierOutlook);
+  return { dossier: code, chemin, dossierOutlook, dossierOnedrive: chemin, bilan };
+}
+
+/**
+ * Emplacement Outlook où la lecture va déplacer ces mails, noté d'avance : la lecture déplace la conversation juste
+ * après le dépôt, et signale un échec par POST /rangement/deplace (emplacement remis à « inconnu »).
+ */
+async function noterEmplacement(mails: MailOrigine[], dossierOutlook: string): Promise<void> {
+  if (!dossierOutlook || !mails.length) return;
+  await executer('UPDATE assistant_mails SET rangement_outlook = $2, updated_at = now() WHERE empreinte = ANY($1)', [mails.map(empreinteDe), dossierOutlook]);
 }
 
 export interface ConversationBrute {
@@ -702,7 +719,7 @@ export interface ConversationBrute {
  * expéditeur, nom d'événement), sans analyse. Renvoie le dossier et le dossier Outlook où ranger le mail.
  */
 export async function deposerBrut(convs: ConversationBrute[]): Promise<{
-  resultats: { objet: string; dossier: string | null; evenement: string; dossierOutlook: string; nouveaux: number; doublons: number }[];
+  resultats: { objet: string; dossier: string | null; evenement: string; chemin: string; dossierOutlook: string; nouveaux: number; doublons: number }[];
   bilan: BilanReleve;
 }> {
   const total: BilanReleve = { lus: 0, nouveaux: 0, doublons: 0, dossiersCrees: 0, analyses: 0, ignores: 0, erreur: '' };
@@ -710,13 +727,6 @@ export async function deposerBrut(convs: ConversationBrute[]): Promise<{
   const service = [...conf.adressesService, conf.adresse].filter(Boolean);
   const { ctx, dossiers } = await chargerContexte(service);
   const reglages = await lireReglagesOutlook();
-  const evs = await requete<{ code: string; nom: string; dossierOnedrive: string }>('SELECT code, nom, dossier_onedrive FROM assistant_evenements');
-  const sousDossier = (code: string) => {
-    const e = evs.find((x) => x.code === code);
-    if (!e) return 'À classer';
-    const court = e.nom.split(/\s+[–—-]\s+/)[0].trim();
-    return e.dossierOnedrive || (/^fonctionnement du service/i.test(court) ? 'Fonctionnement du service' : court);
-  };
   const resultats = [];
   for (const c of convs) {
     const bilan: BilanReleve = { lus: 1, nouveaux: 0, doublons: 0, dossiersCrees: 0, analyses: 0, ignores: 0, erreur: '' };
@@ -748,8 +758,11 @@ export async function deposerBrut(convs: ConversationBrute[]): Promise<{
       code = (await requeteUne<{ d: string }>("SELECT dossier_code AS d FROM assistant_mails WHERE objet = $1 AND dossier_code <> '' ORDER BY numero DESC LIMIT 1", [c.objet]))?.d ?? null;
     let evenement = '';
     if (code) evenement = (await requeteUne<{ e: string }>('SELECT evenement_code AS e FROM assistant_dossiers WHERE code = $1', [code]))?.e ?? '';
-    const dossierOutlook = !reglages.deplacerVers ? '' : reglages.sousDossiers ? `${reglages.deplacerVers}/${evenement ? sousDossier(evenement) : 'À classer'}` : reglages.deplacerVers;
-    resultats.push({ objet: c.objet, dossier: code, evenement, dossierOutlook, nouveaux: bilan.nouveaux, doublons: bilan.doublons });
+    // Un dossier brut attend dans le sas (00_Entrants) ; un mail déjà connu suit son dossier, où qu'il soit rangé.
+    const chemin = cheminDuCode(await cheminsDesDossiers(code ? [code] : []), code);
+    const dossierOutlook = cheminOutlook(chemin, reglages);
+    await noterEmplacement(t.mails, dossierOutlook);
+    resultats.push({ objet: c.objet, dossier: code, evenement, chemin, dossierOutlook, nouveaux: bilan.nouveaux, doublons: bilan.doublons });
     for (const k of ['lus', 'nouveaux', 'doublons', 'dossiersCrees'] as const) total[k] += bilan[k];
   }
   return { resultats, bilan: total };
@@ -766,23 +779,36 @@ export async function contexteDepot() {
   );
   const dernier = await requeteUne<{ d: Date | null }>("SELECT max(date_envoi) AS d FROM assistant_mails WHERE source = 'releve'");
   const reglages = await lireReglagesOutlook();
-  const sansEvenement = 'Fonctionnement du service';
-  // Dossier Outlook de rangement : sous-dossier par événement (mêmes noms que dans OneDrive), si demandé.
-  const versOutlook = (nom: string) => (!reglages.deplacerVers ? '' : reglages.sousDossiers ? `${reglages.deplacerVers}/${nom}` : reglages.deplacerVers);
+  const versOutlook = (chemin: string) => cheminOutlook(chemin, reglages);
+  const chemins = await cheminsDesDossiers(dossiers.map((d) => d.code));
   return {
     reglages,
-    dossierOutlookSansEvenement: versOutlook(sansEvenement),
     adressesService: conf.adressesService,
     dernierMail: dernier?.d ?? null,
-    branches: ['Protocole', 'Animation', 'Logistique', 'Affichage', 'KIOSC', 'VSL', 'Pilotage du service'],
-    racineOneDrive: 'Mes fichiers/Assistant',
-    dossierSansEvenement: sansEvenement,
-    evenements: evenements.map((e) => {
-      // « Fonctionnement du service (hors événement) » de l'index rejoint le dossier commun sans événement.
-      const court = e.nom.split(/\s+[–—-]\s+/)[0].trim();
-      const dossierOnedrive = e.dossierOnedrive || (/^fonctionnement du service/i.test(court) ? sansEvenement : court);
-      return { ...e, dossierOnedrive, dossierOutlook: versOutlook(dossierOnedrive) };
-    }),
+    branches: BRANCHES,
+    racineOneDrive: RACINE_ONEDRIVE,
+    // Arborescence commune à OneDrive (Assistant/…) et à Outlook (DKEVENTS/…).
+    rangement: {
+      niveaux: NIVEAUX,
+      regle:
+        'Dossier brut → 00_Entrants ; événement → 01_Evenements/<dossier de l’événement> ; sinon branche → 02_Branches/<branche> ; sinon 03_Non_classes.',
+      entrants: { dossierOnedrive: NIVEAUX.entrants, dossierOutlook: versOutlook(NIVEAUX.entrants) },
+      branches: BRANCHES.map((b) => {
+        const chemin = cheminRangement({ branche: b });
+        return { branche: b, dossierOnedrive: chemin, dossierOutlook: versOutlook(chemin) };
+      }),
+      nonClasses: { dossierOnedrive: NIVEAUX.nonClasses, dossierOutlook: versOutlook(NIVEAUX.nonClasses) },
+      index: { dossierOnedrive: NIVEAUX.index },
+    },
+    // Ancien nom, gardé pour une consigne de lecture pas encore à jour : mail sans événement ni branche.
+    dossierSansEvenement: NIVEAUX.nonClasses,
+    dossierOutlookSansEvenement: versOutlook(NIVEAUX.nonClasses),
+    evenements: evenements
+      .filter((e) => !brancheDuPseudoEvenement(e.nom))
+      .map((e) => {
+        const chemin = cheminRangement({ evenement: e });
+        return { ...e, dossierOnedrive: chemin, dossierOutlook: versOutlook(chemin) };
+      }),
     dossiers: dossiers.map((d) => ({
       code: d.code,
       titre: d.titre,
@@ -790,6 +816,8 @@ export async function contexteDepot() {
       branche: d.branche,
       statut: d.statut,
       resume: typeof d.donnees.resume === 'string' ? d.donnees.resume.slice(0, 300) : '',
+      dossierOnedrive: cheminDuCode(chemins, d.code),
+      dossierOutlook: versOutlook(cheminDuCode(chemins, d.code)),
     })),
   };
 }

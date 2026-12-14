@@ -253,7 +253,7 @@ const TABLES = {
   assistant_mails: {
     colonnes: [
       '_id', 'numero', 'date', 'expediteur', 'objet', 'dossierCode', 'source', 'empreinte', 'sens', 'destinataires', 'dateEnvoi', 'corps',
-      'consigne', 'piecesJointes', 'lien', 'classement', 'createdAt', 'updatedAt',
+      'consigne', 'piecesJointes', 'lien', 'classement', 'createdAt', 'updatedAt', 'rangementOutlook',
     ],
     json: ['piecesJointes'],
   },
