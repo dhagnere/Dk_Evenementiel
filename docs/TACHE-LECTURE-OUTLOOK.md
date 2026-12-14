@@ -12,12 +12,16 @@ tout en français.
 Adresse actuelle de l'application (recette, elle changera à la mise en production) :
 https://dkevenenementieltest.osc-fr1.scalingo.io — Outlook : https://outlook.cloud.microsoft/mail/inbox.
 
-## Navigateur : uniquement le Chrome du poste de David
+## Navigateur : uniquement le navigateur intégré de l'application Claude (14 décembre 2026)
 
-Plusieurs Chrome peuvent être connectés au compte. La lecture n'utilise **que** le Chrome du poste de David
-(ordinateur desktop-9gg2ecq, auquel la tâche planifiée est liée) : `list_connected_browsers`, puis
-`select_browser` sur l'entrée marquée `onThisComputer`. Sans entrée `onThisComputer`, la lecture s'arrête et le
-signale ; elle n'utilise jamais un autre navigateur.
+La lecture n'utilise **que** le navigateur intégré de l'application Claude sur le poste de David (ordinateur
+desktop-9gg2ecq) : outils `Claude_Browser` (préfixe `mcp__Claude_Browser__` ou `mcp__remote-devices__Claude_Browser__`).
+Il garde ses connexions à l'application et à Microsoft 365. Jamais l'extension Chrome ni un autre navigateur. S'il
+n'est pas joignable, la lecture s'arrête et le signale. Session expirée : David se reconnecte lui-même dans le volet ;
+scripts refusés après une connexion : David relance l'application Claude.
+
+Les extraits de code ci-dessous (`fetch`, `dkDeplacer`, `dkRanger`, `dkIndex`) s'exécutent avec l'outil
+`javascript_tool` du navigateur intégré, dans l'onglet du site concerné.
 
 ## 0. Faut-il lire ?
 

@@ -7,9 +7,16 @@
 
 ## Navigateur pour l'assistant (Outlook Web, OneDrive, application)
 
-Utiliser **uniquement le Chrome du PC de David, l'ordinateur desktop-9gg2ecq** : appeler `list_connected_browsers`,
-puis `select_browser` sur l'entrée marquée `onThisComputer` (« Browser 2 »). Ne jamais utiliser un autre Chrome
-connecté au compte. Si ce Chrome n'est pas joignable, s'arrêter et le signaler.
+Utiliser **uniquement le navigateur intégré de l'application Claude sur le PC de David, l'ordinateur
+desktop-9gg2ecq** : outils `mcp__Claude_Browser__*` (session lancée dans l'application de bureau) ou
+`mcp__remote-devices__Claude_Browser__*` (session dans le cloud reliée à ce PC). Ne jamais utiliser l'extension
+Chrome (`mcp__claude-in-chrome__*`) ni un autre navigateur, sauf demande expresse de David. Si le navigateur intégré
+n'est pas joignable (application Claude fermée, PC éteint ou hors ligne), s'arrêter et le signaler.
+
+- Les connexions (application, Microsoft 365) sont gardées par le navigateur intégré d'une session à l'autre. Une
+  connexion expirée se refait par David lui-même dans le volet navigateur ; ne jamais saisir de mot de passe.
+- Après une saisie de mot de passe dans le volet, l'application Claude peut refuser les scripts sur ce site jusqu'à
+  son redémarrage : demander à David de relancer l'application Claude, puis reprendre.
 
 ## Mise à jour des dossiers
 
