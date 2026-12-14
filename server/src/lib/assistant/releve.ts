@@ -181,8 +181,15 @@ async function enregistrer(
       if (d) classement = { dossier: d.code, evenement: d.evenementCode, branche: d.branche, motif: 'analyse' };
       else if (fournie.dossier === null || fournie.evenement || fournie.branche) {
         // Pas de dossier existant désigné : on garde un rattachement par la conversation s'il existe, sinon nouveau dossier.
+        // Une lecture qui dit « sans événement » (evenement: null) l'emporte sur les règles : un mot commun
+        // (« tour », « Petite-Synthe », « place Jean-Bart ») ne doit pas rattacher le dossier à un événement voisin.
         if (classement.motif !== 'fil')
-          classement = { dossier: null, evenement: fournie.evenement ?? classement.evenement, branche: fournie.branche ?? classement.branche, motif: 'analyse' };
+          classement = {
+            dossier: null,
+            evenement: fournie.evenement !== undefined ? fournie.evenement ?? '' : classement.evenement,
+            branche: fournie.branche ?? classement.branche,
+            motif: 'analyse',
+          };
       }
     }
   } else if (fournie !== false && (await analyseActive())) {
