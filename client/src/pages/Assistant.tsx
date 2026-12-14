@@ -575,9 +575,11 @@ function AssistantPrincipal() {
   const vigilance = index.dossiers.filter(
     (d) => (d.donnees.vigilance ?? []).length > 0,
   );
-  const kpi = (k: "all" | "todo" | "week" | "vig" | "copil") => {
+  const kpi = (k: "all" | "todo" | "week" | "vig" | "copil" | "sas") => {
     setFSt(k === "todo" ? "À traiter" : k === "copil" ? STATUT_COPIL : "");
     setFVig(k === "vig");
+    // Le sas (00_Entrants) : dossiers repris sans analyse, qui attendent avant de rejoindre leur place.
+    setFBrut(k === "sas");
     setVue(k === "week" ? "echeances" : "dossiers");
   };
   const dossierOuvert =
@@ -650,6 +652,14 @@ function AssistantPrincipal() {
           >
             <b>{aArbitrer.length}</b>
             <span>à arbitrer en COPIL</span>
+          </div>
+          <div
+            className={`kpi sas${nbBruts ? "" : " vide"}`}
+            onClick={() => kpi("sas")}
+            title="Dossiers repris sans analyse, rangés dans 00_Entrants : une fois analysés, ils rejoignent leur événement, leur branche ou les non classés. Cliquez pour les afficher."
+          >
+            <b>{nbBruts}</b>
+            <span>dans le sas</span>
           </div>
           <button
             className="maj"
@@ -3657,6 +3667,8 @@ const CSS = `
 .asst .kpi span{font-size:11px;opacity:.85}
 .asst .kpi.alert b{color:#ffb4a8}
 .asst .kpi.copil b{color:#ffd88a}
+.asst .kpi.sas b{color:#a8d8ff}
+.asst .kpi.sas.vide{opacity:.55}
 .asst .btn.primaire{background:var(--sea);color:#fff}
 .asst .progression{margin:10px 0;padding:8px 12px;border-radius:6px;border:1px solid #c9d8e6;background:#f2f7fb}
 .asst .progression.ok{border-color:#bfe0cc;background:#eef8f2}

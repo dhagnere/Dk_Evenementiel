@@ -372,6 +372,8 @@ dans OneDrive (Mes fichiers → Assistant) et dans Outlook (DKEVENTS) :
 - **99_Index** : `GET /api/assistant/index-export/donnees.json` et `/registre_mails.csv` (sans le texte des mails),
   déposés dans OneDrive par la mise à jour via le récepteur (`?reception=outlook`, message `{dk:'index'}` depuis
   l'onglet OneDrive) ; `POST /api/assistant/index-export/depose` note la date.
+- **Bandeau** : compteur **dans le sas** (dossiers bruts, rangés dans 00_Entrants) ; un clic affiche ces dossiers
+  (même filtre que « À analyser »). Grisé quand le sas est vide.
 - **Écran** : panneau « état et réglages » → bloc **Rangement** (arborescence cliquable vers OneDrive, mails à
   déplacer par dossier, date de la dernière copie de l'index). Liste des dossiers : groupes « Hors événement –
   <branche> » après les événements. Fiche : ligne « Rangé dans DKEVENTS › … · OneDrive ».
