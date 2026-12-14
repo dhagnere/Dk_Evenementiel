@@ -18,6 +18,10 @@ sans délai. Procédure détaillée : `docs/TACHE-LECTURE-OUTLOOK.md`. Pas de ve
 vérification périodique. Le bouton enregistre seulement la demande ; elle est traitée quand David demande « mets à jour
 l'assistant », et l'avancement est noté (`POST /api/assistant/outlook/progression`) à chaque étape.
 
+**« Analyse le sas »** : lecture détaillée des dossiers repris en brut (`DKEVENTS/00_Entrants`), dans l'ordre de
+priorité donné par `GET /api/assistant/sas`, uniquement sur demande de David. Procédure : section « Lecture du sas »
+de `docs/TACHE-LECTURE-OUTLOOK.md`.
+
 ## Menus déroulants
 
 Tous les libellés des menus déroulants s'affichent **en capitales**, dans toute l'application :

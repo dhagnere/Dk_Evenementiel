@@ -3446,6 +3446,75 @@ function BlocRangement({ ouvert }: { ouvert: boolean }) {
   );
 }
 
+interface EtatSas {
+  total: number;
+  totaux: Record<"1" | "2" | "3" | "4", number>;
+  libelles: Record<"1" | "2" | "3" | "4", string>;
+}
+
+/**
+ * Le sas (00_Entrants) : dossiers repris sans analyse, lus dans l'ordre de ce qui sert le plus aujourd'hui.
+ * La lecture se lance par « analyse le sas » ; la priorité 4 peut sortir du sas sans relecture.
+ */
+function BlocSas({ ouvert, apres }: { ouvert: boolean; apres: () => void }) {
+  const [etat, setEtat] = useState<EtatSas | null>(null);
+  const charger = () => api.get<EtatSas>("/assistant/sas?limite=0").then(setEtat).catch(() => setEtat(null));
+  useEffect(() => {
+    if (ouvert) charger();
+  }, [ouvert]);
+  if (!etat) return null;
+  if (!etat.total)
+    return (
+      <div>
+        <Text strong>Sas (00_Entrants)</Text>
+        <Paragraph type="secondary" style={{ margin: "4px 0 0" }}>
+          Le sas est vide : tous les dossiers repris ont été lus ou triés.
+        </Paragraph>
+      </div>
+    );
+  const sortir = async () => {
+    if (await lancer(api.post("/assistant/sas/sans-lecture", {}))) {
+      await charger();
+      apres();
+    }
+  };
+  return (
+    <div>
+      <Text strong>Sas (00_Entrants) : {etat.total} dossier{etat.total > 1 ? "s" : ""} à lire</Text>
+      <Paragraph type="secondary" style={{ margin: "4px 0" }}>
+        Lecture détaillée dans cet ordre, quand vous demandez « analyse le sas ». Chaque dossier lu reçoit son
+        résumé, ses actions, sa proposition de réponse et ses pièces jointes, puis rejoint son rangement.
+      </Paragraph>
+      <ol className="aide sas">
+        {(["1", "2", "3", "4"] as const).map((k) => (
+          <li key={k} className={etat.totaux[k] ? "" : "muted"}>
+            {etat.libelles[k]} : <b>{etat.totaux[k]}</b>
+            {k === "4" && etat.totaux[k] > 0 && (
+              <Popconfirm
+                title="Sortir ces dossiers du sas sans les relire ?"
+                description={
+                  <div style={{ maxWidth: 320 }}>
+                    Ce sont des dossiers que l'application propose d'archiver ou d'éliminer (événement terminé sans
+                    suite, notifications RH…). Ils passent « analysé » et rejoignent leur rangement à la prochaine
+                    mise à jour. « Remettre à analyser », dans chaque fiche, annule ce choix.
+                  </div>
+                }
+                okText="Sortir du sas"
+                cancelText="Garder"
+                onConfirm={sortir}
+              >
+                <button className="lien" style={{ marginLeft: 8 }}>
+                  sortir sans relecture
+                </button>
+              </Popconfirm>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
 function PanneauMiseAJour({
   ouvert,
   fermer,
@@ -3599,6 +3668,8 @@ function PanneauMiseAJour({
           />
 
           <BlocRangement ouvert={ouvert} />
+
+          <BlocSas ouvert={ouvert} apres={apres} />
 
           {aRanger && (
             <div>
@@ -3866,6 +3937,8 @@ const CSS = `
 .asst ul.aide li{margin-bottom:4px}
 .asst ul.aide.arbo ul{margin:4px 0 0;padding-left:18px}
 .asst ul.aide.arbo .tag{margin-left:6px}
+.asst ol.aide.sas{margin:6px 0 0;padding-left:20px}
+.asst ol.aide.sas li{margin-bottom:3px}
 .asst ul.aide code{background:var(--sand);border-radius:3px;padding:0 4px}
 .asst table.releves{margin-top:6px;font-size:12px}
 .asst .pj{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px dashed var(--line);font-size:13px}

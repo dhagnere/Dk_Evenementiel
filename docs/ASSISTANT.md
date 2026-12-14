@@ -389,3 +389,23 @@ dans OneDrive (Mes fichiers → Assistant) et dans Outlook (DKEVENTS) :
   <branche> » après les événements. Fiche : ligne « Rangé dans DKEVENTS › … · OneDrive ».
 - Les anciens dossiers vidés (DKEVENTS/La Féerique 2026, Assistant/Fonctionnement du service…) ne sont jamais
   supprimés automatiquement.
+
+## Lecture du sas (décembre 2026)
+
+Les dossiers repris en dépôt brut (janvier–août 2026) attendent dans `00_Entrants`. Leurs mails sont déjà marqués
+« DK traité » : la mise à jour habituelle ne les relit pas. La lecture du sas se lance quand le chef de service dit
+**« analyse le sas »** ; procédure : `TACHE-LECTURE-OUTLOOK.md`, « Lecture du sas ».
+
+- **Ordre de lecture** (`server/src/lib/assistant/sas.ts`) : 1 · éditions qui reviennent (événement à venir, ou
+  édition passée d'une série qui a une édition à venir : Fête la Mer 2026 → 2027) ; 2 · fonctionnement du service
+  (sans événement, avec une branche) ; 3 · autres ; 4 · à sortir sans relecture (le cycle de vie propose d'archiver ou
+  d'éliminer). Dans une priorité, le dossier au mail le plus récent d'abord. Créer l'édition suivante d'un événement
+  fait passer ses anciens dossiers en priorité 1.
+- `GET /api/assistant/sas?limite=10&priorite=` : file triée, avec les mails de chaque dossier et le dossier Outlook
+  du sas. `POST /api/assistant/sas/sans-lecture` `{codes?}` : sort du sas sans relecture (par défaut toute la
+  priorité 4).
+- La lecture se dépose par `POST /dossiers/:code/analyse-fournie` ; pour un dossier **brut**, l'événement et la
+  branche lus **remplacent** le classement par règles (un dossier déjà revu à la main garde le sien). Pièces jointes :
+  `POST /dossiers/:code/pieces`.
+- **Écran** : « état et réglages » → bloc **Sas** (nombre de dossiers par priorité, bouton « sortir sans
+  relecture » pour la priorité 4) ; compteur « dans le sas » du bandeau.

@@ -617,8 +617,13 @@ export async function appliquerAnalyseFournie(code: string, a: ResultatAnalyse):
     if (!actuel) return false;
     const donnees = { ...actuel.donnees };
     appliquerAnalyse(donnees, a, !donnees.analyse);
-    const evenement = actuel.evenementCode || a.evenement || '';
-    const branche = actuel.branche || a.branche || '';
+    // Un dossier brut n'a été classé que par des règles simples (personne ne l'a revu : un classement à la main
+    // le fait passer « analysé ») : la lecture détaillée peut corriger son événement et sa branche.
+    const brut = donnees.niveau === 'brut';
+    const evenementLu =
+      a.evenement && (await requeteUne('SELECT 1 FROM assistant_evenements WHERE code = $1', [a.evenement], client)) ? a.evenement : '';
+    const evenement = brut ? evenementLu || actuel.evenementCode || '' : actuel.evenementCode || evenementLu || '';
+    const branche = brut ? a.branche || actuel.branche || '' : actuel.branche || a.branche || '';
     donnees.evenement = evenement;
     donnees.branche = branche;
     if (a.statut) donnees.statut = a.statut;

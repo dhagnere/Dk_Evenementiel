@@ -9,6 +9,7 @@ import { mots, nettoyerTexteOutlook, resumeDe } from '../lib/assistant/texte.js'
 import { BRANCHES } from '../lib/assistant/classement.js';
 import { brancheDuPseudoEvenement, cheminDuCode, cheminOutlook, cheminRangement, cheminsDesDossiers, dossierDeLaPiece, NIVEAUX, RACINE_ONEDRIVE } from '../lib/assistant/rangement.js';
 import { dernierIndexDepose, FICHIERS_INDEX, indexJson, noterIndexDepose, registreCsv } from '../lib/assistant/indexExport.js';
+import { fileDuSas, LIBELLES_PRIORITE, type PrioriteSas } from '../lib/assistant/sas.js';
 import { analyserDossier, appliquerAnalyseFournie, contexteDepot, deposerBrut, deposerConversation, marquerAnalyse, etatReleve, relever, ReleveImpossible } from '../lib/assistant/releve.js';
 import { AnalyseImpossible, schemaReponse, testerCleAnalyse } from '../lib/assistant/analyse.js';
 import { actualiserPrestataires } from '../lib/assistant/prestataires.js';
@@ -1456,6 +1457,46 @@ assistantRouter.post(
     if (!parsed.success) return invalide(res);
     await noterIndexDepose(parsed.data.chemin, req.session!.nom);
     res.json({ ok: true, message: 'Copie de l’index notée' });
+  })
+);
+
+// --- Lecture du sas (00_Entrants) ----------------------------------------------------------------------
+
+/** Dossiers bruts à lire, par ordre de priorité, avec leurs mails. `limite` : dossiers détaillés (10 par défaut). */
+assistantRouter.get(
+  '/sas',
+  traiter(async (req, res) => {
+    const limite = Math.min(100, Math.max(0, Number(req.query.limite ?? 10) || 0));
+    const priorite = Number(req.query.priorite ?? 0);
+    const file = await fileDuSas();
+    const totaux = { 1: 0, 2: 0, 3: 0, 4: 0 } as Record<PrioriteSas, number>;
+    for (const d of file) totaux[d.priorite]++;
+    const reglages = await lireReglagesOutlook();
+    res.json({
+      total: file.length,
+      totaux,
+      libelles: LIBELLES_PRIORITE,
+      dossierOutlookSas: cheminOutlook(NIVEAUX.entrants, reglages),
+      dossiers: file.filter((d) => !priorite || d.priorite === priorite).slice(0, limite),
+    });
+  })
+);
+
+/**
+ * Sort du sas, sans relecture, des dossiers que le cycle de vie propose d'archiver ou d'éliminer (priorité 4),
+ * ou ceux désignés par `codes`. Ils passent « analysé » et rejoignent leur rangement à la mise à jour suivante.
+ */
+assistantRouter.post(
+  '/sas/sans-lecture',
+  traiter(async (req, res) => {
+    const parsed = z.object({ codes: z.array(z.string().min(1).max(30)).max(2000).optional() }).safeParse(req.body ?? {});
+    if (!parsed.success) return invalide(res);
+    const file = await fileDuSas();
+    const codes = parsed.data.codes ?? file.filter((d) => d.priorite === 4).map((d) => d.code);
+    let sortis = 0;
+    for (const code of codes) if (await marquerAnalyse(code, 'tri du sas, sans relecture', 'manuel')) sortis++;
+    await consigner(identiteDeRequete(req), 'assistant_sas_sans_lecture', `${sortis} dossier(s)`, { codes });
+    res.json({ ok: true, message: `${sortis} dossier(s) sorti(s) du sas sans relecture`, sortis });
   })
 );
 
