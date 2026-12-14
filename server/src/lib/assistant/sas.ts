@@ -65,14 +65,15 @@ export function prioriteSas(
   seriesAVenir: Set<string>,
   auj = aujourdhui()
 ): { priorite: PrioriteSas; motif: string } {
-  if (cycle?.cycle === 'eliminer') return { priorite: 4, motif: cycle.motif };
+  if (cycle?.cycle === 'eliminer' || cycle?.cycle === 'elimine') return { priorite: 4, motif: cycle.motif };
   const e = d.evenementCode ? evenements.get(d.evenementCode) : undefined;
   if (e && !brancheDuPseudoEvenement(e.nom)) {
     if (evenementAVenir(e, auj)) return { priorite: 1, motif: `${e.nom} : à venir` };
     const serie = serieEvenement(e.nom);
     if (serie && seriesAVenir.has(serie)) return { priorite: 1, motif: `${e.nom} : une édition suivante est prévue` };
   }
-  if (cycle?.cycle === 'archiver') return { priorite: 4, motif: cycle.motif };
+  // Proposé aux archives, ou déjà archivé (clos) : sorti sans relecture, sauf édition qui revient (ci-dessus).
+  if (cycle?.cycle === 'archiver' || cycle?.cycle === 'archive') return { priorite: 4, motif: cycle.motif };
   if (!e && d.branche) return { priorite: 2, motif: `Hors événement, branche ${d.branche}` };
   return {
     priorite: 3,
