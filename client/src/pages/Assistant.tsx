@@ -355,7 +355,24 @@ function ReceptionOutlook() {
         }
         return;
       }
-      if (!ORIGINES_OUTLOOK.includes(e.origin) || !e.data || !["lot", "corps"].includes(e.data.dk)) return;
+      if (!ORIGINES_OUTLOOK.includes(e.origin) || !e.data || !["lot", "corps", "depot"].includes(e.data.dk)) return;
+      if (e.data.dk === "depot") {
+        // Lecture détaillée : conversations lues dans Outlook avec leur analyse ; la réponse donne, pour chacune,
+        // le dossier et le dossier Outlook où la ranger.
+        try {
+          const r = await api.post<{
+            resultats: { dossier: string | null; dossierOutlook: string; dossierOnedrive: string; nouveaux: number; doublons: number }[];
+          }>("/assistant/outlook/depot", { conversations: e.data.conversations });
+          const nouveaux = r.resultats.reduce((n, x) => n + x.nouveaux, 0);
+          setCompte((c) => ({ ...c, lots: c.lots + 1, mails: c.mails + e.data.conversations.length, nouveaux: c.nouveaux + nouveaux }));
+          setDernier(new Date().toLocaleTimeString("fr-FR"));
+          repondre({ ok: true, resultats: r.resultats });
+        } catch (err) {
+          setCompte((c) => ({ ...c, erreurs: c.erreurs + 1 }));
+          repondre({ ok: false, erreur: (err as Error).message });
+        }
+        return;
+      }
       if (e.data.dk === "corps") {
         // Relecture : texte complet d'un mail déjà déposé.
         try {
