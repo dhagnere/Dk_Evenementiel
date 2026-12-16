@@ -279,6 +279,9 @@ const dossierPiecesJointes = (e: Evenement) => {
 };
 const lienPiecesJointes = (dossier: string) =>
   `${ONEDRIVE_PERSO}/_layouts/15/onedrive.aspx?id=${encodeURIComponent(`/personal/david_hagnere_cud_fr/Documents/Assistant/${dossier}`)}`;
+/** Lien vers un dossier OneDrive donné par son chemin complet (« Mes fichiers/Assistant/Budget »). */
+const lienDossierOneDrive = (chemin: string) =>
+  `${ONEDRIVE_PERSO}/_layouts/15/onedrive.aspx?id=${encodeURIComponent(`/personal/david_hagnere_cud_fr/Documents/${chemin.replace(/^Mes fichiers\/?/, "")}`)}`;
 const MOTIFS: Record<string, string> = {
   consigne: "classé par votre consigne",
   fil: "même conversation",
@@ -2160,6 +2163,18 @@ function FicheDossier({
       emplacement: p.emplacement || (p.fichierId ? "cliquez pour ouvrir" : "à récupérer"),
     });
   }
+  // Dossier OneDrive où se trouvent réellement les pièces du dossier (le plus fréquent), et non celui du rangement prévu :
+  // tant que le rangement n'est pas fait, le dossier prévu n'existe pas encore dans OneDrive.
+  const dossiersReels = new Map<string, number>();
+  for (const m of mails)
+    for (const p of m.piecesJointes ?? [])
+      if (p.onedrive?.chemin) {
+        // Le chemin noté est celui du fichier (« …/Budget/devis.pdf ») ou, pour les plus anciennes, celui du dossier.
+        const parties = p.onedrive.chemin.split("/");
+        const dossierReel = (/\.[a-z0-9]{2,5}$/i.test(parties[parties.length - 1]) ? parties.slice(0, -1) : parties).join("/");
+        dossiersReels.set(dossierReel, (dossiersReels.get(dossierReel) ?? 0) + 1);
+      }
+  const dossierOneDriveReel = [...dossiersReels.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
   for (const m of mails)
     for (const p of m.piecesJointes ?? []) {
       if (vues.has(p.nom) || /\.(vcf|p7s)$|^winmail\.dat$/i.test(p.nom)) continue;
@@ -2422,14 +2437,19 @@ function FicheDossier({
                   ? `${index.releve.outlook.deplacerVers} › `
                   : ""}
                 {index.rangement.dossiers[dossier.code].replace(/\//g, " › ")} ·{" "}
-                <a
-                  className="lien-pj"
-                  href={lienPiecesJointes(index.rangement.dossiers[dossier.code])}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  OneDrive
-                </a>
+                {dossierOneDriveReel ? (
+                  <a
+                    className="lien-pj"
+                    href={lienDossierOneDrive(dossierOneDriveReel)}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={`OneDrive › ${dossierOneDriveReel.replace(/^Mes fichiers\//, "").replace(/\//g, " › ")}`}
+                  >
+                    OneDrive
+                  </a>
+                ) : (
+                  <span>aucune pièce dans OneDrive</span>
+                )}
                 {" "}(un changement de classement déplace les mails et les pièces à la prochaine mise à jour)
               </div>
             )}
