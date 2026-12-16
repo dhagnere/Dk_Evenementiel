@@ -35,13 +35,18 @@ export function useRetourFiche<E>(page: string, etat: E, popupOuverte: boolean, 
   etatRef.current = etat;
   popupRef.current = popupOuverte;
   const aRestaurer = useRef(lireRetour<E>(page));
+  // Hauteur au moment où la popup s'ouvre : au départ vers la fiche, la page a déjà été remontée en haut.
+  const hauteurPopup = useRef(0);
+  useEffect(() => {
+    if (popupOuverte) hauteurPopup.current = window.scrollY;
+  }, [popupOuverte]);
 
   // Départ de la page avec une popup ouverte : c'est « Fiche complète ». On retient les filtres et la hauteur.
   useEffect(
     () => () => {
       if (!popupRef.current) return;
       try {
-        sessionStorage.setItem(cle(page), JSON.stringify({ etat: etatRef.current, scrollY: window.scrollY }));
+        sessionStorage.setItem(cle(page), JSON.stringify({ etat: etatRef.current, scrollY: hauteurPopup.current }));
       } catch {
         /* stockage indisponible : la page repartira du haut */
       }
