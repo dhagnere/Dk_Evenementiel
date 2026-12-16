@@ -11,6 +11,7 @@ import {
   stringifyUsersCsv,
 } from '../lib/csv.js';
 import { creerSauvegarde } from '../lib/backup.js';
+import { decoderFichier } from '../lib/importCatalogue.js';
 import { cleIdentite } from '../lib/identiteEvenement.js';
 import { consigner, identiteDeRequete } from '../lib/journal.js';
 import { compterSuperAdminsActifs, directionParNom, ecrireDroits, listerComptes } from '../lib/comptes.js';
@@ -44,7 +45,7 @@ importRouter.post('/evenements', requireModule('calendrier', 'administration'), 
   }
 
   try {
-    const { rows, errors } = parseEventsCsv(req.file.buffer.toString('utf-8'));
+    const { rows, errors } = parseEventsCsv(decoderFichier(req.file.buffer));
 
     await creerSauvegarde('avant-import-evenements');
 
@@ -103,7 +104,8 @@ importRouter.get('/evenements/export', requireModule('calendrier', 'lecture'), a
   const csv = stringifyEventsCsv(events);
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="evenements.csv"');
-  res.send(csv);
+  // Marque BOM : sans elle, Excel ouvre l'UTF-8 en Windows-1252 et affiche « Ã© » à la place de « é ».
+  res.send(`\uFEFF${csv}`);
 });
 
 /** Importe (upsert) des utilisateurs depuis un fichier CSV. */
@@ -114,7 +116,7 @@ importRouter.post('/utilisateurs', requireSuperAdmin, upload.single('fichier'), 
   }
 
   try {
-    const { rows, errors } = parseUsersCsv(req.file.buffer.toString('utf-8'));
+    const { rows, errors } = parseUsersCsv(decoderFichier(req.file.buffer));
 
     await creerSauvegarde('avant-import-utilisateurs');
 
@@ -186,5 +188,5 @@ importRouter.get('/utilisateurs/export', requireSuperAdmin, async (_req, res) =>
   const csv = stringifyUsersCsv(await listerComptes());
   res.setHeader('Content-Type', 'text/csv; charset=utf-8');
   res.setHeader('Content-Disposition', 'attachment; filename="utilisateurs.csv"');
-  res.send(csv);
+  res.send(`\uFEFF${csv}`);
 });

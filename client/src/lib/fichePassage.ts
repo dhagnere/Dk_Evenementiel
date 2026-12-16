@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import './pdfTexte';
 import { autoTable } from 'jspdf-autotable';
 import type { FicheProjetComplete, JalonPilotage, ReferentielRetroplanning, TacheProjet } from '../types';
 import { chargerLogoPourPdf } from './logosPdf';

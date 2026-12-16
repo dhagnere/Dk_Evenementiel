@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import './pdfTexte';
 import { autoTable } from 'jspdf-autotable';
 import { estValide, type Evenement } from '../types';
 import { formatTitreEvenement } from './formatTitre';
@@ -120,6 +121,50 @@ export async function exporterFicheJourPdf(jour: Date, evenements: Evenement[]):
   doc.save(`fiches-${jour.toISOString().slice(0, 10)}.pdf`);
 }
 
+type Rvb = [number, number, number];
+
+/**
+ * Case « Validation » de la Liste PDF : fond plein pour se lire d'un coup d'œil, même imprimé.
+ * Date Clef en bleu, Validé en vert, À valider en rouge. Les teintes sont assez soutenues pour rester
+ * distinctes en impression couleur et ne pas se confondre avec le bleu pâle des en-têtes de semaine.
+ */
+const FOND_DATE_CLEF: Rvb = [22, 119, 255];
+const FOND_VALIDE: Rvb = [56, 158, 13];
+const FOND_A_VALIDER: Rvb = [207, 19, 34];
+
+function styleValidation(e: Evenement) {
+  const fillColor = e.validParDateClef ? FOND_DATE_CLEF : estValide(e) ? FOND_VALIDE : FOND_A_VALIDER;
+  return { fillColor, textColor: [255, 255, 255] as Rvb, fontStyle: 'bold' as const, halign: 'center' as const };
+}
+
+/**
+ * Légende des couleurs sous l'en-tête, avec le décompte de chaque état : le lecteur du document
+ * imprimé sait tout de suite combien d'événements restent à valider. Renvoie l'ordonnée suivante.
+ */
+function legendeValidation(doc: jsPDF, y: number, lignes: LigneExportPdf[]): number {
+  const evenements = lignes.flatMap((l) => (l.type === 'evenement' ? [l.evenement] : []));
+  const nbDateClef = evenements.filter((e) => e.validParDateClef).length;
+  const nbValides = evenements.filter((e) => !e.validParDateClef && estValide(e)).length;
+  const nbAValider = evenements.length - nbDateClef - nbValides;
+  const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+  const entrees: [Rvb, string][] = [
+    [FOND_DATE_CLEF, `${nbDateClef} ${nbDateClef > 1 ? 'dates clefs' : 'date clef'}`],
+    [FOND_VALIDE, pluriel(nbValides, 'validé')],
+    [FOND_A_VALIDER, `${nbAValider} à valider`],
+  ];
+
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  let x = MARGE;
+  for (const [couleur, texte] of entrees) {
+    doc.setFillColor(...couleur);
+    doc.rect(x, y - 7, 9, 9, 'F');
+    doc.text(texte, x + 13, y);
+    x += 13 + doc.getTextWidth(texte) + 18;
+  }
+  return y + 12;
+}
+
 /** Ligne de la Liste à exporter : soit un en-tête de semaine, soit un événement. */
 export type LigneExportPdf = { type: 'entete'; label: string } | { type: 'evenement'; evenement: Evenement };
 
@@ -127,7 +172,7 @@ export type LigneExportPdf = { type: 'entete'; label: string } | { type: 'evenem
 export async function exporterListePdf(lignes: LigneExportPdf[]): Promise<void> {
   const logo = await chargerLogoPourPdf();
   const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
-  const y = entete(doc, 'Liste des événements', logo);
+  const y = legendeValidation(doc, entete(doc, 'Liste des événements', logo), lignes);
 
   const body = lignes.map((ligne) => {
     if (ligne.type === 'entete') {
@@ -149,8 +194,11 @@ export async function exporterListePdf(lignes: LigneExportPdf[]): Promise<void> 
       formatTitreEvenement(e.nom),
       e.quartier || '—',
       e.nature || '—',
-      libelleValidation(e),
-      formatDuree(e) ?? formatDate(e.dateDeDebut),
+      { content: libelleValidation(e), styles: styleValidation(e) },
+      // La date d'une Date Clef reprend aussi le bleu, pour la repérer en parcourant la colonne Période.
+      e.validParDateClef
+        ? { content: formatDuree(e) ?? formatDate(e.dateDeDebut), styles: { textColor: FOND_DATE_CLEF, fontStyle: 'bold' as const } }
+        : formatDuree(e) ?? formatDate(e.dateDeDebut),
     ];
   });
 
