@@ -29,6 +29,13 @@ export const NIVEAUX = {
  */
 const PSEUDO_EVENEMENTS: [RegExp, string][] = [
   [/^\s*fonctionnement du service/i, 'Pilotage du service'],
+  [/^\s*vie du service/i, 'Pilotage du service'],
+  [/^\s*budget\s*$/i, 'Pilotage du service'],
+  [/^\s*subventions?\s*$/i, 'Pilotage du service'],
+  [/^\s*cadeaux? (protocolaires?|goodies)/i, 'Protocole'],
+  [/^\s*carton d.invitation/i, 'Protocole'],
+  [/^\s*conseils? munic/i, 'Informations générales'],
+  [/^\s*copil animation/i, 'Animation'],
   [/^\s*vie de la collectivit/i, 'Informations générales'],
 ];
 export function brancheDuPseudoEvenement(nom: string | null | undefined): string | null {
