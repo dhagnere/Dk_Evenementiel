@@ -13,7 +13,7 @@ export function BrouillonBadge({ evenement }: { evenement: Evenement }) {
 export function ValidationSerieBadge({ valide, dateClef, statut }: { valide?: boolean; dateClef?: boolean; statut?: string }) {
   return (
     <>
-      {statut === 'Brouillon' && <Tag color="default">Brouillon</Tag>}
+      {statut === 'Brouillon' && !valide && !dateClef && <Tag color="default">Brouillon</Tag>}
       {dateClef ? <Tag color="blue">Date Clef</Tag> : <Tag color={valide ? 'green' : 'orange'}>{valide ? 'Validé' : 'À valider'}</Tag>}
     </>
   );

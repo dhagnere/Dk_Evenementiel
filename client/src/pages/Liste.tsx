@@ -12,6 +12,7 @@ import { regrouperParEvenement } from '../lib/regrouperEvenements';
 import { formatDuree } from '../lib/formatDuree';
 import { formatTitreEvenement } from '../lib/formatTitre';
 import { exporterListePdf } from '../lib/pdf';
+import { lireRetour, useRetourFiche } from '../lib/retourFiche';
 
 const { Text } = Typography;
 const { useBreakpoint } = Grid;
@@ -83,6 +84,14 @@ function regrouperParSemaine(evenements: Evenement[]): LigneListe[] {
   return lignes;
 }
 
+interface FiltresListe {
+  recherche: string;
+  quartier: string;
+  statut: string;
+  nature: string;
+  avecEvenementsArchives: boolean;
+}
+
 export default function Liste() {
   const { peut } = useAuth();
   const peutValider = peut('calendrier', 'validation');
@@ -91,11 +100,13 @@ export default function Liste() {
   const mobile = !breakpoint.sm;
   const [evenements, setEvenements] = useState<Evenement[]>([]);
   const [chargement, setChargement] = useState(true);
-  const [recherche, setRecherche] = useState('');
-  const [quartier, setQuartier] = useState('ALL');
-  const [statut, setStatut] = useState('ALL');
-  const [nature, setNature] = useState('ALL');
-  const [avecEvenementsArchives, setAvecEvenementsArchives] = useState(false);
+  // Au retour de la « Fiche complète », la liste reprend ses filtres et sa hauteur (lib/retourFiche).
+  const [retour] = useState(() => lireRetour<FiltresListe>('liste')?.etat);
+  const [recherche, setRecherche] = useState(retour?.recherche ?? '');
+  const [quartier, setQuartier] = useState(retour?.quartier ?? 'ALL');
+  const [statut, setStatut] = useState(retour?.statut ?? 'ALL');
+  const [nature, setNature] = useState(retour?.nature ?? 'ALL');
+  const [avecEvenementsArchives, setAvecEvenementsArchives] = useState(retour?.avecEvenementsArchives ?? false);
   const [evenementOuvertId, setEvenementOuvertId] = useState<string | null>(null);
   const [options, setOptions] = useState<{
     quartiers: { label: string }[];
@@ -163,6 +174,13 @@ export default function Liste() {
     setEvenementOuvertId(null);
     charger();
   };
+
+  useRetourFiche<FiltresListe>(
+    'liste',
+    { recherche, quartier, statut, nature, avecEvenementsArchives },
+    !!evenementOuvertId,
+    !chargement && evenements.length > 0
+  );
 
   const evenementsGroupes = useMemo(() => regrouperParEvenement(evenements), [evenements]);
   const total = evenementsGroupes.length;

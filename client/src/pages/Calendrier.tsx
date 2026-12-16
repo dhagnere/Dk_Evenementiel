@@ -7,6 +7,7 @@ import { estBrouillon, estValide, type Evenement } from '../types';
 import { COULEUR_BROUILLON, COULEUR_DATE_CLEF, COULEUR_NON_VALIDE, COULEUR_VALIDE } from '../lib/validationColors';
 import { ImportExportEvenements } from '../components/ImportExportEvenements';
 import { FicheEvenement } from '../components/FicheEvenement';
+import { lireRetour, useRetourFiche } from '../lib/retourFiche';
 import { formatTitreEvenement } from '../lib/formatTitre';
 import { majusculeInitiale } from '../lib/formatDate';
 import { exporterFicheJourPdf } from '../lib/pdf';
@@ -103,11 +104,24 @@ function FiltreSelect({
   );
 }
 
+interface EtatCalendrier {
+  mois: string;
+  quartier: string;
+  statut: string;
+  type: string;
+  avecEvenementsPasses: boolean;
+  avecEvenementsArchives: boolean;
+}
+
 export default function Calendrier() {
   const breakpoint = useBreakpoint();
   const mobile = !breakpoint.sm;
   const tablette = !breakpoint.md;
-  const [mois, setMois] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  // Au retour de la « Fiche complète », le calendrier reprend son mois, ses filtres et sa hauteur (lib/retourFiche).
+  const [retour] = useState(() => lireRetour<EtatCalendrier>('calendrier')?.etat);
+  const [mois, setMois] = useState(() =>
+    retour?.mois ? new Date(retour.mois) : new Date(new Date().getFullYear(), new Date().getMonth(), 1)
+  );
   const [evenements, setEvenements] = useState<Evenement[]>([]);
   const [jourSelectionne, setJourSelectionne] = useState<Date | null>(null);
   const [genererPdfEnCours, setGenererPdfEnCours] = useState(false);
@@ -119,11 +133,17 @@ export default function Calendrier() {
     anneeEnCours: number;
     anneePlancherTotal: number;
   } | null>(null);
-  const [quartier, setQuartier] = useState('ALL');
-  const [statut, setStatut] = useState('ALL');
-  const [type, setType] = useState('ALL');
-  const [avecEvenementsPasses, setAvecEvenementsPasses] = useState(false);
-  const [avecEvenementsArchives, setAvecEvenementsArchives] = useState(false);
+  const [quartier, setQuartier] = useState(retour?.quartier ?? 'ALL');
+  const [statut, setStatut] = useState(retour?.statut ?? 'ALL');
+  const [type, setType] = useState(retour?.type ?? 'ALL');
+  const [avecEvenementsPasses, setAvecEvenementsPasses] = useState(retour?.avecEvenementsPasses ?? false);
+  const [avecEvenementsArchives, setAvecEvenementsArchives] = useState(retour?.avecEvenementsArchives ?? false);
+  useRetourFiche<EtatCalendrier>(
+    'calendrier',
+    { mois: mois.toISOString(), quartier, statut, type, avecEvenementsPasses, avecEvenementsArchives },
+    !!jourSelectionne,
+    evenements.length > 0
+  );
   const [options, setOptions] = useState<OptionsFiltres>({ quartiers: [], statuts: [], types: [] });
 
   const charger = async () => {

@@ -68,8 +68,12 @@ export function estValide(e: Pick<Evenement, 'validationTechnique' | 'validation
   return e.validationTechnique && e.validationPolitique;
 }
 
-export function estBrouillon(e: Pick<Evenement, 'statut'>): boolean {
-  return e.statut === 'Brouillon';
+/**
+ * Brouillon : statut « Brouillon » tant que l'événement n'est pas validé. Une fois validé (validations technique et
+ * politique, ou pastille Date Clef), il n'est plus présenté comme brouillon, même si son statut importé l'est encore.
+ */
+export function estBrouillon(e: Pick<Evenement, 'statut' | 'validationTechnique' | 'validationPolitique' | 'validParDateClef'>): boolean {
+  return e.statut === 'Brouillon' && !estValide(e) && !e.validParDateClef;
 }
 
 export interface Sauvegarde {
