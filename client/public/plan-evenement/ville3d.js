@@ -1,4 +1,4 @@
-// La ville autour du plan, chargée au fur et à mesure qu'on avance dans la vue 3D, et oubliée derrière soi.
+// La ville autour du plan, chargée au fur et à mesure qu'on avance dans la vue 3D, et gardée pour le retour.
 window.Ville3D = (() => {
   const X = THREE, L93 = LieuxIGN, TR = Terrain3D, OU = Ouvrages3D, TO = Toits3D;
   const { AUTRE, AUTOUR, W, H } = L93;
@@ -6,6 +6,15 @@ window.Ville3D = (() => {
   const PAS = 160, LOIN = 6400, NX = (W + 2 * AUTOUR) / AUTRE.l, NY = (H + 2 * AUTOUR) / AUTRE.h;
   const ecart = (r, x, y) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - y, 0, y - r[3]));
   const pause = () => new Promise((r) => setTimeout(r));
+
+  /**
+   * Ce que l'ordinateur garde : quartiers et parcelles restent en place tant que la mémoire le permet, les plus anciens partent d'abord.
+   * Un quartier retiré de la scène conserve ses données : le revoir ne demande ni téléchargement ni calcul des toits.
+   */
+  const go = navigator.deviceMemory || (innerWidth < 900 ? 4 : 8);
+  const GARDE = go >= 8 ? { quartiers: 44, parcelles: 72, donnees: 40 } : go >= 4 ? { quartiers: 26, parcelles: 36, donnees: 24 } : { quartiers: 14, parcelles: 14, donnees: 8 };
+  const reserve = new Map();
+  const ranger = (cle, d) => { reserve.delete(cle); reserve.set(cle, d); while (reserve.size > GARDE.donnees) reserve.delete(reserve.keys().next().value); };
 
   const creer = (v) => {
     const { sc, P, x, Z0, B, nset, box, E, rel, R, rn, cam, sz, textes, lampes, ombrer, outils: o } = v;
@@ -20,7 +29,8 @@ window.Ville3D = (() => {
       atelier.onmessage = ({ data: { n, q, erreur } }) => { const a = attente.get(n); attente.delete(n); if (q) a?.ok(q); else a?.ko(new Error(erreur)); };
       atelier.onerror = () => { atelier = null; for (const a of attente.values()) a.ko(new Error('Atelier indisponible')); attente.clear(); };
     }
-    const demander = (i, j) => atelier ? new Promise((ok, ko) => { const n = ++num; attente.set(n, { ok, ko }); atelier.postMessage({ n, site: { x: site.x, y: site.y }, i, j }); }) : L93.voisin(site, i, j);
+    const nomDe = (i, j) => [site.x, site.y, i, j].join();
+    const demander = (i, j) => reserve.has(nomDe(i, j)) ? Promise.resolve(reserve.get(nomDe(i, j))) : atelier ? new Promise((ok, ko) => { const n = ++num; attente.set(n, { ok, ko }); atelier.postMessage({ n, site: { x: site.x, y: site.y }, i, j }); }) : L93.voisin(site, i, j);
 
     // ————— Fond : photo de plusieurs kilomètres sous la ville, pour que le sol ne soit jamais vide —————
     const fond = new X.Mesh(new X.PlaneGeometry(LOIN, LOIN).rotateX(-Math.PI / 2), new X.MeshStandardMaterial({ color: '#76736a', roughness: 1, envMapIntensity: 0.6, depthWrite: false, depthTest: false }));
@@ -111,6 +121,7 @@ window.Ville3D = (() => {
 
     const pousses = []; // immeubles qui sortent de terre à l'arrivée d'un quartier
     const poser = async (q, d) => {
+      q.donnees = d;
       const env = d.env, Z = (q.Z = { env, RT: env.r, B: env.b }), L = env.L;
       q.rel = d.relief;
       env.b.forEach((b, i) => { b.id = 1e5 + i + Math.round(Math.abs(L[0] * 7 + L[1])); });
@@ -122,6 +133,7 @@ window.Ville3D = (() => {
         if (!vif()) return;
         ajout(OU.poser(env, P, { largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] }));
         ajout(TR.buts(env.sport, P));
+        ajout(Edifices3D.enceintes(env, P, { RT: env.r, largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] }));
         await pause();
         if (!vif()) return;
       }
@@ -140,6 +152,8 @@ window.Ville3D = (() => {
       for (const c of q.cases || []) { if (c.loin) liberer(c.loin); if (c.fin) liberer(c.fin); }
       q.Z?.env.toit?.map.dispose();
       q.Z?.env.toit?.dispose();
+      if (q.Z) delete q.Z.env.toit;
+      if (q.donnees && q.etat === 'pose') ranger(nomDe(q.i, q.j), q.donnees);
       lampes.retirer(q.cle);
       textes.retirer(q.cle);
     };
@@ -164,7 +178,10 @@ window.Ville3D = (() => {
         q.groupes = [];
         demander(q.i, q.j).then((d) => { if (!ferme && quartiers.get(q.cle) === q) return poser(q, d); }).catch((e) => { console.warn('Quartier voisin', q.cle, e); setTimeout(() => { if (quartiers.get(q.cle) === q) { oublier(q); suivre(); } }, 6000); }).finally(() => { encours--; if (!ferme) charger(); });
       }
-      for (const q of [...quartiers.values()]) if (q !== base && q.etat === 'pose' && ecart(q.L, fx, fy) > D + 450) oublier(q);
+      const poses = [...quartiers.values()].filter((q) => q !== base && q.etat === 'pose'), t = performance.now();
+      for (const q of poses) if (ecart(q.L, fx, fy) < D) q.vu = t;
+      const trop = poses.length - GARDE.quartiers;
+      if (trop > 0) poses.filter((q) => ecart(q.L, fx, fy) > D + 450).sort((a, b) => a.vu - b.vu).slice(0, trop).forEach(oublier);
     };
     const detail = () => (R.mode === 'pied' ? 130 : R.r < 260 ? 60 + R.r * 0.45 : 0);
     const preciser = async () => {
@@ -175,12 +192,15 @@ window.Ville3D = (() => {
           while (R.occupe() && !ferme) await new Promise((r) => setTimeout(r, 250)); // un réglage en cours passe avant
           if (ferme) return;
           const D = detail(), toutes = [...quartiers.values()].flatMap((q) => q.cases || []);
-          for (const c of toutes) if (c.fin && ecart(c.r, ...foyer) > Math.max(D, 130) + 160) { liberer(c.fin); c.fin = null; if (c.loin) c.loin.visible = true; }
+          const finies = toutes.filter((c) => c.fin), t = performance.now(), trop = finies.length - GARDE.parcelles;
+          for (const c of finies) if (ecart(c.r, ...foyer) < Math.max(D, 130)) c.vu = t;
+          if (trop > 0) for (const c of finies.filter((k) => ecart(k.r, ...foyer) > Math.max(D, 130) + 160).sort((a, b) => a.vu - b.vu).slice(0, trop)) { liberer(c.fin); c.fin = null; }
           const c = toutes.filter((k) => !k.fin && k.loin && ecart(k.r, ...foyer) < D).sort((a, b) => priorite(a.r) - priorite(b.r))[0];
           if (!c) break;
           const g = await detailler(c);
           if (ferme || !quartiers.has(c.q.cle)) { liberer(g); if (ferme) return; continue; }
           c.fin = g;
+          c.vu = performance.now();
           sc.add(g);
           c.loin.visible = false;
           if (ecart(c.r, ...foyer) < sz) rn.shadowMap.needsUpdate = true;
@@ -212,6 +232,8 @@ window.Ville3D = (() => {
       cam.updateMatrixWorld();
       pyr.setFromProjectionMatrix(mat.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
       const loin = sc.fog.far + 120;
+      // Hors de portée, un quartier gardé ne coûte que de la mémoire
+      for (const q of quartiers.values()) if (q !== base && q.L) { const pres = ecart(q.L, cam.position.x + v.cxm, cam.position.z + v.cym) < loin; for (const g of q.groupes || []) g.visible = pres; }
       for (const q of quartiers.values()) for (const c of q.cases || []) {
         const cx = (c.r[0] + c.r[2]) / 2, cy = (c.r[1] + c.r[3]) / 2;
         boule.center.set(...P(cx, cy, c.haut / 2));
