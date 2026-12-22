@@ -1,0 +1,24 @@
+// Rend chaque modèle : vue de trois quarts (96 px) et vue de dessus (à l'échelle), dans un seul fichier.
+const {chromium}=require('/opt/node22/lib/node_modules/playwright');const fs=require('fs');
+const D='/mnt/project-files/maquette-etape1/';
+(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox','--use-gl=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>console.log(m.text()));
+await p.setContent('<body></body>');await p.addScriptTag({path:'/tmp/t/node_modules/three/build/three.min.js'});await p.addScriptTag({path:D+'objets.js'});
+const src=fs.readFileSync(D+'app.js','utf8');const cat=src.slice(src.indexOf('const T={')+8,src.indexOf('};',src.indexOf('const T={'))+1);
+const out=await p.evaluate(cat=>{const T=eval('('+cat+')'),O=Objets,X=THREE,S=256,rn=new X.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});rn.outputEncoding=X.sRGBEncoding;rn.toneMapping=X.ACESFilmicToneMapping;rn.toneMappingExposure=.8;rn.shadowMap.enabled=true;rn.shadowMap.type=X.PCFSoftShadowMap;
+ const keys=Object.keys(T),A=document.createElement('canvas');A.width=8*192;A.height=Math.ceil(keys.length/8)*384;const g=A.getContext('2d');const pos={};
+ const env=()=>{const s=new X.Scene;s.background=new X.Color('#cfd8de').convertSRGBToLinear();const f=new X.Mesh(new X.PlaneGeometry(9e3,9e3),new X.MeshBasicMaterial({color:'#8a867e'}));f.rotation.x=-Math.PI/2;f.position.y=-20;s.add(f);const l=new X.Mesh(new X.SphereGeometry(30),new X.MeshBasicMaterial({color:new X.Color(9,9,8)}));l.position.set(-150,220,150);s.add(l);return new X.PMREMGenerator(rn).fromScene(s,.02,1,9e3).texture};const E=env();
+ const cols='#c4161c,#ffd21f,#1d4f9c,#fff'.split(',');
+ keys.forEach((k,n)=>{const t=T[k],sc=new X.Scene;sc.environment=E;const sun=new X.DirectionalLight('#fff3df',1.7);sun.position.set(-6,11,9);sc.add(sun);let o=new X.Group,w=1,d=1,h=1;
+  if(t.o){[w,d,h]=t.o;o.add(O.modele({id:3,t:k,w,d,h,n:''}))}
+  else if(O.B[k]){const l=t.u;for(const a of k==='police'?[-1,0,1]:[0]){const q=O.barriere(k,l);q.position.x=a*l;o.add(q)}w=k==='police'?3:l;d=.6;h=t.h}
+  else if(k==='voie'){const K=new O.Kit;K.box(9,.05,3.6,O.m('#d3151c'),0,.02,0);for(let i=-1;i<2;i++)K.box(1.6,.06,.2,O.m('#ffffff'),i*3,.03,0);K.g.add(O.modele({id:3,t:'vsav',w:6.4,d:2.2,h:2.7,n:''}));o.add(K.g);w=9;d=3.6;h=2.7}
+  else if(k==='cortege'||k==='zone'){const K=new O.Kit,z=k==='zone';if(z)K.box(4,.05,3.4,O.m('#3f8fd0'),0,.0,0);for(let i=0;i<(z?12:6);i++)O.gens(K,z?(i%4-1.5)*.9:(i-2.5)*.62,z?((i/4|0)-1)*1:(i%2)*.8-.4,z?.2:-1.1,z?{}:{plume:i%2?'#c4161c':undefined,parapluie:i%3===1?cols[i%3]+',#ffd21f,#1d4f9c':undefined});o.add(K.g);w=z?4:3.6;d=z?3.4:1.6;h=z?1.8:2.5}
+  else if(k==='pas'){const K=new O.Kit,b=O.m('#8a4f3e',{roughness:.9}),c=O.m('#e6e2d8'),v=O.m('#22303a',{roughness:.2}),n=O.m('#15191c'),a=O.m('#5a5d60');for(const s of[-1,1])K.box(2.2,3.6,3.6,b,s*3,1.8,0);K.box(8.2,3.6,3.6,b,0,5.4,0);K.box(8.5,.25,3.9,c,0,7.3,0);K.box(3.8,3.6,.1,n,0,1.8,-1.7);K.box(3.8,.08,5.6,a,0,.04,1);for(const s of[-1,1])K.box(.3,3.7,.2,c,s*1.95,1.85,1.85);K.box(4.2,.35,.2,c,0,3.7,1.85);for(const x of[-2.7,0,2.7]){K.box(1.6,1.7,.1,c,x,5.5,1.82);K.box(1.3,1.4,.1,v,x,5.5,1.86)}o.add(K.g);w=8.5;d=8.5;h=7.4}
+  else{const K=new O.Kit;K.box(5,.25,1.1,O.m('#ffd21f',{roughness:.5}),0,.12,0);for(let i=0;i<21;i++)K.box(.05,.02,i%5?.3:.6,O.m('#14202a'),-2.4+i*.24,.26,.55-(i%5?.15:.3));o.add(K.g);w=5;d=1.1;h=.3}
+  o=O.fusion(o);sc.add(o);const bb=new X.Box3().setFromObject(o),c=bb.getCenter(new X.Vector3),x=n%8*192,y=(n/8|0)*384;
+  // trois quarts
+  const cam=new X.OrthographicCamera(-1,1,1,-1,.1,200);const dir=new X.Vector3(-.75,.62,1.25).normalize();cam.position.copy(c).addScaledVector(dir,60);cam.lookAt(c);cam.updateMatrixWorld();let mx=0,x0=9,x1=-9,y0=9,y1=-9;for(let i=0;i<8;i++){const v=new X.Vector3(i&1?bb.max.x:bb.min.x,i&2?bb.max.y:bb.min.y,i&4?bb.max.z:bb.min.z).applyMatrix4(cam.matrixWorldInverse);mx=Math.max(mx,Math.abs(v.x),Math.abs(v.y))}Object.assign(cam,{left:-mx*1.02,right:mx*1.02,top:mx*1.02,bottom:-mx*1.02});cam.updateProjectionMatrix();rn.setSize(384,384);rn.render(sc,cam);g.imageSmoothingQuality='high';g.drawImage(rn.domElement,x,y,192,192);
+  // dessus, emprise exacte w x d avec marge de 20 %
+  const f=1.2,cw=w*f/2,cd=d*f/2,r=Math.min(192/w,192/d)/f,pw=Math.round(w*f*r),ph=Math.round(d*f*r),up=new X.OrthographicCamera(-cw,cw,cd,-cd,.1,200);up.position.set(0,60,0);up.up.set(0,0,-1);up.lookAt(0,0,0);rn.setSize(pw*2,ph*2);rn.render(sc,up);g.drawImage(rn.domElement,x,y+192,pw,ph);pos[k]=[x,y,pw,ph]});
+ return{u:A.toDataURL('image/png'),pos}},cat);
+fs.writeFileSync(D+'icones.png',Buffer.from(out.u.split(',')[1],'base64'));fs.writeFileSync(D+'icones.json',JSON.stringify(out.pos));await b.close()})().catch(e=>{console.log(e);process.exit(1)});

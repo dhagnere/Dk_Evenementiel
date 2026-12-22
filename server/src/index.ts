@@ -22,6 +22,7 @@ import { stockRouter } from './routes/stock.routes.js';
 import { projetsRouter } from './routes/projets.routes.js';
 import { fichiersRouter } from './routes/fichiers.routes.js';
 import { liaisonsRouter } from './routes/liaisons.routes.js';
+import { plansRouter } from './routes/plans.routes.js';
 import { assistantRouter } from './routes/assistant.routes.js';
 import { demarrerReleveAutomatique } from './lib/assistant/releve.js';
 import { demarrerSauvegardeQuotidienne } from './lib/backup.js';
@@ -61,6 +62,7 @@ async function main() {
   app.use('/api/projets', projetsRouter);
   app.use('/api/fichiers', fichiersRouter);
   app.use('/api/liaisons', liaisonsRouter);
+  app.use('/api/plans', plansRouter);
   app.use('/api/assistant', assistantRouter);
 
   demarrerSauvegardeQuotidienne();

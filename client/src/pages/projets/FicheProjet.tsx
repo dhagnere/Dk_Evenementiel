@@ -45,6 +45,7 @@ import { imprimerFichePassage } from '../../lib/fichePassage';
 import { CaracteristiquesEvenement, NiveauProjet } from './Caracteristiques';
 import { lancer } from '../../lib/actionStock';
 import { PlanImplantation } from './PlanImplantation';
+import { CartePlanEvenement } from '../../components/PlanTerrain';
 import { SelecteurEvenement } from '../../components/SelecteurEvenement';
 import { couleurStatut, formatEuro, formatJour } from '../../lib/formatStock';
 
@@ -1187,7 +1188,22 @@ export default function FicheProjet() {
     {
       key: 'plan',
       label: 'Plan et 3D',
-      children: <PlanImplantation fiche={fiche} referentiels={ref} peutModifier={peut('projets', 'contribution')} onMaterielModifie={recharger} />,
+      children: (
+        <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+          {fiche.evenement && !fiche.evenement.supprime ? (
+            <CartePlanEvenement evenementId={fiche.evenement._id} />
+          ) : (
+            <Alert
+              type="info"
+              showIcon
+              message="Reliez ce projet à un événement du calendrier (onglet Informations) pour ouvrir son plan de terrain sur carte, avec la vue 3D du quartier."
+            />
+          )}
+          <Card title="Salle ou plan importé">
+            <PlanImplantation fiche={fiche} referentiels={ref} peutModifier={peut('projets', 'contribution')} onMaterielModifie={recharger} />
+          </Card>
+        </Space>
+      ),
     },
     { key: 'logistique', label: 'Logistique', children: <Logistique {...ops} /> },
     { key: 'reglementaire', label: 'Sécurité et réglementaire', children: <Reglementaire {...ops} /> },

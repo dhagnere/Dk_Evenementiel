@@ -147,6 +147,14 @@ distinct du stock de goodies (consommé) : leurs règles de gestion diffèrent.
 - **Fiche événement unique** (`/evenement/:id`, bouton « Fiche complète » du calendrier) : la manifestation telle
   qu'inscrite au calendrier, son projet de préparation et ses demandes de goodies, chacun selon les droits du compte.
   Elle permet de créer le projet d'un événement (l'inscription au calendrier fait foi pour l'échéance des 6 mois).
+- **Plan de terrain** (`/evenement/:id/plan`, depuis la fiche événement ou l'onglet « Plan et 3D » du projet) : une carte
+  à l'échelle de 640 × 480 m par événement, sur photo aérienne ou plan de l'IGN, avec matériel, contrôles de sécurité, jauge,
+  versions figées, export PNG et CSV, et focus 3D. Lecture : Calendrier ou Projets ; modification : Projets, niveau
+  Contribution. Le plan suit l'événement quand sa date change. Si le projet existe, les quantités se reportent dans sa
+  réservation. Un enregistrement parti d'une version dépassée est refusé, pour que deux personnes ne s'écrasent pas.
+  L'éditeur est dans `client/public/plan-evenement/` (JavaScript sans compilation, three.js r128 joint). Le quartier de la rue
+  des Chaudronniers a ses données préparées (LiDAR, façades d'après photos) ; ailleurs, le navigateur interroge directement
+  `data.geopf.fr` (IGN) et la 3D montre des toits plats et des façades imaginées. Crédits IGN et Panoramax à garder à l'écran.
 - **Projet ↔ calendrier** : un projet se rattache à un événement du calendrier (onglet Informations). Si la date change
   au calendrier, la fiche projet le signale et propose d'aligner le jour J, ce qui décale tout le rétroplanning.
   L'acceptation d'une demande d'événement peut inscrire la manifestation au calendrier, au statut « À valider ».
