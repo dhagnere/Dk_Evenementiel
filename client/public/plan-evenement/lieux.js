@@ -75,10 +75,10 @@ window.LieuxIGN = (() => {
     essai();
   });
 
-  /** Lecture d'une couche de la BD TOPO autour du lieu, en mètres depuis le coin nord-ouest de la carte. */
-  const topo = (s, marge) => {
+  /** Lecture d'une couche de la BD TOPO dans la zone Z = [x0, y0, x1, y1], en mètres depuis le coin nord-ouest de la carte. */
+  const topo = (s, Z) => {
     const X0 = s.x - W / 2, Y1 = s.y + H / 2;
-    const zone = [X0 - marge, Y1 - H - marge, X0 + W + marge, Y1 + marge].join(',');
+    const zone = [X0 + Z[0], Y1 - Z[3], X0 + Z[2], Y1 - Z[1]].join(',');
     const loc = (l) => l.map((p) => [Math.round((p[0] - X0) * 10) / 10, Math.round((Y1 - p[1]) * 10) / 10]).filter((p, i, t) => !i || p[0] !== t[i - 1][0] || p[1] !== t[i - 1][1]);
     const parties = (g, simple) => (g.type === simple ? [g.coordinates] : g.coordinates);
     const surfaces = (F) => F.flatMap((f) => parties(f.geometry, 'Polygon').map((p) => p.map(loc)));
@@ -86,10 +86,12 @@ window.LieuxIGN = (() => {
       couche: async (nom, champs) =>
         (await relance((bis) => lire(`${SERVEUR}/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application/json&SRSNAME=EPSG:2154&TYPENAMES=BDTOPO_V3:${nom}${champs ? '&PROPERTYNAME=geometrie,' + champs : ''}&BBOX=${zone},EPSG:2154${bis}`))).features,
       surfaces,
+      point: (c) => loc([c])[0],
       lignes: (F, f) => F.flatMap((q) => parties(q.geometry, 'LineString').map((l) => ({ ...f(q.properties), p: loc(l) }))),
-      batiments: (F) => F.flatMap((f) => surfaces([f]).map((p) => ({ h: f.properties.hauteur || 4, p, ...(f.properties.nature === 'Eglise' ? { n: 'Eglise' } : {}) }))),
+      batiments: (F) => F.flatMap((f) => surfaces([f]).map((p) => ({ h: f.properties.hauteur || 4, p, ...(f.properties.nature === 'Eglise' ? { n: 'Eglise' } : {}), ...(f.properties.usage_1 ? { u: f.properties.usage_1 } : {}) }))),
     };
   };
+  const enHaut = (f) => +f.properties.position_par_rapport_au_sol > 0;
   const auSol = (f) => [null, undefined, '0'].includes(f.properties.position_par_rapport_au_sol);
   /** Route : nom n, largeur l, nature t, ouverte aux voitures a, double sens d. */
   const route = (q) => ({
@@ -114,7 +116,7 @@ window.LieuxIGN = (() => {
   /** Bâtiments (b), routes (r), eau (e), végétation (v) et arbres (a), en mètres depuis le coin nord-ouest de la carte. */
   const quartier = async (s, base) => {
     if (estCentre(s)) return lire(base + 'quartier.json');
-    const T = topo(s, 0);
+    const T = topo(s, [0, 0, W, H]);
     const [bat, rou, eau, veg] = await Promise.all(['batiment', 'troncon_de_route', 'surface_hydrographique', 'zone_de_vegetation'].map((n) => T.couche(n)));
     return { b: T.batiments(bat), r: T.lignes(rou.filter(auSol), route), e: T.surfaces(eau), v: T.surfaces(veg), a: [] };
   };
@@ -139,43 +141,67 @@ window.LieuxIGN = (() => {
   });
 
   /**
-   * Environs du lieu pour la 3D : ce qui entoure la carte (b : bâtiments hors carte), de quoi dessiner le sol
-   * (r routes, e eau, parc stationnements, sport terrains avec leur nature, bois, fer voies ferrées), photo et pelouses (herbe) à deux points par mètre.
-   * Une couche qui ne répond pas est laissée vide : la 3D s'ouvre quand même.
+   * Couches de la BD TOPO utiles à la vue 3D. Une couche qui ne répond pas est laissée vide : la 3D s'ouvre quand même.
+   * r routes, ponts voies portées par un pont, e eau, v végétation, bois, parc stationnements, sport terrains, fer voies ferrées,
+   * lin quais, murs, barrages et grues, ecl écluses, pts petits ouvrages et monuments, noms lieux nommés.
    */
-  const environs = async (s, G, attente) => {
-    const T = topo(s, AUTOUR);
+  const couches = async (T) => {
     const lit = (n, champs) => Promise.race([T.couche(n, champs), new Promise((r) => setTimeout(r, 12000, []))]).catch(() => []);
-    const vue = `${SERVEUR}/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:2154&FORMAT=image/jpeg&WIDTH=${LL}&HEIGHT=${LH}&LAYERS=HR.ORTHOIMAGERY.ORTHOPHOTOS&BBOX=${s.x - LL / 2},${s.y - LH / 2},${s.x + LL / 2},${s.y + LH / 2}`;
-    const [bat, rou, eau, veg, equ, spo, fer, large, photo] = await Promise.all([
-      lit('batiment', 'hauteur,nature'), lit('troncon_de_route'), lit('surface_hydrographique'), lit('zone_de_vegetation'),
+    const [bat, rou, eau, veg, equ, spo, fer, lin, sur, pon, hyd, zon] = await Promise.all([
+      lit('batiment', 'hauteur,nature,usage_1'), lit('troncon_de_route'), lit('surface_hydrographique'), lit('zone_de_vegetation'),
       lit('equipement_de_transport'), lit('terrain_de_sport'), lit('troncon_de_voie_ferree'),
-      Promise.race([relance((bis) => charger(vue + bis)), new Promise((r) => setTimeout(r, 12000))]).catch(() => null), attente,
+      lit('construction_lineaire', 'nature,nature_detaillee,toponyme'), lit('construction_surfacique', 'nature,nature_detaillee,toponyme'),
+      lit('construction_ponctuelle', 'nature,nature_detaillee,toponyme,hauteur'), lit('detail_hydrographique', 'nature,nature_detaillee,toponyme'),
+      lit('zone_d_activite_ou_d_interet', 'nature,nature_detaillee,toponyme,importance,fictif'),
     ]);
-    const meme = (a, b) => Math.abs(a.x0 - b.x0) + Math.abs(a.x1 - b.x1) + Math.abs(a.y0 - b.y0) + Math.abs(a.y1 - b.y1) < 1;
-    const bord = G.b.filter((b) => b.x0 < 1 || b.y0 < 1 || b.x1 > W - 1 || b.y1 > H - 1);
-    const b = emprises(T.batiments(bat)).filter((q) => !(q.x0 >= 0 && q.y0 >= 0 && q.x1 <= W && q.y1 <= H) && !bord.some((o) => meme(o, q)));
+    const centre = (l) => { const x = l.map((p) => p[0]), y = l.map((p) => p[1]); return [(Math.min(...x) + Math.max(...x)) / 2, (Math.min(...y) + Math.max(...y)) / 2]; };
+    const points = (F) => F.flatMap((f) => (f.geometry?.type === 'Point' ? [{ g: T.point(f.geometry.coordinates), q: f.properties }] : []));
+    const nature = (q) => ({ k: q.nature, d: q.nature_detaillee || '', n: (q.toponyme || '').trim() });
+    const zones = zon.flatMap((f) => T.surfaces([f]).slice(0, 1).map((p) => { const [x, y] = centre(p[0]); return { ...nature(f.properties), i: +f.properties.importance || 6, p, x, y }; }));
+    return {
+      b: emprises(T.batiments(bat)), r: T.lignes(rou.filter(auSol), route), e: T.surfaces(eau), v: T.surfaces(veg),
+      ponts: [...T.lignes(rou.filter(enHaut), route), ...T.lignes(fer.filter(enHaut), () => ({ n: '', l: 0, t: 'Voie ferrée', a: 0, d: 0 }))],
+      parc: T.surfaces(equ.filter((f) => /Parking|Service dédié/.test(f.properties.nature))),
+      sport: spo.flatMap((f) => T.surfaces([f]).map((p) => ({ p, n: f.properties.nature, d: f.properties.nature_detaillee }))).sort((a, b) => /Piste/.test(b.n) - /Piste/.test(a.n)),
+      bois: T.surfaces(veg.filter((f) => /Bois|Forêt|Zone arborée|Peupleraie/.test(f.properties.nature))),
+      fer: T.lignes(fer.filter(auSol), () => ({})),
+      lin: T.lignes(lin.filter((f) => /^(Quai|Mur$|Barrage|Portique)/.test(f.properties.nature)), nature),
+      ecl: T.surfaces(sur.filter((f) => f.properties.nature === 'Ecluse')),
+      pts: [...points([...pon, ...hyd]).map(({ g, q }) => ({ ...nature(q), h: q.hauteur || 0, x: g[0], y: g[1] })), ...zones.filter((z) => z.k === 'Monument').map((z) => ({ k: z.k, d: z.d, n: z.n, h: 0, x: z.x, y: z.y }))],
+      // Les ponts et les quais portent aussi un nom, au milieu de leur tracé
+      noms: [...zones.filter((z) => z.n && !/^(Divers|Autre établissement)/.test(z.k)), ...T.lignes(lin.filter((f) => f.properties.toponyme && /^(Pont|Barrage)/.test(f.properties.nature)), nature).map((l) => { const m = l.p[l.p.length >> 1], q = l.p[(l.p.length >> 1) - 1] || m; return { ...l, p: null, i: 5, x: (m[0] + q[0]) / 2, y: (m[1] + q[1]) / 2 }; })],
+    };
+  };
 
-    const [vueC, vc] = toileDe(LL * 2, LH * 2);
+  /** Photo d'une zone L à deux points par mètre, et ses pelouses : points verts, lissés pour ne garder que les surfaces d'un seul tenant. */
+  const tapis = (L, large, photo) => {
+    const w = (L[2] - L[0]) * 2, h = (L[3] - L[1]) * 2, [vue, vc] = toileDe(w, h);
     vc.fillStyle = '#77736b';
-    vc.fillRect(0, 0, LL * 2, LH * 2);
-    if (large) vc.drawImage(large, 0, 0, LL * 2, LH * 2);
-    if (photo?.naturalWidth) { vc.imageSmoothingQuality = 'high'; vc.drawImage(photo, AUTOUR * 2, AUTOUR * 2, W * 2, H * 2); }
-    // Pelouses : points verts de la photo, lissés pour ne garder que les surfaces d'un seul tenant.
-    const w = LL * 2, h = LH * 2, d = vc.getImageData(0, 0, w, h).data, v = new Uint8Array(w * h), li = new Uint8Array(w * h);
+    vc.fillRect(0, 0, w, h);
+    if (large) vc.drawImage(large, 0, 0, w, h);
+    if (photo?.naturalWidth) { vc.imageSmoothingQuality = 'high'; vc.drawImage(photo, -L[0] * 2, -L[1] * 2, W * 2, H * 2); }
+    const d = vc.getImageData(0, 0, w, h).data, v = new Uint8Array(w * h), li = new Uint8Array(w * h);
     for (let i = 0, k = 0; i < v.length; i++, k += 4) v[i] = d[k + 1] > d[k] * 1.02 && d[k + 1] > d[k + 2] * 1.04 ? 1 : 0;
     const R = 4, N = 2 * R + 1;
     for (let y = 0; y < h; y++) for (let x = 0, t = 0, o = y * w; x < w; x++) { t += v[o + x] - (x >= N ? v[o + x - N] : 0); if (x >= R) li[o + x - R] = t; }
     const [herbe, hc] = toileDe(w, h), hd = hc.createImageData(w, h);
     for (let x = 0; x < w; x++) for (let y = 0, t = 0; y < h; y++) { t += li[y * w + x] - (y >= N ? li[(y - N) * w + x] : 0); if (y >= R && t > (N * N) / 2) hd.data[((y - R) * w + x) * 4 + 3] = 255; }
     hc.putImageData(hd, 0, 0);
-    return {
-      L: [-AUTOUR, -AUTOUR, W + AUTOUR, H + AUTOUR], b, r: T.lignes(rou.filter(auSol), route), e: T.surfaces(eau), v: T.surfaces(veg),
-      parc: T.surfaces(equ.filter((f) => /Parking|Service dédié/.test(f.properties.nature))),
-      sport: spo.flatMap((f) => T.surfaces([f]).map((p) => ({ p, n: f.properties.nature, d: f.properties.nature_detaillee }))).sort((a, b) => /Piste/.test(b.n) - /Piste/.test(a.n)),
-      bois: T.surfaces(veg.filter((f) => /Bois|Forêt|Zone arborée|Peupleraie/.test(f.properties.nature))),
-      fer: T.lignes(fer.filter(auSol), () => ({})), photo: vueC, herbe,
-    };
+    return { photo: vue, herbe };
+  };
+  const vueLarge = (s, L) =>
+    `${SERVEUR}/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:2154&FORMAT=image/jpeg&WIDTH=${L[2] - L[0]}&HEIGHT=${L[3] - L[1]}&LAYERS=HR.ORTHOIMAGERY.ORTHOPHOTOS&BBOX=${s.x - W / 2 + L[0]},${s.y + H / 2 - L[3]},${s.x - W / 2 + L[2]},${s.y + H / 2 - L[1]}`;
+
+  /** Environs du lieu pour la 3D : les couches ci-dessus, où b ne garde que les bâtiments absents de la carte, avec la photo et les pelouses. */
+  const environs = async (s, G, attente) => {
+    const L = [-AUTOUR, -AUTOUR, W + AUTOUR, H + AUTOUR];
+    const [q, large, photo] = await Promise.all([
+      couches(topo(s, L)), Promise.race([relance((bis) => charger(vueLarge(s, L) + bis)), new Promise((r) => setTimeout(r, 12000))]).catch(() => null), attente,
+    ]);
+    const meme = (a, b) => Math.abs(a.x0 - b.x0) + Math.abs(a.x1 - b.x1) + Math.abs(a.y0 - b.y0) + Math.abs(a.y1 - b.y1) < 1;
+    const bord = G.b.filter((b) => b.x0 < 1 || b.y0 < 1 || b.x1 > W - 1 || b.y1 > H - 1);
+    const b = q.b.filter((o) => !(o.x0 >= 0 && o.y0 >= 0 && o.x1 <= W && o.y1 <= H) && !bord.some((r) => meme(r, o)));
+    return { ...q, L, b, ...tapis(L, large, photo) };
   };
 
   /** Hauteurs du LiDAR HD au-dessus du sol, un point tous les 50 cm, carte et bord compris ; null si le relevé manque. */

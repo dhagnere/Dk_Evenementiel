@@ -107,6 +107,16 @@ window.Terrain3D = (() => {
     return q;
   };
 
+  /** Le même motif en texture répétée, pour les chaussées posées sur un pont. */
+  const motif = (nom) => {
+    faits[nom] ||= toile(1024, 1024, (g, n) => { graine = 7; MOTIFS[nom][1](g, n); });
+    const t = new X.CanvasTexture(faits[nom]);
+    t.encoding = X.sRGBEncoding;
+    t.wrapS = t.wrapT = X.RepeatWrapping;
+    t.anisotropy = 8;
+    return t;
+  };
+
   /** Taches d'herbe sèche ou drue, de quelques mètres, calées sur le plan pour que les deux niveaux de sol se raccordent. */
   const taches = (c, k, o, w, d) => {
     const h = (x, y, s) => { const v = Math.sin(x * 127.1 + y * 311.7 + s) * 43758.5453; return v - Math.floor(v); };
@@ -338,7 +348,7 @@ if(nuitL>0.){vec2 qL=(vMonde.xz-zoneL.xy)/zoneL.zw;totalEmissiveRadiance+=diffus
 
   /** Matériau du sol : couleur, grain selon le genre (rouge macadam, vert herbe, bleu gazon ras) et lampadaires. */
   const matSol = (map, genre) => {
-    const m = new X.MeshStandardMaterial({ map, roughness: 0.93, envMapIntensity: 0.7 });
+    const m = new X.MeshStandardMaterial({ map, roughness: 0.93, envMapIntensity: 0.7, alphaTest: 0.5 }); // les plans d'eau sont découpés dans le sol
     m.userData.lampe = true;
     if (!genre) { m.onBeforeCompile = eclairable; return m; }
     const d = details();
@@ -454,5 +464,5 @@ diffuseColor.rgb*=mix(1.,dM*2.,gS.r)*mix(1.,dH*2.,gS.g)*mix(1.,dG*2.,gS.b);`);
     force(0);
     return { force, fermer: () => { tex.dispose(); rond.dispose(); COM.lampes.value = null; COM.nuitL.value = 0; } };
   };
-  return { pose, taches, sport, buts, matSol, eclairer, lampadaires, allumer };
+  return { pose, motif, cadre, taches, sport, buts, matSol, eclairer, lampadaires, allumer };
 })();

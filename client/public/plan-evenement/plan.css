@@ -29,6 +29,7 @@ i.k{flex:none;width:48px;height:48px;border-radius:8px;border:2px solid;backgrou
 #bases{left:12px;top:12px;padding:6px;max-width:calc(100% - 24px);display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 #bases label{font-size:14px;display:flex;align-items:center;gap:8px;padding:0 8px}#bases input{width:110px}#bases .ck{min-height:44px;cursor:pointer}#bases .ck input{width:20px;min-height:20px;height:20px;margin:0;accent-color:var(--red)}
 #hint{left:50%;bottom:36px;transform:translateX(-50%);padding:8px 8px 8px 14px;display:flex;gap:10px;align-items:center;max-width:calc(100% - 140px);font-size:15px}
+#hint button{flex:none}
 #src{position:absolute;right:0;bottom:0;background:#fffd;color:#14202a;font-size:13px;padding:2px 8px}
 [hidden]{display:none!important}
 .tabs{display:flex;gap:4px;margin-bottom:14px}.tabs button{flex:1;padding:0 6px}
