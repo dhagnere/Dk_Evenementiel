@@ -6,7 +6,7 @@ Application unique du service Événementiel, organisée en modules derrière un
 |---|---|---|
 | **Calendrier** | Calendrier des événements du territoire : liste, carte, conflits, doublons, fiches de renseignement, import/export CSV | Disponible (repris de Dk_Calendar) |
 | **Stock & Protocole** | Goodies, cadeaux protocolaires, demandes des directions, registre protocolaire, stocks déportés | Disponible (phase 2) |
-| **Projets événementiels** | Demandes d'événement, rétroplanning T-180 → J+7, logistique et matériel, sécurité et réglementaire, prestataires, plan d'implantation 2D/3D, budget et bilan | Disponible (phase 3) |
+| **Projets événementiels** | Demandes d'événement, rétroplanning T-180 → J+7, logistique et matériel, sécurité et réglementaire, prestataires, plan de terrain 2D/3D, budget et bilan | Disponible (phase 3) |
 
 Le socle commun (comptes, droits, directions, journal, sauvegardes, RGPD, stockage des fichiers) sert tous les modules.
 
@@ -131,10 +131,6 @@ Un seul squelette de rétroplanning, réglé par trois curseurs, plutôt qu'un m
   saisir le stock du parc les rend réservables. La réservation se fait par listes déroulantes thème puis article.
   Une réservation bloque le matériel du jour J − 1 au lendemain de
   la fin ; un dépassement du stock sur des périodes qui se chevauchent est signalé comme conflit.
-- **Plan d'implantation** 2D et maquette 3D (éditeur repris tel quel de l'artefact, `client/src/projets/balisePlan.js`) :
-  matériel, zones, sécurité, capacité théorique, versions figées à chaque réunion jalon, export PNG, report des quantités
-  dans la réservation. L'import d'un fond de plan (PDF, photo aérienne) demande le stockage S3. three.js et pdf.js sont
-  intégrés à l'application, sans appel à un CDN.
 - **Prestataires** avec pièces administratives, **budget** prévisionnel et réalisé, **bilan** J+7.
 - **Demandes d'événement** : dépôt par tout compte ayant accès au module, instruction, acceptation (crée le projet, la
   date de dépôt faisant foi pour l'échéance des 6 mois) ou refus motivé ; courriels aux valideurs et au demandeur.
