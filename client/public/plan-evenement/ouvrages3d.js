@@ -2,7 +2,7 @@
 window.Ouvrages3D = (() => {
   const X = THREE, O = Objets, TR = Terrain3D;
   /** Niveau de l'eau sous les quais, en mètres : l'IGN ne donne pas la hauteur du quai, elle est supposée. */
-  const EAU = -1.8, FOND = -2.6;
+  const EAU = Littoral.EAU, FOND = -2.6;
   const teinte = (h) => { const c = O.lin(h); return [c.r, c.g, c.b]; };
   const PIERRE = teinte('#a9a294'), BORD = teinte('#c9c3b5'), TERRE = teinte('#6b6a45'), BETON = teinte('#a5a39c'), SOMBRE = teinte('#6e6c67'), ACIER = teinte('#7d8a91'), HERBE = teinte('#66753f');
 
@@ -36,15 +36,7 @@ window.Ouvrages3D = (() => {
     if (MAT.uni) return MAT;
     MAT.uni = new X.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, side: X.DoubleSide });
     MAT.chaussee = new X.MeshStandardMaterial({ map: TR.motif('macadam'), roughness: 0.93, side: X.DoubleSide });
-    const rides = O.texture('rides', 256, 256, (g, n) => {
-      g.fillStyle = '#808080';
-      g.fillRect(0, 0, n, n);
-      for (let i = 0; i < 900; i++) {
-        const v = O.rnd() < 0.5 ? 40 : 215, x = O.rnd() * n, y = O.rnd() * n;
-        for (const u of [0, n, -n]) for (const w of [0, n, -n]) { g.fillStyle = `rgba(${v},${v},${v},.1)`; g.beginPath(); g.ellipse(x + u, y + w, 6 + ((i * 7) % 16), 2 + (i % 4), 0.2, 0, 7); g.fill(); }
-      }
-    }, 1);
-    MAT.eau = new X.MeshStandardMaterial({ color: O.lin('#2f4c55'), roughness: 0.16, metalness: 0.15, envMapIntensity: 1.15, bumpMap: rides, bumpScale: 0.05 });
+    MAT.eau = Mer3D.matiere(null);
     return MAT;
   };
   /** Oublie les matériaux partagés à la fermeture de la vue, qui les libère. */
@@ -65,6 +57,9 @@ window.Ouvrages3D = (() => {
   const aire = (l) => l.reduce((a, p, i) => { const q = l[(i + 1) % l.length]; return a + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
   const dans = (x, y, l) => { let k = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > y !== l[j][1] > y && x < ((l[j][0] - l[i][0]) * (y - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) k = !k; return k; };
 
+  /** Silhouette d'un masque, d'une seule couleur. */
+  const teindre = (m, k) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = m.width; c.height = m.height; g.drawImage(m, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = k; g.fillRect(0, 0, c.width, c.height); return c; };
+
   /** Plan des lieux à deux points par mètre : rouge l'eau, vert les voies au sol, bleu les quais. */
   const reperage = (env, largeur) => {
     const L = env.L, w = (L[2] - L[0]) * 2, h = (L[3] - L[1]) * 2, c = document.createElement('canvas');
@@ -77,21 +72,25 @@ window.Ouvrages3D = (() => {
     g.globalCompositeOperation = 'lighter';
     g.fillStyle = '#f00';
     for (const s of env.e) { g.beginPath(); for (const r of s) { r.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); } g.fill('evenodd'); }
+    const hydro = g.getImageData(0, 0, w, h).data, cote = env.mer?.zone(L);
+    if (cote?.eau) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(teindre(cote.coupe, '#f00'), 0, 0); g.setTransform(2, 0, 0, 2, -L[0] * 2, -L[1] * 2); }
     const trait = (l, e, k) => { g.strokeStyle = k; g.lineWidth = e; g.beginPath(); l.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.stroke(); };
     for (const r of env.r) trait(r.p, largeur(r), '#0f0');
     for (const r of env.fer) trait(r.p, 3, '#0f0');
     for (const q of env.lin) if (q.k === 'Quai' && q.d !== 'Ponton') trait(q.p, 6, '#00f');
-    const d = g.getImageData(0, 0, w, h).data;
-    const lu = (k) => (x, y) => { const i = Math.floor((x - L[0]) * 2), j = Math.floor((y - L[1]) * 2); return i >= 0 && j >= 0 && i < w && j < h && d[(j * w + i) * 4 + k] > 100; };
-    return { eau: lu(0), voie: lu(1), quai: lu(2) };
+    const pixels = g.getImageData(0, 0, w, h).data;
+    const lu = (k, d = pixels) => (x, y) => { const i = Math.floor((x - L[0]) * 2), j = Math.floor((y - L[1]) * 2); return i >= 0 && j >= 0 && i < w && j < h && d[(j * w + i) * 4 + k] > 100; };
+    return { eau: lu(0), voie: lu(1), quai: lu(2), hydro: lu(0, hydro) };
   };
 
   /** Eau et rives : mur de quai et couronnement là où l'IGN relève un quai, talus ailleurs. Les limites entre deux plans d'eau restent invisibles. */
   const rives = (env, vu, F, P, bittes) => {
     const L = env.L, sol = (p) => p[0] >= L[0] && p[0] <= L[2] && p[1] >= L[1] && p[1] <= L[3];
-    for (const s of env.e) for (const r of s) {
+    // Laisses de mer sans plage : quais, digues et jetées
+    const lignes = env.mer?.zone(L)?.eau ? env.mer.lignes.map((l) => [l, true]) : [];
+    for (const [r, laisse] of [...env.e.flat().map((l) => [l, false]), ...lignes]) {
       const l = [...r];
-      if (dist(l[0], l[l.length - 1]) > 0.05) l.push(l[0]);
+      if (!laisse && dist(l[0], l[l.length - 1]) > 0.05) l.push(l[0]);
       let depuis = 9;
       for (let i = 1; i < l.length; i++) {
         const A = l[i - 1], B = l[i], D = dist(A, B);
@@ -101,16 +100,18 @@ window.Ouvrages3D = (() => {
           const a = [A[0] + (B[0] - A[0]) * (k / n), A[1] + (B[1] - A[1]) * (k / n)], b = [A[0] + (B[0] - A[0]) * ((k + 1) / n), A[1] + (B[1] - A[1]) * ((k + 1) / n)], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
           if (!sol(m)) continue;
           const g = vu.eau(m[0] + no[0] * 1.2, m[1] + no[1] * 1.2), d = vu.eau(m[0] - no[0] * 1.2, m[1] - no[1] * 1.2);
-          if (g === d) continue;
-          const e = g ? 1 : -1, dec = (p, o, y) => P(p[0] + no[0] * e * o, p[1] + no[1] * e * o, y), quai = vu.quai(...m), voie = vu.voie(...m);
+          // Entre la mer et un bassin à niveau constant, une porte d'écluse retient l'eau
+          if (g && d && env.mer && !laisse && env.mer.ds(m[0] + no[0] * 10, m[1] + no[1] * 10) < 0 !== env.mer.ds(m[0] - no[0] * 10, m[1] - no[1] * 10) < 0) for (const z of [-0.4, 0.4]) { const at = (p, y) => P(p[0] + no[0] * z, p[1] + no[1] * z, y); F.q(at(a, env.mer.BASSE - 1.5), at(b, env.mer.BASSE - 1.5), at(b, 0.2), at(a, 0.2), SOMBRE); }
+          if (g === d || (laisse && (vu.hydro(m[0] + no[0] * 1.2, m[1] + no[1] * 1.2) || vu.hydro(m[0] - no[0] * 1.2, m[1] - no[1] * 1.2)))) continue;
+          const libre = env.mer && Math.min(env.mer.ds(m[0] + no[0] * 7, m[1] + no[1] * 7), env.mer.ds(m[0] - no[0] * 7, m[1] - no[1] * 7)) < -1, bas = libre ? env.mer.BASSE - 1.5 : FOND, e = g ? 1 : -1, dec = (p, o, y) => P(p[0] + no[0] * e * o, p[1] + no[1] * e * o, y), quai = laisse || libre || vu.quai(...m), voie = vu.voie(...m);
           if (quai || voie) {
-            F.q(dec(a, 0, FOND), dec(b, 0, FOND), dec(b, 0, 0.02), dec(a, 0, 0.02), voie && !quai ? BETON : PIERRE);
+            F.q(dec(a, 0, bas), dec(b, 0, bas), dec(b, 0, 0.02), dec(a, 0, 0.02), voie && !quai ? BETON : PIERRE);
             if (voie) continue;
             F.q(dec(a, 0.08, 0.14), dec(b, 0.08, 0.14), dec(b, -0.62, 0.14), dec(a, -0.62, 0.14), BORD);
             F.q(dec(a, 0.08, -0.25), dec(b, 0.08, -0.25), dec(b, 0.08, 0.14), dec(a, 0.08, 0.14), BORD);
             F.q(dec(a, -0.62, -0.06), dec(b, -0.62, -0.06), dec(b, -0.62, 0.14), dec(a, -0.62, 0.14), BORD);
             depuis += D / n;
-            if (depuis > 20) { depuis = 0; bittes.push([m[0] - no[0] * e * 1.1, m[1] - no[1] * e * 1.1]); }
+            if (depuis > 20 && vu.quai(...m)) { depuis = 0; bittes.push([m[0] - no[0] * e * 1.1, m[1] - no[1] * e * 1.1]); }
           } else F.q(dec(a, -0.2, 0.02), dec(b, -0.2, 0.02), dec(b, 1.5, FOND), dec(a, 1.5, FOND), HERBE.map((c, j) => c + (TERRE[j] - c) * (0.5 + 0.5 * Math.sin(m[0] / 17 + m[1] / 23)) * 0.6));
         }
       }
@@ -171,7 +172,7 @@ window.Ouvrages3D = (() => {
         if (long > 22) for (let t = 11; t < long - 8; t += 16) {
           const p = s.l.find((q) => q.s >= t);
           if (!p || (vu.voie(p.x, p.y) && !vu.eau(p.x, p.y))) continue;
-          const bas = vu.eau(p.x, p.y) ? FOND : 0, y = haut - 0.6;
+          const bas = vu.eau(p.x, p.y) ? (env.mer?.ds(p.x, p.y) < 0 ? env.mer.BASSE - 1.5 : FOND) : 0, y = haut - 0.6;
           if (y - bas < 1) continue;
           for (const z of e > 4 ? [-e * 0.6, e * 0.6] : [0]) { const c = [p.x - p.v * z, p.y + p.u * z]; F.barre(P(...c, bas), P(...c, y), 0.55, BETON); }
         }
@@ -304,27 +305,31 @@ window.Ouvrages3D = (() => {
    * largeur(r) : emprise d'une rue ; bati(x, y) : vrai sous un bâtiment ; garde(x, y) : vrai si l'objet revient à cette zone.
    */
   const poser = (env, P, { largeur, bati, garde = () => true }) => {
-    const g = new X.Group(), M = mats(), F = new Faces(), C = new Faces(), k = new O.Kit(), L = env.L, bittes = [];
-    if (env.e.length || env.ponts.length || env.ecl.length) {
+    const g = new X.Group(), M = mats(), F = new Faces(), C = new Faces(), flot = new Faces(), k = new O.Kit(), L = env.L, bittes = [];
+    if (env.e.length || env.ponts.length || env.ecl.length || env.mer?.zone(L)?.eau) {
       const vu = reperage(env, largeur);
       rives(env, vu, F, P, bittes);
       ponts(env, vu, F, C, P, largeur);
       ecluses(env, F, P);
     }
-    if (env.e.length) {
-      const w = L[2] - L[0], h = L[3] - L[1], s = new X.PlaneGeometry(w, h), uv = s.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w + L[0]) / 9, (uv.getY(i) * h - L[3]) / 9);
-      s.rotateX(-Math.PI / 2);
-      const e = new X.Mesh(s, M.eau);
-      e.position.set(...P((L[0] + L[2]) / 2, (L[1] + L[3]) / 2, EAU));
+    for (const p of env.e) {
+      if (!p[0].some((q) => q[0] > L[0] - 5 && q[0] < L[2] + 5) || !p[0].some((q) => q[1] > L[1] - 5 && q[1] < L[3] + 5)) continue;
+      if (env.mer?.suitMaree(p, L)) continue; // l'avant-port appartient à la mer
+      // L'eau suit le contour du bassin : elle ne doit pas déborder sous la plage voisine
+      const forme = (l) => l.map((q) => { const [a, , b] = P(...q); return new X.Vector2(a, -b); }), s = new X.Shape(forme(p[0]));
+      s.holes = p.slice(1).map((l) => new X.Path(forme(l)));
+      const e = new X.Mesh(new X.ShapeGeometry(s).rotateX(-Math.PI / 2), M.eau);
+      e.position.y = EAU;
       e.receiveShadow = true;
       g.add(e);
     }
+    const fixe = F;
     for (const l of env.lin) {
       const m = l.p[l.p.length >> 1];
       if (!garde(...m)) continue;
       if (l.d === 'Ponton' || l.k === 'Barrage') {
-        const y = l.d === 'Ponton' ? EAU + 0.45 : 0.3, e = l.d === 'Ponton' ? 1.1 : 1.6, s = suivre(l.p, 12), at = (o, z, v) => P(o.x - o.v * z, o.y + o.u * z, v);
+        // Un ponton d'avant-port monte et descend avec la mer : ses hauteurs se comptent alors depuis l'eau
+        const mobile = l.d === 'Ponton' && env.mer?.ds(...m) < 4, F = mobile ? flot : fixe, y = l.d === 'Ponton' ? (mobile ? 0.45 : EAU + 0.45) : 0.3, e = l.d === 'Ponton' ? 1.1 : 1.6, s = suivre(l.p, 12), at = (o, z, v) => P(o.x - o.v * z, o.y + o.u * z, v);
         for (let i = 1; i < s.length; i++) { const p = s[i - 1], q = s[i]; F.q(at(p, -e, y), at(q, -e, y), at(q, e, y), at(p, e, y), l.d === 'Ponton' ? teinte('#8d7a5e') : BETON); for (const z of [-e, e]) F.q(at(p, z, l.d === 'Ponton' ? y - 0.5 : FOND), at(q, z, l.d === 'Ponton' ? y - 0.5 : FOND), at(q, z, y), at(p, z, y), SOMBRE); }
       } else if (l.k === 'Mur') {
         for (let i = 1; i < l.p.length; i++) { const a = l.p[i - 1], b = l.p[i], d = dist(a, b) || 1, n = [(-(b[1] - a[1]) / d) * 0.2, ((b[0] - a[0]) / d) * 0.2], at = (p, z, y) => P(p[0] + n[0] * z, p[1] + n[1] * z, y); for (const z of [-1, 1]) F.q(at(a, z, 0), at(b, z, 0), at(b, z, 2), at(a, z, 2), PIERRE); F.q(at(a, -1, 2), at(b, -1, 2), at(b, 1, 2), at(a, 1, 2), BORD); }
@@ -342,9 +347,11 @@ window.Ouvrages3D = (() => {
       b.frustumCulled = false;
       g.add(b);
     }
+    const radeaux = flot.mesh(M.uni);
+    if (radeaux) { radeaux.userData.maree = 0; g.add(radeaux); }
     for (const m of [F.mesh(M.uni), C.mesh(M.chaussee)]) if (m) g.add(m);
     if (k.g.children.length) g.add(O.fusion(k.g));
     return g;
   };
-  return { poser, fermer, dans, aire, EAU };
+  return { poser, fermer, dans, aire, suivre, Faces, mats, EAU };
 })();

@@ -87,10 +87,13 @@ window.LieuxIGN = (() => {
         (await relance((bis) => lire(`${SERVEUR}/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application/json&SRSNAME=EPSG:2154&TYPENAMES=BDTOPO_V3:${nom}${champs ? '&PROPERTYNAME=geometrie,' + champs : ''}&BBOX=${zone},EPSG:2154${bis}`))).features,
       surfaces,
       point: (c) => loc([c])[0],
+      /** Tracés d'un objet avec leur altitude. */
+      hautes: (f) => parties(f.geometry, 'LineString').map((l) => l.map((p) => [p[0] - X0, Y1 - p[1], p[2] ?? -1000])),
       lignes: (F, f) => F.flatMap((q) => parties(q.geometry, 'LineString').map((l) => ({ ...f(q.properties), p: loc(l) }))),
       batiments: (F) => F.flatMap((f) => surfaces([f]).map((p) => ({ h: f.properties.hauteur || 4, p, ...(f.properties.nature && f.properties.nature !== 'Indifférenciée' ? { n: f.properties.nature } : {}), ...(f.properties.usage_1 ? { u: f.properties.usage_1 } : {}) }))),
     };
   };
+  const enBas = (f) => +f.properties.position_par_rapport_au_sol < 0;
   const enHaut = (f) => +f.properties.position_par_rapport_au_sol > 0;
   const auSol = (f) => [null, undefined, '0'].includes(f.properties.position_par_rapport_au_sol);
   /** Route : nom n, largeur l, nature t, ouverte aux voitures a, double sens d. */
@@ -141,12 +144,21 @@ window.LieuxIGN = (() => {
     m.src = u;
   });
 
+  const dansContour = (x, y, l) => { let k = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > y !== l[j][1] > y && x < ((l[j][0] - l[i][0]) * (y - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) k = !k; return k; };
+  /** Altitudes du sol relevées par le LiDAR HD dans la zone Z, un point par mètre ; null si le relevé manque. */
+  const altitudes = (s, Z) => {
+    const l = Z[2] - Z[0], h = Z[3] - Z[1], x = s.x - W / 2 + Z[0], y = s.y + H / 2 - Z[3];
+    const lu = relance((bis) => fetch(`${SERVEUR}/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:2154&FORMAT=${encodeURIComponent('image/x-bil;bits=32')}&WIDTH=${l}&HEIGHT=${h}&LAYERS=IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&BBOX=${x},${y},${x + l},${y + h}${bis}`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`IGN : ${r.status}`)))), 5000);
+    return Promise.race([lu.then((t) => (t.byteLength === l * h * 4 ? new Float32Array(t) : null)), new Promise((r) => setTimeout(r, 11000, null))]).catch(() => null);
+  };
+
   /**
    * Couches de la BD TOPO utiles à la vue 3D. Une couche qui ne répond pas est laissée vide : la 3D s'ouvre quand même.
    * r routes, ponts voies portées par un pont, e eau, v végétation, bois, parc stationnements, sport terrains, fer voies ferrées,
    * lin quais, murs, barrages et grues, ecl écluses, pts petits ouvrages et monuments, noms lieux nommés.
    */
-  const couches = async (T) => {
+  const couches = async (T, s, Z) => {
+    const sol = altitudes(s, Z);
     const lit = (n, champs) => Promise.race([T.couche(n, champs), new Promise((r) => setTimeout(r, 12000, []))]).catch(() => []);
     const [bat, rou, eau, veg, equ, spo, fer, lin, sur, pon, hyd, zon] = await Promise.all([
       lit('batiment', 'hauteur,nature,usage_1'), lit('troncon_de_route'), lit('surface_hydrographique'), lit('zone_de_vegetation'),
@@ -172,6 +184,10 @@ window.LieuxIGN = (() => {
       // Les ponts et les quais portent aussi un nom, au milieu de leur tracé
       noms: [...zones.filter((z) => z.n && !/^(Divers|Autre établissement)/.test(z.k)), ...T.lignes(lin.filter((f) => f.properties.toponyme && /^(Pont|Barrage)/.test(f.properties.nature)), nature).map((l) => { const m = l.p[l.p.length >> 1], q = l.p[(l.p.length >> 1) - 1] || m; return { ...l, p: null, i: 5, x: (m[0] + q[0]) / 2, y: (m[1] + q[1]) / 2 }; })],
     };
+    // Ouvrages sous le niveau de la rue : tunnels relevés comme tels, et dalles que seul le LiDAR révèle
+    q.tunnels = [...T.lignes(rou.filter(enBas), route), ...T.lignes(fer.filter(enBas), () => ({ n: '', l: 0, t: 'Voie ferrée', a: 0, d: 0 }))];
+    const M = window.Tunnels && (await sol);
+    q.dalles = M ? window.Tunnels.couvertures(rou.filter(auSol).flatMap((f) => T.hautes(f).map((p) => ({ p, r: route(f.properties) }))), M, Z, (x, y) => q.b.some((b) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && dansContour(x, y, b.p[0]))) : [];
     window.Edifices?.typer(q.b, q);
     return q;
   };
@@ -199,7 +215,7 @@ window.LieuxIGN = (() => {
   const environs = async (s, G, attente) => {
     const L = [-AUTOUR, -AUTOUR, W + AUTOUR, H + AUTOUR];
     const [q, large, photo] = await Promise.all([
-      couches(topo(s, L)), Promise.race([relance((bis) => charger(vueLarge(s, L) + bis)), new Promise((r) => setTimeout(r, 12000))]).catch(() => null), attente,
+      couches(topo(s, L), s, CADRE), Promise.race([relance((bis) => charger(vueLarge(s, L) + bis)), new Promise((r) => setTimeout(r, 12000))]).catch(() => null), attente,
     ]);
     const meme = (a, b) => Math.abs(a.x0 - b.x0) + Math.abs(a.x1 - b.x1) + Math.abs(a.y0 - b.y0) + Math.abs(a.y1 - b.y1) < 1;
     const bord = G.b.filter((b) => b.x0 < 1 || b.y0 < 1 || b.x1 > W - 1 || b.y1 > H - 1);
@@ -420,7 +436,7 @@ window.LieuxIGN = (() => {
   const AUTRE = { l: 480, h: 640 };
   const voisin = async (s, i, j) => {
     const L = [-AUTOUR + i * AUTRE.l, -AUTOUR + j * AUTRE.h, -AUTOUR + (i + 1) * AUTRE.l, -AUTOUR + (j + 1) * AUTRE.h];
-    const [q, large, m] = await Promise.all([couches(topo(s, L)), Promise.race([relance((bis) => charger(vueLarge(s, L, 2) + bis)), new Promise((r) => setTimeout(r, 14000))]).catch(() => null), lidar(s, L)]);
+    const [q, large, m] = await Promise.all([couches(topo(s, L), s, L), Promise.race([relance((bis) => charger(vueLarge(s, L, 2) + bis)), new Promise((r) => setTimeout(r, 14000))]).catch(() => null), lidar(s, L)]);
     for (const b of q.b) {
       const x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2;
       b.m = x >= L[0] && x < L[2] && y >= L[1] && y < L[3] && !(b.x1 > -AUTOUR && b.x0 < W + AUTOUR && b.y1 > -AUTOUR && b.y0 < H + AUTOUR);

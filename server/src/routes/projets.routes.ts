@@ -894,7 +894,7 @@ projetsRouter.put(
   })
 );
 
-/** Reporte dans la réservation les quantités comptées sur le plan d'implantation (par code d'article). */
+/** Reporte dans la réservation les quantités comptées sur le plan de terrain (par code d'article). */
 projetsRouter.post(
   '/:id/materiel/depuis-plan',
   contribution,
@@ -936,67 +936,12 @@ async function reserver(projetId: string, lignes: { articleId: string; quantite:
   });
 }
 
-// --- Plan d'implantation -------------------------------------------------------------------------
-
-projetsRouter.get(
-  '/:id/plans',
-  lecture,
-  traiter(async (req, res) => {
-    const plans = await requete<{ _id: string; libelle: string | null; document: object; auteurNom: string; createdAt: Date }>(
-      'SELECT * FROM projet_plans WHERE projet_id = $1 ORDER BY created_at DESC',
-      [req.params.id]
-    );
-    res.json({
-      courant: plans.find((p) => p.libelle === null)?.document ?? null,
-      versions: plans
-        .filter((p) => p.libelle !== null)
-        .map((p) => ({ ...p.document, _id: p._id, label: p.libelle, creeLe: p.createdAt.toISOString().slice(0, 10), auteur: p.auteurNom })),
-    });
-  })
-);
-
-const schemaPlan = z.object({
-  bounds: z.object({ w: z.number().positive().max(100_000), h: z.number().positive().max(100_000) }),
-  items: z.array(z.record(z.string(), z.unknown())).max(20_000),
-  bg: z.record(z.string(), z.unknown()).nullable(),
-  densite: z.number().min(0).max(10),
-});
-
-projetsRouter.put(
-  '/:id/plans/courant',
-  contribution,
-  traiter(async (req, res) => {
-    const parsed = schemaPlan.passthrough().safeParse(req.body);
-    if (!parsed.success) return invalide(res);
-    if (!(await projetExiste(req.params.id, res))) return;
-    await executer(
-      `INSERT INTO projet_plans (projet_id, libelle, document, auteur_nom) VALUES ($1, NULL, $2, $3)
-       ON CONFLICT (projet_id) WHERE libelle IS NULL DO UPDATE SET document = EXCLUDED.document, auteur_nom = EXCLUDED.auteur_nom`,
-      [req.params.id, JSON.stringify(parsed.data), req.session!.nom]
-    );
-    res.json({ ok: true });
-  })
-);
-
-/** Fige une version du plan (à chaque réunion jalon). */
-projetsRouter.post(
-  '/:id/plans/versions',
-  contribution,
-  traiter(async (req, res) => {
-    const parsed = schemaPlan.passthrough().extend({ label: texte(200).min(1) }).safeParse(req.body);
-    if (!parsed.success) return invalide(res);
-    if (!(await projetExiste(req.params.id, res))) return;
-    const { label, ...document } = parsed.data;
-    delete (document as Record<string, unknown>).creeLe;
-    await insererUn('projet_plans', { projetId: req.params.id, libelle: label, document, auteurNom: req.session!.nom });
-    res.json({ ok: true, message: 'Version figée' });
-  })
-);
+// --- Fichiers du projet ---------------------------------------------------------------------------
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 40 * 1024 * 1024 } });
 const TYPES_FICHIERS = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'];
 
-/** Dépôt d'un fichier du projet (fond de plan, pièce) sur le stockage S3. */
+/** Dépôt d'un fichier du projet sur le stockage S3. */
 projetsRouter.post(
   '/:id/fichiers',
   contribution,

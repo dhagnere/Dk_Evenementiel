@@ -93,7 +93,7 @@ export default function TableauDeBordProjets() {
         </Card>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 16, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(380px, 100%), 1fr))', gap: 16, alignItems: 'start' }}>
         <Card title="Échéances des 14 prochains jours" extra={<Text type="secondary">retards inclus</Text>}>
           {d.echeances.length === 0 ? (
             <Empty description="Aucune échéance dans les 14 jours" image={Empty.PRESENTED_IMAGE_SIMPLE} />
@@ -102,6 +102,7 @@ export default function TableauDeBordProjets() {
               rowKey="_id"
               size="small"
               pagination={false}
+              scroll={{ x: 'max-content' }}
               dataSource={d.echeances.slice(0, 15)}
               onRow={(e) => ({ onClick: () => navigate(`/projets/${e.projetId}`), style: { cursor: 'pointer' } })}
               columns={[
@@ -121,6 +122,7 @@ export default function TableauDeBordProjets() {
               rowKey="_id"
               size="small"
               pagination={false}
+              scroll={{ x: 'max-content' }}
               dataSource={d.actifs}
               onRow={(p) => ({ onClick: () => navigate(`/projets/${p._id}`), style: { cursor: 'pointer' } })}
               columns={[

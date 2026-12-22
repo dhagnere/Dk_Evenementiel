@@ -167,6 +167,7 @@ export default function Accueil() {
             pagination={{ pageSize: 15, hideOnSinglePage: true }}
             dataSource={synthese.prochains}
             tableLayout="fixed"
+            scroll={{ x: 800 }}
             onRow={(e) => ({
               onClick: () => navigate(e._id ? `/evenement/${e._id}` : `/projets/${e.projet?._id}`),
               style: { cursor: 'pointer' },

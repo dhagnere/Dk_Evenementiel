@@ -11,7 +11,8 @@ window.Ville3D = (() => {
    * Ce que l'ordinateur garde : quartiers et parcelles restent en place tant que la mémoire le permet, les plus anciens partent d'abord.
    * Un quartier retiré de la scène conserve ses données : le revoir ne demande ni téléchargement ni calcul des toits.
    */
-  const go = navigator.deviceMemory || (innerWidth < 900 ? 4 : 8);
+  // Safari ne dit rien de sa mémoire : on compte peu sur un téléphone, un peu plus sur une tablette
+  const cote = Math.min(innerWidth, innerHeight), go = navigator.deviceMemory || (matchMedia('(pointer: coarse)').matches ? (cote < 600 ? 2 : 4) : cote < 700 ? 4 : 8);
   const GARDE = go >= 8 ? { quartiers: 44, parcelles: 72, donnees: 40 } : go >= 4 ? { quartiers: 26, parcelles: 36, donnees: 24 } : { quartiers: 14, parcelles: 14, donnees: 8 };
   const reserve = new Map();
   const ranger = (cle, d) => { reserve.delete(cle); reserve.set(cle, d); while (reserve.size > GARDE.donnees) reserve.delete(reserve.keys().next().value); };
@@ -81,6 +82,7 @@ window.Ville3D = (() => {
     const liberer = (g) => {
       sc.remove(g);
       g.traverse((n) => {
+        o.oublier(n);
         if (n.geometry && !n.geometry.userData.commun) n.geometry.dispose();
         for (const m of [].concat(n.material || [])) if (m.userData.propre) { m.map?.dispose(); m.userData.genre?.dispose(); m.dispose(); }
       });
@@ -93,10 +95,15 @@ window.Ville3D = (() => {
       const souffle = async () => { if (performance.now() - t > 9) { await pause(); t = performance.now(); } };
       const g = new X.Group(), Z = c.q.Z, r = c.q.rel, C = r && [r.x, r.y, r.x + r.l / 2, r.y + r.h / 2];
       const dedans = (b) => C && b.x0 >= C[0] && b.y0 >= C[1] && b.x1 <= C[2] && b.y1 <= C[3];
-      for (const [l, releve] of [[c.b.filter(dedans), true], [c.b.filter((b) => !dedans(b)), false]]) {
+      for (const [l, releve] of [[c.b.filter((b) => !dedans(b)), false], [c.b.filter(dedans), true]]) {
         if (!l.length) continue;
-        const e = etendue(l, 3), rr = releve ? r : L93.relief(Z.B, null, e), reste = l.filter((b) => !b.toit);
-        for (const b of reste) { if (releve) TO.poser([b], r); else b.toit = TO.plat(b); await souffle(); }
+        const e = etendue(l, 3), reste = l.filter((b) => !b.toit);
+        // Un bâtiment à cheval sur la limite d'un relevé a droit au sien, pour ne pas finir en boîte
+        let propre = null;
+        if (!releve && l.some((b) => b.s > 300)) { e[2] = e[0] + Math.ceil((e[2] - e[0]) / 30) * 30; propre = await L93.lidar(site, e); t = performance.now(); }
+        const rr = releve ? r : L93.relief(Z.B, propre, e);
+        for (const b of reste) { if (releve) TO.poser([b], r, Z.B); else if (!propre) b.toit = TO.plat(b); await souffle(); }
+        if (propre) { TO.poser(reste, rr, Z.B); for (const b of reste) b.toit ||= TO.plat(b); }
         const w = (e[2] - e[0]) * 4, h = (e[3] - e[1]) * 4, d = o.cv(w, h, (k) => { k.fillStyle = '#000'; k.fillRect(0, 0, w, h); o.plan(k, 4, e, Z.B.filter((b) => b.x1 > e[0] && b.y1 > e[1] && b.x0 < e[2] && b.y0 < e[3])); k.fillStyle = '#fff'; k.fill('evenodd'); }).getContext('2d').getImageData(0, 0, w, h).data;
         const enB = (px, py) => { const i = Math.floor((px - e[0]) * 4), j = Math.floor((py - e[1]) * 4); return i >= 0 && j >= 0 && i < w && j < h && d[(j * w + i) * 4] > 127; };
         const hAt = lecteur(rr);
@@ -122,10 +129,15 @@ window.Ville3D = (() => {
     const pousses = []; // immeubles qui sortent de terre à l'arrivée d'un quartier
     const poser = async (q, d) => {
       q.donnees = d;
-      const env = d.env, Z = (q.Z = { env, RT: env.r, B: env.b }), L = env.L;
+      const env = d.env;
+      if (x.env.mer) { env.mer = x.env.mer; const sec = (t) => !env.mer.nu(t[0], t[1]); d.a = d.a.filter(sec); d.buissons = d.buissons.filter(sec); }
+      const Z = (q.Z = { env, RT: env.r, B: env.b }), L = env.L;
       q.rel = d.relief;
       env.b.forEach((b, i) => { b.id = 1e5 + i + Math.round(Math.abs(L[0] * 7 + L[1])); });
-      const vif = () => !ferme && quartiers.get(q.cle) === q, ajout = (g) => { TR.eclairer(g); sc.add(g); q.groupes.push(g); return g; };
+      const vif = () => !ferme && quartiers.get(q.cle) === q, ajout = (g) => { TR.eclairer(g); if (env.mer) Mer3D.flotter(g); sc.add(g); q.groupes.push(g); return g; };
+      env.souterrain = Tunnels3D.creer(env, P, { largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] });
+      const couvert = (t) => !env.souterrain.ouvert(t[0], t[1]);
+      if (!env.souterrain.vide) { d.a = d.a.filter(couvert); d.buissons = d.buissons.filter(couvert); ajout(env.souterrain.g); if (env.souterrain.obstacles) o.solide(env.souterrain.obstacles); }
       if (!d.vide) {
         ajout(o.sol(Z, [L[0], L[1]], AUTRE.l, AUTRE.h, 2.5, -0.05, false, 2));
         R.redessine();
@@ -133,7 +145,7 @@ window.Ville3D = (() => {
         if (!vif()) return;
         ajout(OU.poser(env, P, { largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] }));
         ajout(TR.buts(env.sport, P));
-        ajout(Edifices3D.enceintes(env, P, { RT: env.r, largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] }));
+        ajout(o.solide(Edifices3D.enceintes(env, P, { RT: env.r, largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] })));
         await pause();
         if (!vif()) return;
       }
@@ -141,7 +153,7 @@ window.Ville3D = (() => {
       const miens = env.b.filter((b) => b.m), cases = parceller(q, miens, d.a, d.buissons), t0 = performance.now();
       for (const c of cases) { const g = simple(c); g.scale.y = 0.02; pousses.push({ g, t: performance.now() }); q.cases.push(c); if (performance.now() - t0 > 12) await pause(); if (!vif()) return; }
       const rues = env.r.filter(o.carross);
-      lampes.ajouter(q.cle, TR.lampadaires(rues, o.lg, env.b, (px, py) => !env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), L), rues);
+      lampes.ajouter(q.cle, TR.lampadaires(rues, o.lg, env.b, (px, py) => !env.souterrain.lampeGenee(px, py) && !env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), L), rues);
       textes.ajouter(q.cle, { ...env, r: env.r }, env.b);
       q.etat = 'pose';
       R.redessine();
@@ -250,6 +262,8 @@ window.Ville3D = (() => {
     return {
       suivre, image,
       batis: () => [...quartiers.values()].flatMap((q) => (q === base ? B : (q.Z?.B || []).filter((b) => b.m))),
+      /** Tunnels du quartier voisin où se trouve ce point. */
+      souterrain: (px, py) => { for (const q of quartiers.values()) { const L = q.Z?.env.L; if (q.cle !== '0' && L && q.Z.env.souterrain && px >= L[0] && px < L[2] && py >= L[1] && py < L[3]) return q.Z.env.souterrain; } return null; },
       dedans: (px, py) => { const E0 = px > E[0] && py > E[1] && px < E[2] && py < E[3]; return !E0 && [...B, ...proches(px, py)].some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])); },
       get etat() { const q = [...quartiers.values()]; return { quartiers: q.length, poses: q.filter((n) => n.etat === 'pose').length, detail: q.flatMap((n) => n.cases || []).filter((c) => c.fin).length, encours, pris, foyer }; },
       fermer: () => { ferme = true; clearTimeout(minuteur); atelier?.terminate(); for (const a of attente.values()) a.ko(new Error('Fermé')); attente.clear(); },

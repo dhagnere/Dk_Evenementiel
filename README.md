@@ -6,7 +6,7 @@ Application unique du service Événementiel, organisée en modules derrière un
 |---|---|---|
 | **Calendrier** | Calendrier des événements du territoire : liste, carte, conflits, doublons, fiches de renseignement, import/export CSV | Disponible (repris de Dk_Calendar) |
 | **Stock & Protocole** | Goodies, cadeaux protocolaires, demandes des directions, registre protocolaire, stocks déportés | Disponible (phase 2) |
-| **Projets événementiels** | Demandes d'événement, rétroplanning T-180 → J+7, logistique et matériel, sécurité et réglementaire, prestataires, plan d'implantation 2D/3D, budget et bilan | Disponible (phase 3) |
+| **Projets événementiels** | Demandes d'événement, rétroplanning T-180 → J+7, logistique et matériel, sécurité et réglementaire, prestataires, plan de terrain 2D/3D, budget et bilan | Disponible (phase 3) |
 
 Le socle commun (comptes, droits, directions, journal, sauvegardes, RGPD, stockage des fichiers) sert tous les modules.
 
@@ -138,10 +138,6 @@ Un seul squelette de rétroplanning, réglé par trois curseurs, plutôt qu'un m
   saisir le stock du parc les rend réservables. La réservation se fait par listes déroulantes thème puis article.
   Une réservation bloque le matériel du jour J − 1 au lendemain de
   la fin ; un dépassement du stock sur des périodes qui se chevauchent est signalé comme conflit.
-- **Plan d'implantation** 2D et maquette 3D (éditeur repris tel quel de l'artefact, `client/src/projets/balisePlan.js`) :
-  matériel, zones, sécurité, capacité théorique, versions figées à chaque réunion jalon, export PNG, report des quantités
-  dans la réservation. L'import d'un fond de plan (PDF, photo aérienne) demande le stockage S3. three.js et pdf.js sont
-  intégrés à l'application, sans appel à un CDN.
 - **Prestataires** avec pièces administratives, **budget** prévisionnel et réalisé, **bilan** J+7.
 - **Demandes d'événement** : dépôt par tout compte ayant accès au module, instruction, acceptation (crée le projet, la
   date de dépôt faisant foi pour l'échéance des 6 mois) ou refus motivé ; courriels aux valideurs et au demandeur.
@@ -161,8 +157,12 @@ distinct du stock de goodies (consommé) : leurs règles de gestion diffèrent.
   réservation. Un enregistrement parti d'une version dépassée est refusé, pour que deux personnes ne s'écrasent pas.
   L'éditeur est dans `client/public/plan-evenement/` (JavaScript sans compilation, three.js r128 joint). Le quartier de la rue
   des Chaudronniers a ses données préparées (LiDAR, façades d'après photos) ; ailleurs, le navigateur interroge directement
-  `data.geopf.fr` (IGN) et la 3D reprend les arbres et les haies du LiDAR HD, en tire des toits à pans nets (tuile ou ardoise selon la photo aérienne), dessine le sol (chaussées, stationnements, pelouses, eau) d'après la BD TOPO et la photo, prolonge le décor à 400 m autour de la carte, avec des façades et des lampadaires imaginés. Les objets posés se règlent aussi dans la vue 3D (place, rotation, taille, nombre) et l'heure couvre la journée et la nuit, avec des fenêtres allumées selon l'heure. On y voit les ponts, quais, écluses et monuments relevés par l'IGN ; un clic sur un bâtiment ou un point doré affiche son nom, gardé avec le plan. En avançant, la ville se charge par quartiers (`ville3d.js`, calculs dans `ville-atelier.js`) et ceux qu'on quitte sont oubliés. Crédits IGN et Panoramax à garder à l'écran.
+  `data.geopf.fr` (IGN) et la 3D reprend les arbres et les haies du LiDAR HD, en tire des toits à pans nets (tuile ou ardoise selon la photo aérienne ; un grand bâtiment au relevé très brouillé est tenu pour vitré, avec verrières et façades de verre), dessine le sol (chaussées, stationnements, pelouses, eau) d'après la BD TOPO et la photo, prolonge le décor à 400 m autour de la carte, avec des façades et des lampadaires imaginés. Les objets posés se règlent aussi dans la vue 3D (place, rotation, taille, nombre) et l'heure couvre la journée et la nuit, avec des fenêtres allumées selon l'heure. On y voit les ponts, quais, écluses et monuments relevés par l'IGN ; un clic sur un bâtiment ou un point doré affiche son nom, gardé avec le plan. En avançant, la ville se charge par quartiers (`ville3d.js`, calculs dans `ville-atelier.js`) et ceux qu'on quitte sont oubliés. Crédits IGN et Panoramax à garder à l'écran.
   Le menu du plan range 217 éléments par famille (`catalogue.js`, modèles dans `objets.js`, `materiel3d.js` et `bateaux3d.js`) ; après un ajout ou une retouche de modèle, `node outils/icones-plan.cjs` redessine les icônes. Les bâtiments publics sont reconnus d'après la BD TOPO (`edifices.js`) puis dessinés selon leur usage, avec la clôture des sites fermés (`edifices3d.js`) : façades, clôtures et portails sont imaginés, seuls l'emprise, la hauteur, la nature et le nom sont relevés.
+  Vue au sol : œil à 1,68 m, champ de 74° en largeur ; le promeneur s'arrête ou glisse le long des façades, clôtures, arbres, lampadaires et objets posés (`obstacles.js`), et passe par les portails ouverts et sous les passages d'immeubles.
+  Bord de mer : la mer et l'estran viennent des laisses de mer et de l'estran de la BD TOPO (`littoral.js`, dessin dans `mer3d.js`). Le curseur « Marée » de la vue 3D va de la basse à la haute mer ; les bassins derrière une écluse, sans laisse de basse mer, gardent leur niveau. Hauteurs d'eau (`BASSE`, `HAUTE`) supposées, sans lien avec l'annuaire des marées ; la pente de la plage, les vagues et les brise-lames sont imaginés.
+  Téléphone et tablette (`plan.css`, sections de fin) : sous 1 000 px de large, les panneaux deviennent des feuilles tirées du bas, ou de la droite sur un téléphone couché. Au doigt, on choisit un élément avant de le déplacer ; en 3D, un doigt déplace la vue, deux doigts la zooment, la tournent et l'inclinent, et une manette fait marcher. L'éditeur garde moins de quartiers en mémoire sur ces appareils (`ville3d.js`).
+  Tunnels : les voies souterraines de la BD TOPO reçoivent rampes, entrées et galeries (`tunnels3d.js`). Une rue couverte par une dalle, comme la rue du Pertuis de la Marine sous l'esplanade de la Communauté urbaine, est repérée en comparant l'altitude de la rue à celle du LiDAR (`tunnels.js`).
 - **Calendrier opérationnel** (`/calendrier/operationnel`, onglet du Calendrier) : uniquement les événements dont le suivi
   a été créé (un suivi = un projet), avec l'échéance de chacune de leurs étapes ; un interrupteur ajoute les tâches et les
   démarches. Le suivi se crée sur place, pour un événement choisi dans le calendrier général ou pour un nouvel événement

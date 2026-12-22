@@ -86,7 +86,7 @@ export function EncartCourrierAccueil() {
         <Chiffre valeur={a.nombreEcheances} libelle="échéances à 7 jours" onClick={ouvrir} />
         <Chiffre valeur={a.ouverts} libelle="dossiers ouverts" onClick={ouvrir} />
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(380px, 1fr))', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(380px, 100%), 1fr))', gap: 16 }}>
         <div>
           <Text strong>Échéances de la semaine</Text>
           {a.echeances.length === 0 ? (

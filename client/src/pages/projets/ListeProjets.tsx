@@ -182,7 +182,7 @@ export default function ListeProjets() {
     <Card
       title="Projets"
       extra={
-        <Space>
+        <Space wrap>
           <Segmented
             value={filtre}
             onChange={(v) => setFiltre(v as typeof filtre)}

@@ -71,7 +71,7 @@ export default function Materiel() {
                 <Text strong>{a.nom}</Text>
               )}
               {a.code && (
-                <Text code title="Alimente le plan d'implantation">
+                <Text code title="Compté sur le plan de terrain">
                   {a.code}
                 </Text>
               )}
