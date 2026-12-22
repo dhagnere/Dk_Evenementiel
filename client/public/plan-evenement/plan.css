@@ -44,6 +44,19 @@ a{color:inherit}
 #d3 .fl{top:12px;left:12px;right:auto;padding:8px 8px 8px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:calc(100% - 24px)}
 #d3 label{display:flex;align-items:center;gap:8px;font-size:15px}#d3 label input{width:130px}#d3 label b{min-width:62px}#d3i{font-size:14px;color:var(--soft)}
 @media(max-width:700px){#d3i{display:none}#d3 .fl{gap:4px;padding:6px}#d3 .fl button{padding:0 9px;font-size:15px}#d3 label input{width:96px}#d3s{font-size:13px}}
+#d3 #d3o{top:auto;bottom:34px;right:12px;left:auto;width:320px;max-height:calc(100% - 190px);overflow:auto;display:block;padding:10px 12px}
+#d3 #d3o[hidden]{display:none}
+#d3o h2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px}
+#d3 #d3o label{font-size:14px}
+#d3 #d3o input{width:100%;min-width:0;min-height:38px}
+#d3 #d3o .row label{display:block}
+#d3o .row{margin-bottom:6px}#d3o .trois{grid-template-columns:1fr 1fr 1fr}
+#d3o .nb{display:grid;grid-template-columns:1fr 44px 72px 44px;gap:6px;align-items:center;margin-bottom:6px}
+#d3o .nb input{text-align:center}
+#d3o .cur{display:grid;grid-template-columns:1fr 84px;gap:0 8px;align-items:center;margin-bottom:6px}#d3o .cur label{grid-column:1/-1}
+#d3 #d3o .ck input{width:20px;min-height:20px;height:20px;margin:0;accent-color:var(--red)}
+#d3o p:empty{display:none}
+@media(max-width:700px){#d3 #d3o{left:8px;right:8px;width:auto;max-height:46%;bottom:26px}}
 #d3s{position:absolute;right:0;bottom:0;background:#fffd;color:#14202a;font-size:13px;padding:2px 8px}
 #dock{display:none}
 @media(max-width:1000px){

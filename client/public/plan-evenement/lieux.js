@@ -140,7 +140,7 @@ window.LieuxIGN = (() => {
 
   /**
    * Environs du lieu pour la 3D : ce qui entoure la carte (b : bâtiments hors carte), de quoi dessiner le sol
-   * (r routes, e eau, parc stationnements, sport terrains, fer voies ferrées), photo et pelouses (herbe) à deux points par mètre.
+   * (r routes, e eau, parc stationnements, sport terrains avec leur nature, bois, fer voies ferrées), photo et pelouses (herbe) à deux points par mètre.
    * Une couche qui ne répond pas est laissée vide : la 3D s'ouvre quand même.
    */
   const environs = async (s, G, attente) => {
@@ -172,7 +172,8 @@ window.LieuxIGN = (() => {
     return {
       L: [-AUTOUR, -AUTOUR, W + AUTOUR, H + AUTOUR], b, r: T.lignes(rou.filter(auSol), route), e: T.surfaces(eau), v: T.surfaces(veg),
       parc: T.surfaces(equ.filter((f) => /Parking|Service dédié/.test(f.properties.nature))),
-      sport: spo.flatMap((f) => T.surfaces([f]).map((p) => ({ p, g: /Grand|Terrain/.test(f.properties.nature) }))),
+      sport: spo.flatMap((f) => T.surfaces([f]).map((p) => ({ p, n: f.properties.nature, d: f.properties.nature_detaillee }))).sort((a, b) => /Piste/.test(b.n) - /Piste/.test(a.n)),
+      bois: T.surfaces(veg.filter((f) => /Bois|Forêt|Zone arborée|Peupleraie/.test(f.properties.nature))),
       fer: T.lignes(fer.filter(auSol), () => ({})), photo: vueC, herbe,
     };
   };
