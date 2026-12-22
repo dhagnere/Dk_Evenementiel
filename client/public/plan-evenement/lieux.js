@@ -88,7 +88,7 @@ window.LieuxIGN = (() => {
       surfaces,
       point: (c) => loc([c])[0],
       lignes: (F, f) => F.flatMap((q) => parties(q.geometry, 'LineString').map((l) => ({ ...f(q.properties), p: loc(l) }))),
-      batiments: (F) => F.flatMap((f) => surfaces([f]).map((p) => ({ h: f.properties.hauteur || 4, p, ...(f.properties.nature === 'Eglise' ? { n: 'Eglise' } : {}), ...(f.properties.usage_1 ? { u: f.properties.usage_1 } : {}) }))),
+      batiments: (F) => F.flatMap((f) => surfaces([f]).map((p) => ({ h: f.properties.hauteur || 4, p, ...(f.properties.nature && f.properties.nature !== 'Indifférenciée' ? { n: f.properties.nature } : {}), ...(f.properties.usage_1 ? { u: f.properties.usage_1 } : {}) }))),
     };
   };
   const enHaut = (f) => +f.properties.position_par_rapport_au_sol > 0;
@@ -158,9 +158,9 @@ window.LieuxIGN = (() => {
     const centre = (l) => { const x = l.map((p) => p[0]), y = l.map((p) => p[1]); return [(Math.min(...x) + Math.max(...x)) / 2, (Math.min(...y) + Math.max(...y)) / 2]; };
     const points = (F) => F.flatMap((f) => (f.geometry?.type === 'Point' ? [{ g: T.point(f.geometry.coordinates), q: f.properties }] : []));
     const nature = (q) => ({ k: q.nature, d: q.nature_detaillee || '', n: (q.toponyme || '').trim() });
-    const zones = zon.flatMap((f) => T.surfaces([f]).slice(0, 1).map((p) => { const [x, y] = centre(p[0]); return { ...nature(f.properties), i: +f.properties.importance || 6, p, x, y }; }));
-    return {
-      b: emprises(T.batiments(bat)), r: T.lignes(rou.filter(auSol), route), e: T.surfaces(eau), v: T.surfaces(veg),
+    const zones = zon.flatMap((f) => T.surfaces([f]).slice(0, 1).map((p) => { const [x, y] = centre(p[0]); return { ...nature(f.properties), i: +f.properties.importance || 6, ...(f.properties.fictif ? { f: 1 } : {}), p, x, y }; }));
+    const q = {
+      zones, b: emprises(T.batiments(bat)), r: T.lignes(rou.filter(auSol), route), e: T.surfaces(eau), v: T.surfaces(veg),
       ponts: [...T.lignes(rou.filter(enHaut), route), ...T.lignes(fer.filter(enHaut), () => ({ n: '', l: 0, t: 'Voie ferrée', a: 0, d: 0 }))],
       parc: T.surfaces(equ.filter((f) => /Parking|Service dédié/.test(f.properties.nature))),
       sport: spo.flatMap((f) => T.surfaces([f]).map((p) => ({ p, n: f.properties.nature, d: f.properties.nature_detaillee }))).sort((a, b) => /Piste/.test(b.n) - /Piste/.test(a.n)),
@@ -172,6 +172,8 @@ window.LieuxIGN = (() => {
       // Les ponts et les quais portent aussi un nom, au milieu de leur tracé
       noms: [...zones.filter((z) => z.n && !/^(Divers|Autre établissement)/.test(z.k)), ...T.lignes(lin.filter((f) => f.properties.toponyme && /^(Pont|Barrage)/.test(f.properties.nature)), nature).map((l) => { const m = l.p[l.p.length >> 1], q = l.p[(l.p.length >> 1) - 1] || m; return { ...l, p: null, i: 5, x: (m[0] + q[0]) / 2, y: (m[1] + q[1]) / 2 }; })],
     };
+    window.Edifices?.typer(q.b, q);
+    return q;
   };
 
   /** Photo d'une zone L à deux points par mètre, et ses pelouses : points verts, lissés pour ne garder que les surfaces d'un seul tenant. */
@@ -202,6 +204,8 @@ window.LieuxIGN = (() => {
     const meme = (a, b) => Math.abs(a.x0 - b.x0) + Math.abs(a.x1 - b.x1) + Math.abs(a.y0 - b.y0) + Math.abs(a.y1 - b.y1) < 1;
     const bord = G.b.filter((b) => b.x0 < 1 || b.y0 < 1 || b.x1 > W - 1 || b.y1 > H - 1);
     const b = q.b.filter((o) => !(o.x0 >= 0 && o.y0 >= 0 && o.x1 <= W && o.y1 <= H) && !bord.some((r) => meme(r, o)));
+    // Les bâtiments de la carte reçoivent la nature et le nom trouvés dans les couches détaillées
+    for (const r of G.b) { const o = q.b.find((e) => meme(r, e)); if (o) for (const c of ['n', 'u', 'g', 's', 'k', 'kd', 'nom', 'tour', 'vers', 'site']) if (o[c] !== undefined) r[c] ??= o[c]; }
     return { ...q, L, b, ...tapis(L, large, photo) };
   };
 
@@ -271,7 +275,7 @@ window.LieuxIGN = (() => {
       l.forEach((b, q) => {
         const V = val[q];
         if (V.length < 6 || V.length < taille[q] * 0.15) return; // trop petit, ou construit après le relevé
-        const o = Float32Array.from(V).sort(), g = (p) => o[Math.floor((o.length - 1) * p)], plat = g(0.9) - g(0.1) < 1.2, max = g(0.95) + (b.n ? 60 : 3);
+        const o = Float32Array.from(V).sort(), g = (p) => o[Math.floor((o.length - 1) * p)], plat = g(0.9) - g(0.1) < 1.2, max = g(0.95) + (b.n || b.tour || b.g === 'eglise' || b.g === 'chapelle' || b.g === 'beffroi' ? 60 : 3);
         place[q].forEach((k, i) => { haut[k] = plat ? g(0.5) : Math.min(max, V[i]); fait[k] = 1; file.push(k); });
       });
       for (let i = 0; i < file.length; i++) for (const v of [-1, 1, -w, w]) {
@@ -422,7 +426,10 @@ window.LieuxIGN = (() => {
       b.m = x >= L[0] && x < L[2] && y >= L[1] && y < L[3] && !(b.x1 > -AUTOUR && b.x0 < W + AUTOUR && b.y1 > -AUTOUR && b.y0 < H + AUTOUR);
     }
     const env = { ...q, L, ...tapis(L, large, null) }, veg = vegetation({ b: [], a: [] }, env, m, false, L);
-    return { env, relief: m ? relief(q.b, m, L) : null, a: veg.a, buissons: veg.b, vide: !q.b.length && !q.r.length && !q.e.length && !large };
+    const rel = m ? relief(q.b, m, L) : null;
+    window.Edifices?.mesurer(q.b.filter((b) => b.m), rel);
+    if (rel) { self.Toits3D?.poser(q.b.filter((b) => b.m), rel); delete rel.brut; }
+    return { env, relief: rel, a: veg.a, buissons: veg.b, vide: !q.b.length && !q.r.length && !q.e.length && !large };
   };
 
   return { relance, carreaux, eclaircir, vegetation, W, H, CENTRE, estCentre, versLambert, siteDe, chercher, fonds, quartier, emprises, environs, lidar, relief, voisin, vueLarge, AUTRE, AUTOUR };

@@ -177,9 +177,10 @@ window.Reperes3D = (() => {
       if (s) { if (s === passage) { oter(s); passage = null; } else basculer(s.userData.l); return true; }
       const l = proche(e);
       if (l) { basculer(l); return true; }
+      const efface = !!passage;
       if (passage) { oter(passage); passage = null; }
       const t = viser(e);
-      if (!t) return true;
+      if (!t) return efface;
       const { b, x, y } = t, mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2;
       const ici = lieux().filter((o) => (o.p ? OU.dans(x, y, o.p[0]) || OU.dans(mx, my, o.p[0]) : false) || OU.dans(o.x, o.y, b.p[0])).sort((o, q) => (o.p ? Math.abs(OU.aire(o.p[0])) : 0) - (q.p ? Math.abs(OU.aire(q.p[0])) : 0))[0];
       if (ici) { basculer({ ...ici, x: mx, y: my, h: b.h + 4 }); return true; }

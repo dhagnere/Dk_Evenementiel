@@ -16,11 +16,14 @@ input:not([type=range]),select{width:100%;min-height:44px;border:1px solid var(-
 input[type=range]{width:100%;min-height:32px;accent-color:var(--red)}
 aside{overflow:auto;padding:14px 16px}
 #lib{border-right:1px solid var(--line)}#side{border-left:1px solid var(--line)}
-#list{padding-top:16px}
-#list button{display:flex;width:100%;align-items:center;gap:10px;text-align:left;background:none;padding:4px 6px}
-#list button:hover{background:var(--fill)}#list button[aria-pressed=true]{background:light-dark(#14202a,#ffd21f)}
-#list span{flex:1}#list small{font-size:13px;color:var(--soft);white-space:nowrap}#list [aria-pressed=true] small{color:inherit}
-i.k{flex:none;width:48px;height:48px;border-radius:8px;border:2px solid;background:#fff url(icones.png) 0 0/352px 440px no-repeat}
+#list{padding-top:12px}#list3{overflow:auto;padding-top:8px;flex:1;min-height:0}
+:is(#list,#list3) button{display:flex;width:100%;align-items:center;gap:10px;text-align:left;background:none;padding:4px 6px}
+:is(#list,#list3) button:hover{background:var(--fill)}:is(#list,#list3) button[aria-pressed=true]{background:light-dark(#14202a,#ffd21f)}
+:is(#list,#list3) span{flex:1;line-height:1.2}:is(#list,#list3) small{font-size:13px;color:var(--soft);white-space:nowrap}:is(#list,#list3) span small{display:block}:is(#list,#list3) [aria-pressed=true] small{color:inherit}
+:is(#list,#list3) .fam{font-weight:600;border-top:1px solid var(--line);border-radius:0;padding:6px}:is(#list,#list3) .fam[aria-expanded=true]{box-shadow:inset 4px 0 var(--f);background:var(--fill)}
+.fam small::after{content:" ▸"}.fam[aria-expanded=true] small::after{content:" ▾"}
+:is(#list,#list3) .l{padding:4px 0 10px 8px;border-left:4px solid var(--line)}
+i.k{flex:none;width:48px;height:48px;border-radius:8px;border:2px solid;background-clip:padding-box!important}
 #map{position:relative;overflow:hidden;background:#dfe3e2}
 #cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
 #cv.pose{cursor:crosshair}
@@ -46,7 +49,7 @@ a{color:inherit}
 #d3 label{display:flex;align-items:center;gap:8px;font-size:15px}#d3 label input{width:130px}#d3 label b{min-width:62px}#d3i{font-size:14px;color:var(--soft)}
 @media(max-width:700px){#d3i{display:none}#d3 .fl{gap:4px;padding:6px}#d3 .fl button{padding:0 9px;font-size:15px}#d3 label input{width:96px}#d3s{font-size:13px}}
 #d3 #d3o{top:auto;bottom:34px;right:12px;left:auto;width:320px;max-height:calc(100% - 190px);overflow:auto;display:block;padding:10px 12px}
-#d3 #d3o[hidden]{display:none}
+#d3 #d3o[hidden],#d3 [hidden]{display:none}
 #d3o h2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px}
 #d3 #d3o label{font-size:14px}
 #d3 #d3o input{width:100%;min-width:0;min-height:38px}
@@ -58,6 +61,11 @@ a{color:inherit}
 #d3 #d3o .ck input{width:20px;min-height:20px;height:20px;margin:0;accent-color:var(--red)}
 #d3o p:empty{display:none}
 @media(max-width:700px){#d3 #d3o{left:8px;right:8px;width:auto;max-height:46%;bottom:26px}}
+#d3 #d3m{top:auto;bottom:34px;left:12px;right:auto;width:312px;height:min(620px,calc(100% - 210px));flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px;padding:12px}
+#d3m h2{display:flex;justify-content:space-between;align-items:center;margin:0}#d3m input{flex:none}
+#d3 #d3h2{top:auto;bottom:34px;left:50%;transform:translateX(-50%);flex-wrap:nowrap;z-index:1}#d3h2 button{flex:none}
+#d3 #d3v{top:auto;bottom:34px;left:12px;display:grid;grid-template-columns:repeat(3,44px);gap:4px;padding:6px}#d3v button{padding:0;font-size:17px;touch-action:none;user-select:none}#d3v button[data-v=nord]{font-weight:700;color:var(--red)}
+#d3:has(#d3m:not([hidden])) #d3v{left:336px}@media(min-width:701px){#d3:has(#d3m:not([hidden])) #d3h2{left:500px;transform:none}}#d3 .go{background:#14202a;color:#fff}#d3 .go[aria-pressed=true]{background:#ffd21f;color:#14202a}
 #d3s{position:absolute;right:0;bottom:0;background:#fffd;color:#14202a;font-size:13px;padding:2px 8px}
 #dock{display:none}
 @media(max-width:1000px){
@@ -74,3 +82,4 @@ h1{font-size:20px;flex-basis:180px}h1 small{display:none}#bases input{width:80px
 #et{font-size:14px}.tabs button{font-size:14px;padding:0 2px}
 @media(max-width:1000px){.pt.apercu{grid-template:minmax(0,1fr)/minmax(0,1fr)}}
 @media(max-width:700px){h1{flex-basis:100%}header button{padding:0 9px;font-size:14px}}
+@media(max-width:700px){#d3 #d3m{left:8px;right:8px;width:auto;height:50%;bottom:66px}#d3 #d3v{left:8px;bottom:60px}#d3:has(#d3m:not([hidden]),#d3o:not([hidden])) #d3v{display:none}#d3 #d3h2{bottom:auto;top:128px;width:calc(100% - 16px)}}
