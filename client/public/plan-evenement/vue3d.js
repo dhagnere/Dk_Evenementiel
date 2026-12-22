@@ -223,7 +223,7 @@ const open=async(a,x)=>{
  {const v=S.items.find(i=>i.t==='voie'&&i.p.some(p=>p[0]>a[0]&&p[0]<a[2]&&p[1]>a[1]&&p[1]<a[3]));const l=v?x.along(v.p,2).filter(p=>p[0]>a[0]+4&&p[0]<a[2]-4&&p[1]>a[1]&&p[1]<a[3]):[];if(l.length>3){const p=l[2],q=l[Math.min(l.length-1,14)];R.p.set(p[0]-cxm,1.68,p[1]-cym);R.ya=Math.atan2(q[0]-p[0],q[1]-p[1])}else for(let r=0;r<40&&enB(R.p.x+cxm,R.p.z+cym);r++)R.p.set(Math.cos(r)*r,1.68,Math.sin(r)*r)}
  feuilles.forEach(f=>f.visible=R.ete);
  const avance=(f,l=0)=>{const n=R.p.clone();n.x+=Math.sin(R.ya)*f+Math.cos(R.ya)*l*-1;n.z+=Math.cos(R.ya)*f+Math.sin(R.ya)*l;if(!R.enB(n.x,n.z))R.p.copy(n)};R.avance=avance;
- const ps=new Map;let pd=0;el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);ps.set(e.pointerId,[e.clientX,e.clientY]);pd=0};el.onpointerup=el.onpointercancel=e=>{ps.delete(e.pointerId);pd=0};el.oncontextmenu=e=>e.preventDefault();
+ const ps=new Map;let pd=0;R.doigts=ps;el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);ps.set(e.pointerId,[e.clientX,e.clientY]);pd=0};el.onpointerup=el.onpointercancel=e=>{ps.delete(e.pointerId);pd=0;vue()};el.oncontextmenu=e=>e.preventDefault();
  const zo=f=>{if(R.mode==='pied')avance((1-f)*14);else R.r=Math.max(9,Math.min(R.max*3,R.r*f))};
  el.onpointermove=e=>{const o=ps.get(e.pointerId);if(!o)return;const n=[e.clientX,e.clientY],dx=n[0]-o[0],dy=n[1]-o[1];ps.set(e.pointerId,n);if(ps.size===2){const[a,b]=[...ps.values()],D=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd)zo(pd/D);pd=D}
   else if(R.mode==='pied'){R.ya+=dx*.004;R.pi=Math.max(-1.2,Math.min(1.2,R.pi+dy*.003))}
@@ -231,8 +231,9 @@ const open=async(a,x)=>{
  el.onwheel=e=>{e.preventDefault();zo(Math.exp(e.deltaY*(e.deltaMode?.04:.0012)));vue()};
  lumiere();vue();return R};
 // Netteté réduite pendant le mouvement quand l'appareil peine, rétablie dès l'arrêt
-let rq=0,net=1,prec=0,moy=16,repos=0;const nettete=q=>{net=q;R.rn.setPixelRatio(Math.min(2,devicePixelRatio)*q)};
+let rq=0,net=1,prec=0,moy=16,repos=0,suivi=false;const nettete=q=>{net=q;R.rn.setPixelRatio(Math.min(2,devicePixelRatio)*q)};
 const rendre=()=>{if(!R)return;const w=innerWidth,h=innerHeight,s=R.rn.getSize(new X.Vector2);if(s.x!==w||s.y!==h)R.rn.setSize(w,h);const c=R.cam;c.aspect=w/h;c.fov=R.mode==='pied'?62:w<h?55:42;c.near=R.mode==='pied'?.15:Math.max(.3,R.r*.02);{const v=R.mode==='pied'?0:R.r;R.sc.fog.near=v+200;R.sc.fog.far=v+850}c.updateProjectionMatrix();if(R.mode==='pied'){c.position.copy(R.p);c.lookAt(R.p.x+Math.sin(R.ya)*Math.cos(R.pi),R.p.y+Math.sin(R.pi),R.p.z+Math.cos(R.ya)*Math.cos(R.pi))}else{const s=Math.sin(R.ph);c.position.set(R.c.x+R.r*s*Math.sin(R.th),R.c.y+R.r*Math.cos(R.ph),R.c.z+R.r*s*Math.cos(R.th));c.lookAt(R.c)}R.marques();R.rn.render(R.sc,c)};
-const vue=()=>{rq||=requestAnimationFrame(t=>{rq=0;if(!R)return;const d=t-prec;prec=t;if(d<250){moy+=(d-moy)*.3;if(moy>34&&net>.5){nettete(Math.max(.5,net*.75));moy=16}}clearTimeout(repos);if(net<1)repos=setTimeout(()=>{if(R){nettete(1);prec=0;rendre()}},220);rendre()})};
+// Seul un glissé en cours sert de mesure ; une image lente isolée, après une pause du geste, ne suffit pas à baisser la netteté
+const vue=()=>{rq||=requestAnimationFrame(t=>{rq=0;if(!R)return;const tenu=R.doigts.size>0,d=t-prec;prec=t;if(tenu&&suivi){moy+=(Math.min(d,70)-moy)*.3;if(moy>34&&net>.5){nettete(Math.max(.5,net*.75));moy=16}}suivi=tenu;clearTimeout(repos);if(net<1&&!tenu)repos=setTimeout(()=>{if(R){nettete(1);rendre()}},220);rendre()})};
 const close=()=>{if(!R)return;clearTimeout(repos);net=1;moy=16;R.sc.traverse(o=>{o.geometry?.dispose();for(const m of[].concat(o.material||[])){m.map?.dispose();m.dispose()}o.shadow?.map?.dispose()});R.env();R.pm.dispose();R.rn.dispose();R.rn.forceContextLoss?.();R.rn.domElement.remove();R=null};
 return{open,vue,rendre,close,get R(){return R}}})();

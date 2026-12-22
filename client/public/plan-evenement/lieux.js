@@ -61,13 +61,18 @@ window.LieuxIGN = (() => {
 
   /**
    * L'IGN laisse parfois une requête sans réponse alors que la même, redemandée, aboutit en une seconde.
-   * Sans résultat après 4,5 s, on redemande et la première réponse l'emporte. f reçoit le suffixe à ajouter à l'adresse.
+   * Sans résultat après 4 s, on redemande, trois fois en tout, et la première réponse l'emporte.
+   * f reçoit le suffixe à ajouter à l'adresse, pour que le navigateur ne rattache pas la relance à la requête bloquée.
    */
-  const relance = (f, delai = 4500) => new Promise((ok, ko) => {
-    let restent = 2, t = 0;
-    const essai = (suffixe) => f(suffixe).then((r) => { clearTimeout(t); ok(r); }, (e) => { if (!--restent) ko(e); else if (!suffixe) { clearTimeout(t); essai('&essai=2'); } });
-    t = setTimeout(() => essai('&essai=2'), delai);
-    essai('');
+  const relance = (f, delai = 4000) => new Promise((ok, ko) => {
+    let lances = 0, rates = 0, t = 0;
+    const essai = () => {
+      clearTimeout(t);
+      const n = ++lances;
+      if (n < 3) t = setTimeout(essai, delai);
+      f(n > 1 ? `&essai=${n}` : '').then((r) => { clearTimeout(t); ok(r); }, (e) => { if (++rates === 3) ko(e); else if (lances === rates) essai(); });
+    };
+    essai();
   });
 
   /** Lecture d'une couche de la BD TOPO autour du lieu, en mètres depuis le coin nord-ouest de la carte. */
@@ -184,7 +189,11 @@ window.LieuxIGN = (() => {
       for (let k = 0; k < ch; k++) m.set(v.subarray(k * cl, (k + 1) * cl), (j * ch + k) * l + i * cl);
     };
     try {
-      await Promise.all(Array.from({ length: 8 }, (_, n) => relance((bis) => morceau(n, bis))));
+      // Un morceau qui manque reste à zéro : ses bâtiments prennent la hauteur de la BD TOPO.
+      let recus = 0;
+      const tous = Promise.all(Array.from({ length: 8 }, (_, n) => relance((bis) => morceau(n, bis)).then(() => recus++, () => 0)));
+      await Promise.race([tous, new Promise((r) => setTimeout(r, 13000))]);
+      m.complet = recus === 8;
       return m.some((v) => v > 0.5 && v < 100) ? m : null;
     } catch {
       return null;
