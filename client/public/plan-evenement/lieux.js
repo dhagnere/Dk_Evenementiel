@@ -123,8 +123,9 @@ window.LieuxIGN = (() => {
 
   /** La vue 3D déborde de la carte : BORD mètres traités en détail, AUTOUR mètres de décor pour que rien ne s'arrête net. */
   const BORD = 80, AUTOUR = 400, LL = W + 2 * AUTOUR, LH = H + 2 * AUTOUR;
+  // Ce fichier sert aussi hors de la page, dans ville-atelier.js, où il n'y a ni document ni Image
   const toileDe = (l, h) => {
-    const c = document.createElement('canvas');
+    const c = typeof document === 'undefined' ? new OffscreenCanvas(l, h) : document.createElement('canvas');
     c.width = l;
     c.height = h;
     return [c, c.getContext('2d', { willReadFrequently: true })];
@@ -132,7 +133,7 @@ window.LieuxIGN = (() => {
   const tracer = (c, b, k, dx, dy) => {
     for (const r of b.p) { r.forEach((p, i) => (i ? c.lineTo((p[0] + dx) * k, (p[1] + dy) * k) : c.moveTo((p[0] + dx) * k, (p[1] + dy) * k))); c.closePath(); }
   };
-  const charger = (u) => new Promise((ok, ko) => {
+  const charger = (u) => typeof document === 'undefined' ? fetch(u).then((r) => { if (!r.ok) throw new Error(`IGN : ${r.status}`); return r.blob(); }).then(createImageBitmap) : new Promise((ok, ko) => {
     const m = new Image();
     m.crossOrigin = 'anonymous';
     m.onload = () => ok(m);
@@ -189,8 +190,8 @@ window.LieuxIGN = (() => {
     hc.putImageData(hd, 0, 0);
     return { photo: vue, herbe };
   };
-  const vueLarge = (s, L) =>
-    `${SERVEUR}/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:2154&FORMAT=image/jpeg&WIDTH=${L[2] - L[0]}&HEIGHT=${L[3] - L[1]}&LAYERS=HR.ORTHOIMAGERY.ORTHOPHOTOS&BBOX=${s.x - W / 2 + L[0]},${s.y + H / 2 - L[3]},${s.x - W / 2 + L[2]},${s.y + H / 2 - L[1]}`;
+  const vueLarge = (s, L, n = 1) =>
+    `${SERVEUR}/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:2154&FORMAT=image/jpeg&WIDTH=${(L[2] - L[0]) * n}&HEIGHT=${(L[3] - L[1]) * n}&LAYERS=HR.ORTHOIMAGERY.ORTHOPHOTOS&BBOX=${s.x - W / 2 + L[0]},${s.y + H / 2 - L[3]},${s.x - W / 2 + L[2]},${s.y + H / 2 - L[1]}`;
 
   /** Environs du lieu pour la 3D : les couches ci-dessus, où b ne garde que les bâtiments absents de la carte, avec la photo et les pelouses. */
   const environs = async (s, G, attente) => {
@@ -204,11 +205,14 @@ window.LieuxIGN = (() => {
     return { ...q, L, b, ...tapis(L, large, photo) };
   };
 
-  /** Hauteurs du LiDAR HD au-dessus du sol, un point tous les 50 cm, carte et bord compris ; null si le relevé manque. */
-  const lidar = async (s) => {
-    const l = (W + 2 * BORD) * 2, h = (H + 2 * BORD) * 2, m = new Float32Array(l * h), cl = l / 4, ch = h / 2;
+  /** Zone relevée en détail autour de la carte. */
+  const CADRE = [-BORD, -BORD, W + BORD, H + BORD];
+
+  /** Hauteurs du LiDAR HD au-dessus du sol dans la zone C, un point tous les 50 cm ; null si le relevé manque. */
+  const lidar = async (s, C = CADRE) => {
+    const l = (C[2] - C[0]) * 2, h = (C[3] - C[1]) * 2, m = new Float32Array(l * h), nx = Math.max(1, Math.round(l / 400)), ny = 2, cl = l / nx, ch = h / ny;
     const morceau = async (n, bis) => {
-      const i = n % 4, j = n >> 2, x = s.x - W / 2 - BORD + (i * cl) / 2, y = s.y + H / 2 + BORD - ((j + 1) * ch) / 2;
+      const i = n % nx, j = Math.floor(n / nx), x = s.x - W / 2 + C[0] + (i * cl) / 2, y = s.y + H / 2 - C[1] - ((j + 1) * ch) / 2;
       const r = await fetch(`${SERVEUR}/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:2154&FORMAT=${encodeURIComponent('image/x-bil;bits=32')}&WIDTH=${cl}&HEIGHT=${ch}&LAYERS=IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&BBOX=${x},${y},${x + cl / 2},${y + ch / 2}${bis}`, { signal: AbortSignal.timeout(14000) });
       const t = r.ok ? await r.arrayBuffer() : null;
       if (t?.byteLength !== cl * ch * 4) throw new Error('Relevé LiDAR incomplet');
@@ -218,9 +222,9 @@ window.LieuxIGN = (() => {
     try {
       // Un morceau qui manque reste à zéro : ses bâtiments prennent la hauteur de la BD TOPO.
       let recus = 0;
-      const tous = Promise.all(Array.from({ length: 8 }, (_, n) => relance((bis) => morceau(n, bis)).then(() => recus++, () => 0)));
+      const tous = Promise.all(Array.from({ length: nx * ny }, (_, n) => relance((bis) => morceau(n, bis)).then(() => recus++, () => 0)));
       await Promise.race([tous, new Promise((r) => setTimeout(r, 13000))]);
-      m.complet = recus === 8;
+      m.complet = recus === nx * ny;
       return m.some((v) => v > 0.5 && v < 100) ? m : null;
     } catch {
       return null;
@@ -231,17 +235,17 @@ window.LieuxIGN = (() => {
    * Relief de la vue 3D hors du quartier préparé, au même codage que hauteurs.png (hauteur en cm sur deux octets).
    * Avec le LiDAR, les toits ont leur vraie forme ; un toit presque plat est aplani. Sinon, toits plats à la hauteur de la BD TOPO.
    */
-  const relief = (G, env, m) => {
-    const w = (W + 2 * BORD) * 2, h = (H + 2 * BORD) * 2, n = w * h, [, c] = toileDe(w, h);
-    const l = [...G.b, ...env.b].filter((b) => b.x1 > -BORD && b.y1 > -BORD && b.x0 < W + BORD && b.y0 < H + BORD);
+  const relief = (bats, m, C = CADRE) => {
+    const w = (C[2] - C[0]) * 2, h = (C[3] - C[1]) * 2, n = w * h, [, c] = toileDe(w, h);
+    const l = bats.filter((b) => b.x1 > C[0] && b.y1 > C[1] && b.x0 < C[2] && b.y0 < C[3]);
     const haut = new Float32Array(n), qui = new Int32Array(n).fill(-1), coeur = new Uint8Array(n);
     c.lineWidth = 4; // le toit déborde d'un mètre pour que les murs trouvent leur hauteur
     l.forEach((b, id) => {
-      const x0 = Math.max(0, Math.floor((b.x0 + BORD) * 2) - 3), y0 = Math.max(0, Math.floor((b.y0 + BORD) * 2) - 3), x1 = Math.min(w, Math.ceil((b.x1 + BORD) * 2) + 3), y1 = Math.min(h, Math.ceil((b.y1 + BORD) * 2) + 3);
+      const x0 = Math.max(0, Math.floor((b.x0 - C[0]) * 2) - 3), y0 = Math.max(0, Math.floor((b.y0 - C[1]) * 2) - 3), x1 = Math.min(w, Math.ceil((b.x1 - C[0]) * 2) + 3), y1 = Math.min(h, Math.ceil((b.y1 - C[1]) * 2) + 3);
       if (x1 <= x0 || y1 <= y0) return;
       c.clearRect(x0, y0, x1 - x0, y1 - y0);
       c.beginPath();
-      tracer(c, b, 2, BORD, BORD);
+      tracer(c, b, 2, -C[0], -C[1]);
       c.strokeStyle = 'rgba(0,0,0,.4)';
       c.stroke();
       c.fill('evenodd');
@@ -282,7 +286,7 @@ window.LieuxIGN = (() => {
       d[k * 4 + 1] = v & 255;
       d[k * 4 + 3] = 255;
     }
-    return { d, x: -BORD, y: -BORD, l: w, h };
+    return { d, x: C[0], y: C[1], l: w, h };
   };
 
   /** Photo éclaircie : les ombres remontent, les tons clairs bougent peu. Rend une toile utilisable comme une image. */
@@ -313,8 +317,8 @@ window.LieuxIGN = (() => {
    * Sur la carte et son bord, les hauteurs viennent du LiDAR HD, hors bâtiments ; la photo écarte ce qui n'est pas vert
    * (grues, mâts, bateaux, camions). Plus loin, ou sans LiDAR, des arbres types occupent les bois et haies de la BD TOPO.
    */
-  const vegetation = (G, env, mesures, prepare) => {
-    const w = (W + 2 * BORD) * 2, h = (H + 2 * BORD) * 2, n = w * h;
+  const vegetation = (G, env, mesures, prepare, C = CADRE) => {
+    const w = (C[2] - C[0]) * 2, h = (C[3] - C[1]) * 2, n = w * h, L = env.L, LL = L[2] - L[0], LH = L[3] - L[1];
     const [, pc] = toileDe(LL, LH);
     pc.imageSmoothingQuality = 'high';
     pc.drawImage(env.photo, 0, 0, LL, LH);
@@ -322,8 +326,8 @@ window.LieuxIGN = (() => {
     /** Part de points verts dans un rayon r (en mètres). */
     const vert = (x, y, r) => {
       let v = 0, t = 0;
-      x += AUTOUR;
-      y += AUTOUR;
+      x -= L[0];
+      y -= L[1];
       for (let j = Math.max(0, Math.round(y - r)); j <= Math.min(LH - 1, y + r); j++) for (let i = Math.max(0, Math.round(x - r)); i <= Math.min(LL - 1, x + r); i++) {
         const k = (j * LL + i) * 4;
         t++;
@@ -333,32 +337,32 @@ window.LieuxIGN = (() => {
     };
     const tous = [...G.b, ...env.b];
     /** Emprise des bâtiments, élargie d'un mètre et demi. */
-    const masque = (l, t, k, marge) => {
+    const masque = (l, t, k, o) => {
       const [, c] = toileDe(l, t);
       c.lineWidth = 3 * k;
       c.lineJoin = 'round';
-      for (const b of tous) { c.beginPath(); tracer(c, b, k, marge, marge); c.fill('evenodd'); c.stroke(); }
+      for (const b of tous) { c.beginPath(); tracer(c, b, k, -o[0], -o[1]); c.fill('evenodd'); c.stroke(); }
       return c.getImageData(0, 0, l, t).data;
     };
-    /** Arbres types dans les bois et haies, hors du rectangle de marge « sauf » autour de la carte. */
+    /** Arbres types dans les bois et haies, hors du rectangle « sauf ». */
     const semis = (sauf, max) => {
-      const occupe = masque(LL, LH, 1, AUTOUR), a = [];
+      const occupe = masque(LL, LH, 1, L), a = [];
       const dans = (x, y, l) => { let k = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > y !== l[j][1] > y && x < ((l[j][0] - l[i][0]) * (y - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) k = !k; return k; };
       for (const z of env.v.length ? env.v : G.v ?? []) {
         const X = z[0].map((p) => p[0]), Y = z[0].map((p) => p[1]);
-        for (let y = Math.max(3 - AUTOUR, Math.min(...Y)); y < Math.min(H + AUTOUR - 3, Math.max(...Y)); y += 6) for (let x = Math.max(3 - AUTOUR, Math.min(...X)); x < Math.min(W + AUTOUR - 3, Math.max(...X)); x += 6) {
+        for (let y = Math.max(3 + L[1], Math.min(...Y)); y < Math.min(L[3] - 3, Math.max(...Y)); y += 6) for (let x = Math.max(3 + L[0], Math.min(...X)); x < Math.min(L[2] - 3, Math.max(...X)); x += 6) {
           const px = x + Math.sin(x * 7 + y * 3) * 2, py = y + Math.sin(x * 5 + y * 11) * 2;
-          if (px > -sauf && py > -sauf && px < W + sauf && py < H + sauf) continue;
-          if (dans(px, py, z[0]) && !z.slice(1).some((t) => dans(px, py, t)) && !occupe[(((py + AUTOUR) | 0) * LL + ((px + AUTOUR) | 0)) * 4 + 3] && vert(px, py, 2) > 0.4) a.push([px, py, 8 + Math.sin(x * y) * 2.5, 3.3]);
+          if (sauf && px > sauf[0] && py > sauf[1] && px < sauf[2] && py < sauf[3]) continue;
+          if (dans(px, py, z[0]) && !z.slice(1).some((t) => dans(px, py, t)) && !occupe[(((py - L[1]) | 0) * LL + ((px - L[0]) | 0)) * 4 + 3] && vert(px, py, 2) > 0.4) a.push([px, py, 8 + Math.sin(x * y) * 2.5, 3.3]);
         }
       }
       // Les plus proches de la carte d'abord
       const loin = (t) => Math.hypot(t[0] - W / 2, t[1] - H / 2);
       return a.length > max ? a.sort((p, q) => loin(p) - loin(q)).slice(0, max) : a;
     };
-    if (prepare) return { a: [...G.a, ...semis(0, 1500)], b: [], releve: true };
-    if (!mesures) return { a: semis(-1e4, 3500), b: [], releve: false };
-    const m = Float32Array.from(mesures), bati = masque(w, h, 2, BORD);
+    if (prepare) return { a: [...G.a, ...semis([0, 0, W, H], 1500)], b: [], releve: true };
+    if (!mesures) return { a: semis(null, 3500), b: [], releve: false };
+    const m = Float32Array.from(mesures), bati = masque(w, h, 2, C);
 
     for (let i = 0; i < n; i++) if (bati[i * 4 + 3] > 60 || !(m[i] > 0 && m[i] < 60)) m[i] = 0;
     // Lissage, puis un arbre par sommet local de plus de 3,2 m.
@@ -372,7 +376,7 @@ window.LieuxIGN = (() => {
       if (v < 3.2) continue;
       let haut = true;
       for (let j = Math.max(0, y - 5); haut && j <= Math.min(h - 1, y + 5); j++) for (let i = Math.max(0, x - 5); i <= Math.min(w - 1, x + 5); i++) if (l[j * w + i] > v || (l[j * w + i] === v && j * w + i < y * w + x)) { haut = false; break; }
-      if (!haut || vert(x / 2 - BORD, y / 2 - BORD, 2) < 0.35) continue;
+      if (!haut || vert(x / 2 + C[0], y / 2 + C[1], 2) < 0.35) continue;
       const p = { x, y, n: 0 }, k = cle(x, y);
       pics.push(p);
       if (cases.has(k)) cases.get(k).push(p);
@@ -389,7 +393,7 @@ window.LieuxIGN = (() => {
       else if (x % 3 === 1 && y % 3 === 1 && v < 4 && (!best || d2 > 36)) {
         // Haies et massifs : un buisson tous les 1,5 m, si les points voisins sont hauts eux aussi.
         const moy = (m[y * w + x - 1] + m[y * w + x + 1] + (m[(y - 1) * w + x] || 0) + (m[(y + 1) * w + x] || 0)) / 4;
-        if (moy > 0.5 && vert(x / 2 - BORD, y / 2 - BORD, 1) > 0.5) buissons.push([x / 2 - BORD, y / 2 - BORD, Math.min(3.5, v)]);
+        if (moy > 0.5 && vert(x / 2 + C[0], y / 2 + C[1], 1) > 0.5) buissons.push([x / 2 + C[0], y / 2 + C[1], Math.min(3.5, v)]);
       }
     }
     const a = [];
@@ -399,10 +403,27 @@ window.LieuxIGN = (() => {
       for (let j = Math.max(0, p.y - 4); j <= Math.min(h - 1, p.y + 4); j++) for (let i = Math.max(0, p.x - 4); i <= Math.min(w - 1, p.x + 4); i++) v.push(m[j * w + i]);
       v.sort((q, r) => q - r);
       const haut = v[Math.floor(v.length * 0.9)], r = Math.sqrt((p.n * 0.25) / Math.PI) * 1.1;
-      if (haut > 2.5 && r > 1) a.push([p.x / 2 - BORD, p.y / 2 - BORD, haut, Math.min(r, 6.5)]);
+      if (haut > 2.5 && r > 1) a.push([p.x / 2 + C[0], p.y / 2 + C[1], haut, Math.min(r, 6.5)]);
     }
-    return { a: [...a, ...semis(BORD, 1500)], b: buissons, releve: true };
+    return { a: [...a, ...semis(C, 1500)], b: buissons, releve: true };
   };
 
-  return { relance, carreaux, eclaircir, vegetation, W, H, CENTRE, estCentre, versLambert, siteDe, chercher, fonds, quartier, emprises, environs, lidar, relief };
+
+  /**
+   * Quartier voisin, chargé quand on s'en approche : mêmes données que les environs, avec ses toits et ses arbres du LiDAR.
+   * b garde tous les bâtiments qui touchent la zone (pour les murs mitoyens) ; m marque ceux que ce quartier doit dessiner.
+   */
+  const AUTRE = { l: 480, h: 640 };
+  const voisin = async (s, i, j) => {
+    const L = [-AUTOUR + i * AUTRE.l, -AUTOUR + j * AUTRE.h, -AUTOUR + (i + 1) * AUTRE.l, -AUTOUR + (j + 1) * AUTRE.h];
+    const [q, large, m] = await Promise.all([couches(topo(s, L)), Promise.race([relance((bis) => charger(vueLarge(s, L, 2) + bis)), new Promise((r) => setTimeout(r, 14000))]).catch(() => null), lidar(s, L)]);
+    for (const b of q.b) {
+      const x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2;
+      b.m = x >= L[0] && x < L[2] && y >= L[1] && y < L[3] && !(b.x1 > -AUTOUR && b.x0 < W + AUTOUR && b.y1 > -AUTOUR && b.y0 < H + AUTOUR);
+    }
+    const env = { ...q, L, ...tapis(L, large, null) }, veg = vegetation({ b: [], a: [] }, env, m, false, L);
+    return { env, relief: m ? relief(q.b, m, L) : null, a: veg.a, buissons: veg.b, vide: !q.b.length && !q.r.length && !q.e.length && !large };
+  };
+
+  return { relance, carreaux, eclaircir, vegetation, W, H, CENTRE, estCentre, versLambert, siteDe, chercher, fonds, quartier, emprises, environs, lidar, relief, voisin, vueLarge, AUTRE, AUTOUR };
 })();

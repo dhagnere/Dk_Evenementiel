@@ -351,6 +351,7 @@ if(nuitL>0.){vec2 qL=(vMonde.xz-zoneL.xy)/zoneL.zw;totalEmissiveRadiance+=diffus
     const m = new X.MeshStandardMaterial({ map, roughness: 0.93, envMapIntensity: 0.7, alphaTest: 0.5 }); // les plans d'eau sont découpés dans le sol
     m.userData.lampe = true;
     if (!genre) { m.onBeforeCompile = eclairable; return m; }
+    m.userData.genre = genre;
     const d = details();
     m.onBeforeCompile = (s) => {
       eclairable(s);
@@ -358,7 +359,7 @@ if(nuitL>0.){vec2 qL=(vMonde.xz-zoneL.xy)/zoneL.zw;totalEmissiveRadiance+=diffus
       s.fragmentShader = 'uniform sampler2D genreS,macS,herbeS,gazonS;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
 vec3 gS=texture2D(genreS,vUv).rgb;vec2 pS=vMonde.xz;
 float dM=texture2D(macS,pS/1.1).r*.65+texture2D(macS,pS.yx/2.9+.3).r*.35,dH=texture2D(herbeS,pS/1.2).r*.6+texture2D(herbeS,pS.yx/3.7+.2).r*.4,dG=texture2D(gazonS,pS/.8).r*.7+texture2D(gazonS,pS.yx/2.3).r*.3;
-diffuseColor.rgb*=mix(1.,dM*2.,gS.r)*mix(1.,dH*2.,gS.g)*mix(1.,dG*2.,gS.b);`);
+diffuseColor.rgb*=mix(1.,.72+dM*.56,clamp(1.-gS.r-gS.g-gS.b,0.,1.))*mix(1.,dM*2.,gS.r)*mix(1.,dH*2.,gS.g)*mix(1.,dG*2.,gS.b);`);
     };
     return m;
   };
@@ -395,10 +396,19 @@ diffuseColor.rgb*=mix(1.,dM*2.,gS.r)*mix(1.,dH*2.,gS.g)*mix(1.,dG*2.,gS.b);`);
     return l;
   };
 
-  /** Pose les lampadaires et prépare la carte de lumière. Rend une fonction qui règle leur force, de 0 (jour) à 1 (nuit). */
-  const allumer = (sc, l, rues, largeur, L, P) => {
-    const w = L[2] - L[0], h = L[3] - L[1], k = 1.5;
-    const carte = toile(w * k, h * k, (g, cw, ch) => {
+  /**
+   * Éclairage public. La carte de lumière couvre 1 440 m de côté autour du promeneur ; elle est redessinée quand il approche
+   * de son bord ou quand un quartier s'ajoute, et seulement la nuit.
+   */
+  const eclairage = (sc, P, largeur) => {
+    const w = 1440, h = 1440, k = 1.5, quartiers = new Map();
+    let nuit = 0, L = [0, 0, w, h], perime = true;
+    const carte = toile(w * k, h * k, () => {}), tex = new X.CanvasTexture(carte);
+    const peindre = () => {
+      perime = false;
+      const g = carte.getContext('2d'), cw = carte.width, ch = carte.height, dans = (c, m) => c[0] > L[0] - m && c[1] > L[1] - m && c[0] < L[2] + m && c[1] < L[3] + m;
+      const l = [...quartiers.values()].flatMap((q) => q.l).filter((e) => dans(e.c, 20)), rues = [...quartiers.values()].flatMap((q) => q.rues).filter((r) => r.p.some((p) => dans(p, 150)));
+      g.globalCompositeOperation = 'source-over';
       g.fillStyle = '#000';
       g.fillRect(0, 0, cw, ch);
       g.globalCompositeOperation = 'lighter';
@@ -428,41 +438,62 @@ diffuseColor.rgb*=mix(1.,dM*2.,gS.r)*mix(1.,dH*2.,gS.g)*mix(1.,dG*2.,gS.b);`);
       g.strokeStyle = '#000';
       g.lineWidth = 4;
       g.strokeRect(0, 0, cw, ch);
-    });
-    const tex = new X.CanvasTexture(carte);
+      tex.needsUpdate = true;
+      COM.zoneL.value.set(...(([x, , z]) => [x, z])(P(L[0], L[1])), w, h);
+    };
     COM.lampes.value = tex;
-    COM.zoneL.value.set(...(([x, , z]) => [x, z])(P(L[0], L[1])), w, h);
-
-    const pieds = l.filter((e) => e.pied), k3 = new O.Kit(), fer = O.m('#3a4045', { roughness: 0.5, metalness: 0.6 }), verre = new X.MeshStandardMaterial({ color: '#f4ead2', emissive: '#ffcf8a', emissiveIntensity: 0, roughness: 0.4 });
+    const k3 = new O.Kit(), fer = O.m('#3a4045', { roughness: 0.5, metalness: 0.6 }), verre = new X.MeshStandardMaterial({ color: '#f4ead2', emissive: '#ffcf8a', emissiveIntensity: 0, roughness: 0.4 });
     k3.cyl(0.085, 6.4, fer, 0, 3.2, 0, 'y', 0.05, 7);
     k3.cyl(0.13, 0.9, fer, 0, 0.45, 0, 'y', 0.12, 7);
     k3.bar([0, 6.3, 0], [1.35, 6.75, 0], 0.035, fer);
     k3.box(0.75, 0.1, 0.26, fer, 1.45, 6.8, 0);
     k3.box(0.62, 0.05, 0.2, verre, 1.45, 6.73, 0);
     const M = new X.Matrix4(), q = new X.Quaternion(), Y = new X.Vector3(0, 1, 0), un = new X.Vector3(1, 1, 1);
-    if (pieds.length) for (const o of [...O.fusion(k3.g).children]) {
-      const m = new X.InstancedMesh(o.geometry, o.material, pieds.length);
-      pieds.forEach((e, i) => { M.compose(new X.Vector3(...P(...e.pied)), q.setFromAxisAngle(Y, -e.a), un); m.setMatrixAt(i, M); });
-      m.castShadow = true;
-      m.frustumCulled = false;
-      sc.add(m);
-    }
-    // Halo autour de chaque lampe
-    const pos = l.flatMap((e) => (e.pied ? P(e.pied[0] + Math.cos(e.a) * 1.45, e.pied[1] + Math.sin(e.a) * 1.45, 6.65) : [])), gp = new X.BufferGeometry();
-    gp.setAttribute('position', new X.Float32BufferAttribute(pos, 3));
+    const pieces = O.fusion(k3.g).children.slice();
+    for (const o of pieces) o.geometry.userData.commun = true;
     const rond = new X.CanvasTexture(toile(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,236,200,1)'); r.addColorStop(0.2, 'rgba(255,206,130,.55)'); r.addColorStop(1, 'rgba(255,180,90,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }));
-    const mp = new X.PointsMaterial({ map: rond, size: 3.4, transparent: true, depthWrite: false, blending: X.AdditiveBlending, fog: false, opacity: 0 }), pts = new X.Points(gp, mp);
-    pts.frustumCulled = false;
-    sc.add(pts);
+    const mp = new X.PointsMaterial({ map: rond, size: 3.4, transparent: true, depthWrite: false, blending: X.AdditiveBlending, fog: false, opacity: 0, visible: false });
+    /** l : lampadaires du quartier, rues : ses rues. */
+    const ajouter = (cle, l, rues) => {
+      const g = new X.Group(), pieds = l.filter((e) => e.pied);
+      if (pieds.length) {
+        for (const o of pieces) {
+          const m = new X.InstancedMesh(o.geometry, o.material, pieds.length);
+          pieds.forEach((e, i) => { M.compose(new X.Vector3(...P(...e.pied)), q.setFromAxisAngle(Y, -e.a), un); m.setMatrixAt(i, M); });
+          m.castShadow = true;
+          m.frustumCulled = false;
+          g.add(m);
+        }
+        // Halo autour de chaque lampe
+        const gp = new X.BufferGeometry();
+        gp.setAttribute('position', new X.Float32BufferAttribute(pieds.flatMap((e) => P(e.pied[0] + Math.cos(e.a) * 1.45, e.pied[1] + Math.sin(e.a) * 1.45, 6.65)), 3));
+        g.add(new X.Points(gp, mp));
+        eclairer(g);
+      }
+      sc.add(g);
+      quartiers.set(cle, { l, rues, g });
+      perime = true;
+      force(nuit);
+    };
+    const retirer = (cle) => { const q3 = quartiers.get(cle); if (!q3) return; sc.remove(q3.g); q3.g.children.forEach((o) => o.geometry.userData.commun || o.geometry.dispose()); quartiers.delete(cle); };
     const force = (n) => {
+      nuit = n;
       const f = Math.max(0, Math.min(1, (n - 0.35) / 0.3));
+      if (f > 0 && perime) peindre();
       COM.nuitL.value = f * 3.4;
       verre.emissiveIntensity = f * 3;
       mp.opacity = f * 0.8;
-      pts.visible = f > 0;
+      mp.visible = f > 0;
     };
-    force(0);
-    return { force, fermer: () => { tex.dispose(); rond.dispose(); COM.lampes.value = null; COM.nuitL.value = 0; } };
+    /** Recentre la carte de lumière sur le point (x, y) s'il s'approche de son bord. */
+    const centrer = (x, y) => {
+      if (Math.abs(x - (L[0] + L[2]) / 2) < 330 && Math.abs(y - (L[1] + L[3]) / 2) < 330) return;
+      const a = Math.round(x) - w / 2, b = Math.round(y) - h / 2;
+      L = [a, b, a + w, b + h];
+      perime = true;
+      force(nuit);
+    };
+    return { ajouter, retirer, force, centrer, fermer: () => { tex.dispose(); rond.dispose(); for (const o of pieces) o.geometry.dispose(); COM.lampes.value = null; COM.nuitL.value = 0; } };
   };
-  return { pose, motif, cadre, taches, sport, buts, matSol, eclairer, lampadaires, allumer };
+  return { pose, motif, cadre, taches, sport, buts, matSol, eclairer, lampadaires, eclairage };
 })();
