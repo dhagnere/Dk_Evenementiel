@@ -93,10 +93,15 @@ window.Ville3D = (() => {
       const souffle = async () => { if (performance.now() - t > 9) { await pause(); t = performance.now(); } };
       const g = new X.Group(), Z = c.q.Z, r = c.q.rel, C = r && [r.x, r.y, r.x + r.l / 2, r.y + r.h / 2];
       const dedans = (b) => C && b.x0 >= C[0] && b.y0 >= C[1] && b.x1 <= C[2] && b.y1 <= C[3];
-      for (const [l, releve] of [[c.b.filter(dedans), true], [c.b.filter((b) => !dedans(b)), false]]) {
+      for (const [l, releve] of [[c.b.filter((b) => !dedans(b)), false], [c.b.filter(dedans), true]]) {
         if (!l.length) continue;
-        const e = etendue(l, 3), rr = releve ? r : L93.relief(Z.B, null, e), reste = l.filter((b) => !b.toit);
-        for (const b of reste) { if (releve) TO.poser([b], r); else b.toit = TO.plat(b); await souffle(); }
+        const e = etendue(l, 3), reste = l.filter((b) => !b.toit);
+        // Un bâtiment à cheval sur la limite d'un relevé a droit au sien, pour ne pas finir en boîte
+        let propre = null;
+        if (!releve && l.some((b) => b.s > 300)) { e[2] = e[0] + Math.ceil((e[2] - e[0]) / 30) * 30; propre = await L93.lidar(site, e); t = performance.now(); }
+        const rr = releve ? r : L93.relief(Z.B, propre, e);
+        for (const b of reste) { if (releve) TO.poser([b], r, Z.B); else if (!propre) b.toit = TO.plat(b); await souffle(); }
+        if (propre) { TO.poser(reste, rr, Z.B); for (const b of reste) b.toit ||= TO.plat(b); }
         const w = (e[2] - e[0]) * 4, h = (e[3] - e[1]) * 4, d = o.cv(w, h, (k) => { k.fillStyle = '#000'; k.fillRect(0, 0, w, h); o.plan(k, 4, e, Z.B.filter((b) => b.x1 > e[0] && b.y1 > e[1] && b.x0 < e[2] && b.y0 < e[3])); k.fillStyle = '#fff'; k.fill('evenodd'); }).getContext('2d').getImageData(0, 0, w, h).data;
         const enB = (px, py) => { const i = Math.floor((px - e[0]) * 4), j = Math.floor((py - e[1]) * 4); return i >= 0 && j >= 0 && i < w && j < h && d[(j * w + i) * 4] > 127; };
         const hAt = lecteur(rr);

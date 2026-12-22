@@ -42,7 +42,7 @@ window.Edifices3D = (() => {
 
   /** Façade d'un bâtiment typé, un pan de mur à la fois. Rend vrai quand le mur est dessiné. */
   const facade = (b, c) => {
-    if (!propre(b)) return false;
+    if (!propre(b) && !b.verre) return false;
     const { L, at, profil, V, creux, verre, vois, F, Q } = c, t = murDe(b) || rgb('#cccccc'), BL = rgb(BLANC), PR = rgb(PIERRE), ux = 1 / 1.76;
     const pr = profil(0, L), hm = Math.min(...pr.map((q) => q[1])), porte = b.entree && Math.hypot(c.mx - b.entree.x, c.my - b.entree.y) < 0.2;
     /** Mur plein de y0 à y1 ou, sans y1, jusqu'au toit. */
@@ -51,7 +51,7 @@ window.Edifices3D = (() => {
       const l = profil(s0, s1);
       for (let i = 1; i < l.length; i++) { const [a, u] = l[i - 1], [z, v] = l[i]; if (Math.max(u, v) > y0) Fa.q(at(a, y0), at(z, y0), at(z, Math.max(y0, v)), at(a, Math.max(y0, u)), k, [[a * ux, y0 * ux], [z * ux, y0 * ux], [z * ux, Math.max(y0, v) * ux], [a * ux, Math.max(y0, u) * ux]]); }
     };
-    if (vois((L / 2)) && vois(L * 0.15) && vois(L * 0.85)) { plein(0, L, 0); return true; }
+    if (!b.verre && vois((L / 2)) && vois(L * 0.15) && vois(L * 0.85)) { plein(0, L, 0); return true; }
     /** Rangée de baies entre y0 et y1 ; ce qui reste du pan est plein. */
     const baies = (y0, y1, pas, w, { b0 = 0.8, h = 1.7, cadre: cd = BL, mur = F.mur, k = t, croix = 2, r = -0.14, sauf } = {}) => {
       const n = Math.max(1, Math.round(L / pas)), l = L / n;
@@ -69,6 +69,18 @@ window.Edifices3D = (() => {
     };
     const corniche = (k = PR, o = 0.28) => { for (let i = 1; i < pr.length; i++) { const [a, u] = pr[i - 1], [z, v] = pr[i]; if (Math.abs(v - u) > (z - a) * 4) continue; F.cad.q(at(a, u - 0.3, o), at(z, v - 0.3, o), at(z, v + 0.05, o), at(a, u + 0.05, o), k); F.cad.q(at(a, u + 0.05, o), at(z, v + 0.05, o), at(z, v + 0.05, -0.15), at(a, u + 0.05, -0.15), k); F.cad.q(at(a, u - 0.3, 0), at(z, v - 0.3, 0), at(z, v - 0.3, o), at(a, u - 0.3, o), k); } };
     const g = b.g;
+    if (b.verre) {
+      // Bâtiment vitré : trames de verre entre des poteaux clairs, sur un soubassement
+      const CL = rgb('#d3d0c7'), y0 = 0.5, y1 = hm - 0.7, haut = 0.6;
+      if (L < 2.4 || y1 < 2.5) { plein(0, L, 0, undefined, F.cad, CL); return true; }
+      const n = Math.max(1, Math.round(L / 9)), l = L / n;
+      Q(0, L, 0, y0, 0, F.cad, rgb('#8f8d86'));
+      // Le verre monte jusqu'au toit et en suit la ligne
+      for (let i = 1; i < pr.length; i++) { const [a, u] = pr[i - 1], [z, v] = pr[i], g = u - haut, d = v - haut; F.rid.q(at(a, y0, -0.12), at(z, y0, -0.12), at(z, d, -0.12), at(a, g, -0.12), [1, 1, 1], [[a, y0], [z, y0], [z, d], [a, g]]); F.cad.q(at(a, g, 0), at(z, d, 0), at(z, v, 0), at(a, u, 0), CL); }
+      for (let i = 0; i <= n; i++) { const s = Math.max(0.28, Math.min(L - 0.28, i * l)); V(s - 0.28, s + 0.28, 0, Math.min(...profil(s - 0.27, s + 0.27).map((q) => q[1])) - haut, -0.12, 0.1, CL); }
+      corniche(CL, 0.3);
+      return true;
+    }
     if (g === 'gymnase' || g === 'hangar' || g === 'piscine') {
       // Soubassement en dur, bardage nervuré, bandeau vitré sous le toit
       const ac = rgb(accent(b)), bas = Math.min(2.6, hm * 0.4), haut = g === 'gymnase' && hm > 5.5 && L > 6;

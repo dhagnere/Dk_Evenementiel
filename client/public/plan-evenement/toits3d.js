@@ -82,8 +82,134 @@ self.Toits3D = (() => {
     return r;
   };
 
+  /** Au-delà, seul un vitrage explique un relevé aussi brouillé sur un grand bâtiment. */
+  const TROUBLE = 12;
+  /** Longueur des ressauts d'un toit, en mètres : très grande quand le relevé est brouillé, comme sous une verrière. */
+  const ressauts = (t) => {
+    const { l, h, pas, dans, lab, pans } = t;
+    let s = 0;
+    for (let c = 0; c < l * h; c++) if (dans[c]) for (const x of [c + 1, c + l]) if (dans[x] && lab[x] !== lab[c]) { const u = t.u0 + ((c % l) + 0.5) * pas, v = t.v0 + (((c / l) | 0) + 0.5) * pas; if (Math.abs(cote(pans[lab[c]], u, v) - cote(pans[lab[x]], u, v)) > 0.7) s += pas; }
+    return s;
+  };
+
+  /** Meilleure coupure de 0..n en morceaux d'au moins m éléments ; cout(a, b) est le coût du morceau [a, b[. */
+  const morceler = (n, m, cout) => {
+    const f = new Float64Array(n + 1).fill(1e18), d = new Int32Array(n + 1);
+    f[0] = 0;
+    for (let b = m; b <= n; b++) for (let a = 0; a <= b - m; a++) if (f[a] < 1e17) { const s = f[a] + cout(a, b); if (s < f[b]) { f[b] = s; d[b] = a; } }
+    const r = [];
+    for (let b = n; b > 0; b = d[b]) r.unshift([d[b], b]);
+    return r;
+  };
+
+  /**
+   * Corps central couvert d'une voûte vitrée, entre deux terrasses : le laser ne rend que le faîte et le plancher sous le verre.
+   * On garde les hauteurs de chaque corps, et les mêmes lignes de bout en bout. Rend null si le bâtiment n'a pas cette forme.
+   */
+  const voute = (profils, corps, m, pas) => {
+    const med = (L) => { const l = L.flatMap(([v, w]) => (v === v ? Array(w).fill(v) : [])).sort((p, q) => p - q); return l.length ? l[l.length >> 1] : NaN; };
+    const C = profils.map((P, i) => {
+      const A = [];
+      for (const e of P) for (let c = e.u; c < e.v; c++) A.push(e.h[0] + ((e.h[1] - e.h[0]) * (c + 0.5 - e.u)) / (e.v - e.u));
+      const H = Math.max(...A), k = A.indexOf(H), bas = Math.min(...A), autour = (f) => { let a = k, z = k + 1; while (a > 0 && f(A[a - 1])) a--; while (z < m && f(A[z])) z++; return [a, z]; };
+      const [k0, k1] = autour((v) => v > H - 1.6), [b0, b1] = autour((v) => v > (H + bas) / 2), w = corps[i][1] - corps[i][0], moy = (a, z) => med(A.slice(a, z).map((v) => [v, 1]));
+      return { w, H: moy(k0, k1), k: (k0 + k1) / 2, l: k1 - k0, b0, b1, s: med([...A.slice(b0, k0), ...A.slice(k1, b1)].map((v) => [v, 1])), g: moy(0, b0), d: moy(b1, m) };
+    });
+    const M = (f) => med(C.map((e) => [f(e), e.w])), long = C.reduce((s, e) => s + e.w, 0), net = C.reduce((s, e) => s + (e.H - e.s > 2 ? e.w : 0), 0);
+    const b0 = Math.round(M((e) => e.b0)), b1 = Math.round(M((e) => e.b1)), k = M((e) => e.k), r = M((e) => e.l) / 2 + 0.22 * Math.max(0, b1 - b0 - M((e) => e.l)), g = M((e) => e.g), d = M((e) => e.d), s0 = M((e) => e.s);
+    if (net < long * 0.5 || r * pas < 2.5 || k - r < b0 || k + r > b1 || long < 25) return null;
+    return C.map((e) => {
+      const s = e.s === e.s ? e.s : s0, H = Math.max(e.H, s + 1.2), P = [], n = 10, traverse = H - s > 4, pose = (u, v, a, z, arc) => { if (v > u) P.push({ u, v, h: [a, z], arc, verre: arc && traverse }); }; // le laser a traversé la voûte : elle est en verre
+      if (b0 > 1) pose(0, b0, g, g);
+      const arc = (i) => s + 0.35 + (H - s - 0.35) * Math.sqrt(Math.max(0, 1 - ((2 * i) / n - 1) ** 2)), x = (i) => Math.round(k - r + (2 * r * i) / n);
+      pose(b0 > 1 ? b0 : 0, x(0), s, s);
+      for (let i = 0; i < n; i++) pose(x(i), x(i + 1), arc(i), arc(i + 1), true);
+      pose(x(n), b1 < m - 1 ? b1 : m, s, s);
+      if (b1 < m - 1) pose(b1, m, d, d);
+      return P;
+    });
+  };
+
+  /**
+   * Le laser traverse le vitrage : sous une verrière, le relevé est troué et les pans sortent en lambeaux. Un grand bâtiment régulier est alors
+   * redessiné comme une suite de corps, chacun avec un même profil en travers sur toute sa longueur : terrasse, mur, voûte...
+   * Rend le nouveau toit, ou rien quand le premier était meilleur.
+   */
+  const reprofiler = (b, t, z, sur, tous, voisin) => {
+    const { l, h, pas } = t, S = tous.length * pas * pas;
+    if (S < 150 || S > 12000 || /^(eglise|chapelle|culte|beffroi|tour|chateau)$/.test(b.g || '') || /^(Eglise|Chapelle|Tour|Château)/.test(b.n || '')) return null;
+    let i0 = l, i1 = 0, j0 = h, j1 = 0;
+    for (const c of tous) { const i = c % l, j = (c / l) | 0; i0 = Math.min(i0, i); i1 = Math.max(i1, i + 1); j0 = Math.min(j0, j); j1 = Math.max(j1, j + 1); }
+    const r0 = ressauts(t);
+    if (tous.length < 0.78 * (i1 - i0) * (j1 - j0) || r0 < (voisin ? 0.5 : 5) * Math.sqrt(S)) return null;
+    const ecart = (e) => tous.reduce((s, c) => (sur[c] ? s + Math.min(6, Math.abs(z[c] - cote(e.pans[e.lab[c]], e.u0 + ((c % l) + 0.5) * pas, e.v0 + (((c / l) | 0) + 0.5) * pas))) : s), 0) / tous.length;
+    const essai = (long) => { // long : l'axe des corps suit u
+      const k = 1 / pas, [a0, a1, c0, c1] = long ? [i0, i1, j0, j1] : [j0, j1, i0, i1], n = Math.round((a1 - a0) / k), m = c1 - c0, C = (a, c) => (long ? c * l + a : a * l + c);
+      if (n < 6 || m < 6) return null;
+      const med = (L) => { L.sort((p, q) => p - q); return L[L.length >> 1]; };
+      // Une tranche par mètre : hauteur médiane à chaque pas en travers
+      const T = Array.from({ length: n }, (_, i) => Array.from({ length: m }, (_, c) => { const L = []; for (let e = 0; e < k; e++) { const x = C(a0 + i * k + e, c0 + c); if (sur[x]) L.push(z[x]); } return L.length ? med(L) : NaN; }));
+      const s1 = T[0].map(() => [0]), s2 = T[0].map(() => [0]), s0 = T[0].map(() => [0]);
+      for (let c = 0; c < m; c++) for (let i = 0; i < n; i++) { const v = T[i][c], o = v === v; s0[c].push(s0[c][i] + (o ? 1 : 0)); s1[c].push(s1[c][i] + (o ? v : 0)); s2[c].push(s2[c][i] + (o ? v * v : 0)); }
+      const corps = morceler(n, 4, (a, e) => { let s = 0; for (let c = 0; c < m; c++) { const q = s0[c][e] - s0[c][a], x = s1[c][e] - s1[c][a]; if (q) s += s2[c][e] - s2[c][a] - (x * x) / q; } return s * pas + 60 + m * pas * 6; });
+      let profils = corps.map(([a, e]) => {
+        const p = Array.from({ length: m }, (_, c) => { const L = []; for (let i = a; i < e; i++) if (T[i][c] === T[i][c]) L.push(T[i][c]); return L.length ? med(L) : NaN; });
+        for (let c = 1; c < m; c++) if (p[c] !== p[c]) p[c] = p[c - 1];
+        for (let c = m - 2; c >= 0; c--) if (p[c] !== p[c]) p[c] = p[c + 1];
+        const X = [0], Y = [0], XX = [0], XY = [0], YY = [0];
+        p.forEach((y, x) => { X.push(X[x] + x); Y.push(Y[x] + y); XX.push(XX[x] + x * x); XY.push(XY[x] + x * y); YY.push(YY[x] + y * y); });
+        const droite = (u, v) => { const N = v - u, sx = X[v] - X[u], sy = Y[v] - Y[u], D = N * (XX[v] - XX[u]) - sx * sx, g = D ? (N * (XY[v] - XY[u]) - sx * sy) / D : 0; return [g, (sy - g * sx) / N]; };
+        let M = morceler(m, Math.min(3, m), (u, v) => { const [g, o] = droite(u, v); return Math.max(0, YY[v] - YY[u] - g * (XY[v] - XY[u]) - o * (Y[v] - Y[u])) + 1.6; }).map(([u, v]) => { const [g, o] = droite(u, v); return Math.abs(g / pas) < 0.12 ? { u, v, g: 0, o: (Y[v] - Y[u]) / (v - u) } : { u, v, g, o }; });
+        // Une rampe raide est un mur que le relevé a étalé : elle disparaît au profit de ses voisins
+        for (let i = 0; i < M.length && M.length > 1; ) {
+          const e = M[i];
+          if (Math.abs(e.g / pas) < 1.35) { i++; continue; }
+          const x = (e.u + e.v) >> 1, A = M[i - 1], B = M[i + 1];
+          if (A) A.v = B ? x : e.v;
+          if (B) B.u = A ? x : e.u;
+          M.splice(i, 1);
+        }
+        for (const e of M) { const f = Math.max(-1.2 * pas, Math.min(1.2 * pas, e.g)); if (f !== e.g) { const x = (e.u + e.v) / 2; e.o += (e.g - f) * x; e.g = f; } }
+        // Deux morceaux qui se touchent presque se rejoignent exactement
+        const H = M.map((e) => [e.o + e.g * (e.u - 0.5), e.o + e.g * (e.v - 0.5)]);
+        for (let i = 1; i < M.length; i++) if (Math.abs(H[i][0] - H[i - 1][1]) < 1.3) { const y = M[i].g && M[i - 1].g ? (H[i][0] + H[i - 1][1]) / 2 : M[i].g ? H[i - 1][1] : H[i][0]; if (M[i].g) H[i][0] = y; if (M[i - 1].g) H[i - 1][1] = y; if (!M[i].g && !M[i - 1].g && Math.abs(H[i][0] - H[i - 1][1]) < 0.5) H[i][0] = H[i][1] = H[i - 1][1]; }
+        return M.map((e, i) => ({ u: e.u, v: e.v, h: H[i] }));
+      });
+      const V = r0 > TROUBLE * Math.sqrt(S) && b.u !== 'Résidentiel' ? voute(profils, corps, m, pas) : null;
+      if (V) profils = V;
+      // Les murs intérieurs s'alignent d'un corps à l'autre
+      const bords = profils.flatMap((P, i) => P.slice(1).map((e) => [e.u, corps[i][1] - corps[i][0]])).sort((p, q) => p[0] - q[0]), aligne = new Map();
+      for (let i = 0; i < bords.length; ) { let e = i, x = 0, w = 0; while (e < bords.length && bords[e][0] - bords[i][0] <= 1.5 / pas) { x += bords[e][0] * bords[e][1]; w += bords[e][1]; e++; } for (let q = i; q < e; q++) aligne.set(bords[q][0], Math.round(x / w)); i = e; }
+      const r = { ...t, lab: new Uint8Array(l * h).fill(VIDE), pans: [], aretes: {}, chiens: [], suites: [], voute: !!V }, base = long ? t.v0 : t.u0;
+      let suite = 0;
+      profils.forEach((P, i) => {
+        let avant = null;
+        for (const e of P) {
+          const u = !e.u || V ? e.u : aligne.get(e.u), v = e.v === m || V ? e.v : aligne.get(e.v);
+          if (v <= u || r.pans.length > 240) continue;
+          const x0 = base + (c0 + u) * pas, g = (e.h[1] - e.h[0]) / ((v - u) * pas), id = r.pans.push(long ? [0, g, e.h[0] - g * x0] : [g, 0, e.h[0] - g * x0]) - 1;
+          if (avant === null || Math.abs(avant - e.h[0]) > 0.7) suite++;
+          r.suites[id] = suite; // pans d'une même voûte
+          if (e.arc) (r.arcs ||= []).push(id);
+          if (e.verre) (r.verres ||= []).push(id);
+          avant = e.h[1];
+          for (let a = a0 + corps[i][0] * k; a < (i === corps.length - 1 ? a1 : a0 + corps[i][1] * k); a++) for (let c = c0 + u; c < c0 + v; c++) { const q = C(a, c); if (t.dans[q]) r.lab[q] = id; }
+        }
+      });
+      if (!r.pans.length || tous.some((c) => r.lab[c] === VIDE)) return null;
+      return r;
+    };
+    const e0 = ecart(t);
+    let mieux = null;
+    for (const r of [essai(true), essai(false)]) if (r) { r.r = ressauts(r); r.e = ecart(r); if (!mieux || r.voute > mieux.voute || (r.voute === mieux.voute && r.e + (r.r / S) * 4 < mieux.e + (mieux.r / S) * 4)) mieux = r; }
+    if (!mieux || mieux.r > r0 * (voisin ? 1 : 0.75) || mieux.e > e0 + (mieux.voute ? 2.5 : 1.1)) return null;
+    etendre(mieux, 4, false);
+    mieux.trouble = r0 / Math.sqrt(S);
+    return mieux;
+  };
+
   /** Cherche les pans d'un bâtiment. lire(x, y) donne la hauteur relevée en mètres. */
-  const modeler = (b, lire) => {
+  const modeler = (b, lire, voisin) => {
     const t = grille(b), { l, h, pas, dans, lab } = t, n = l * h, z = new Float32Array(n), sur = new Uint8Array(n), U = (c) => t.u0 + ((c % l) + 0.5) * pas, V = (c) => t.v0 + (((c / l) | 0) + 0.5) * pas;
     const tous = [];
     for (let c = 0; c < n; c++) if (dans[c]) { z[c] = lire(...monde(t, U(c), V(c))); tous.push(c); }
@@ -231,6 +357,9 @@ self.Toits3D = (() => {
       if (Math.abs(d) < 1.6) lab[c] = d > 0 ? A : B;
     }
 
+    const net = reprofiler(b, t, z, sur, tous, voisin);
+    if (net) return net;
+
     // Cheminées et lucarnes : petits volumes qui dépassent d'un pan incliné
     const haut = (c) => (sur[c] && t.pans[lab[c]].e && z[c] - cote(t.pans[lab[c]], U(c), V(c)) > 0.55 ? lab[c] : VIDE);
     for (const { e, p } of morceaux(t, haut)) {
@@ -263,17 +392,27 @@ self.Toits3D = (() => {
   };
   const hauteur = (t, x, y) => { const [u, v] = local(t, x, y); return Math.max(0.5, cote(t.pans[panDe(t, u, v)], u, v)); };
 
+  /** Distance d'un point à un contour. */
+  const bord = (p, r) => r.reduce((m, a, i) => { const c = r[(i + 1) % r.length], u = c[0] - a[0], v = c[1] - a[1], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * u + (p[1] - a[1]) * v) / (u * u + v * v || 1))); return Math.min(m, Math.hypot(p[0] - a[0] - k * u, p[1] - a[1] - k * v)); }, 1e9);
+
   /**
    * Modélise les toits qui ne le sont pas encore et réécrit le relief (hauteurs en cm sur deux octets) :
-   * les murs, les noms et les voisins lisent ainsi la même hauteur que le toit dessiné.
+   * les murs, les noms et les voisins lisent ainsi la même hauteur que le toit dessiné. alentour : bâtiments où chercher un voisin vitré.
    */
-  const poser = (bats, rel) => {
+  const poser = (bats, rel, alentour = bats) => {
     const { d, l, h } = rel;
+    const contigu = (b, q) => b.x0 < q.x1 + 0.6 && b.x1 > q.x0 - 0.6 && b.y0 < q.y1 + 0.6 && b.y1 > q.y0 - 0.6 && b.p[0].some((p) => bord(p, q.p[0]) < 0.6);
     const lire = (x, y) => rel.brut[Math.max(0, Math.min(h - 1, Math.floor((y - rel.y) * 2))) * l + Math.max(0, Math.min(l - 1, Math.floor((x - rel.x) * 2)))];
-    for (const b of bats) {
-      if (b.toit || b.x0 < rel.x || b.y0 < rel.y || b.x1 > rel.x + l / 2 || b.y1 > rel.y + h / 2) continue;
+    // Un bâtiment vitré d'abord, puis les corps qui lui sont accolés : ils sont vitrés aussi
+    const suite = bats.filter((b) => !b.toit && b.x0 >= rel.x && b.y0 >= rel.y && b.x1 <= rel.x + l / 2 && b.y1 <= rel.y + h / 2);
+    for (const b of suite) {
       if (!rel.brut) { rel.brut = new Float32Array(l * h); for (let k = 0; k < l * h; k++) rel.brut[k] = (d[k * 4] * 256 + d[k * 4 + 1]) / 100; }
       const t = (b.toit = modeler(b, lire));
+      if (t.trouble > TROUBLE && b.u !== 'Résidentiel') b.verre = true;
+    }
+    for (const b of suite) if (!b.verre && b.u !== 'Résidentiel' && !/^(eglise|chapelle|culte|beffroi|tour)$/.test(b.g || '') && alentour.some((q) => q.verre && q.toit?.trouble > TROUBLE && contigu(b, q))) { b.verre = true; b.toit = modeler(b, lire, true); }
+    for (const b of suite) {
+      const t = b.toit;
       for (let j = Math.max(0, Math.floor((b.y0 - rel.y) * 2)); j < Math.min(h, (b.y1 - rel.y) * 2); j++) for (let i = Math.max(0, Math.floor((b.x0 - rel.x) * 2)); i < Math.min(l, (b.x1 - rel.x) * 2); i++) {
         const [u, v] = local(t, rel.x + (i + 0.5) / 2, rel.y + (j + 0.5) / 2), a = Math.floor((u - t.u0) / t.pas), c = Math.floor((v - t.v0) / t.pas);
         if (a < 0 || c < 0 || a >= t.l || c >= t.h || !t.dans[c * t.l + a]) continue;
@@ -430,6 +569,8 @@ self.Toits3D = (() => {
     return { tuile: m('toit-tuile', tuiles, 1.76, 1.32, 0.03, 0.82), ardoise: m('toit-ardoise', ardoises, 1.76, 1.44, 0.008, 0.6), terrasse: m('toit-terrasse', etancheite, 4, 4, 0, 0.95), uni: new X.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: X.DoubleSide }) };
   })();
 
+  /** Pans d'une même voûte, ou pan seul. */
+  const groupe = (t, e) => (t.suites ? (Math.hypot(t.pans[e][0], t.pans[e][1]) > 0.1 ? 'v' : 'p') + t.suites[e] : e);
   /** Matière et teinte d'un bâtiment, d'après la photo aérienne : roux pour la tuile, gris pour l'ardoise. */
   const teintes = (l, env) => {
     const B = l.reduce((s, b) => [Math.min(s[0], b.x0), Math.min(s[1], b.y0), Math.max(s[2], b.x1), Math.max(s[3], b.y1)], [1e9, 1e9, -1e9, -1e9]).map((v, i) => (i < 2 ? Math.floor(v) : Math.ceil(v)));
@@ -439,34 +580,37 @@ self.Toits3D = (() => {
     g.drawImage(env.photo, (B[0] - env.L[0]) * 2, (B[1] - env.L[1]) * 2, w * 2, h * 2, 0, 0, w, h);
     const d = g.getImageData(0, 0, w, h).data, lin = (r, v, b) => { const k = new X.Color(r, v, b).convertSRGBToLinear(); return [k.r, k.g, k.b]; };
     return (b) => {
-      const t = b.toit, S = [[], []];
+      const t = b.toit, S = [[], []], G = {};
       for (let y = Math.max(0, Math.floor(b.y0 - B[1])); y < Math.min(h, b.y1 - B[1]); y++) for (let x = Math.max(0, Math.floor(b.x0 - B[0])); x < Math.min(w, b.x1 - B[0]); x++) {
         const [u, v] = local(t, B[0] + x + 0.5, B[1] + y + 0.5), i = Math.floor((u - t.u0) / t.pas), j = Math.floor((v - t.v0) / t.pas);
         if (i < 0 || j < 0 || i >= t.l || j >= t.h || !t.dans[j * t.l + i]) continue;
         const k = (y * w + x) * 4, p = t.pans[t.lab[j * t.l + i]];
         S[p && Math.hypot(p[0], p[1]) > 0.16 ? 0 : 1].push([d[k], d[k + 1], d[k + 2]]);
+        if (b.verre && p) { const q = (G[groupe(t, t.lab[j * t.l + i])] ||= [0, 0, 0, 0]); for (let e = 0; e < 3; e++) q[e] += d[k + e]; q[3]++; }
       }
       // La moitié la plus claire : le versant au soleil donne la vraie couleur
       const moy = (L) => { L.sort((p, q) => q[0] + q[1] + q[2] - p[0] - p[1] - p[2]); const n = Math.max(1, L.length >> 1), s = [0, 0, 0]; for (let i = 0; i < n && i < L.length; i++) for (let e = 0; e < 3; e++) s[e] += L[i][e] / n / 255; return L.length ? s : [0.5, 0.5, 0.5]; };
       const a = moy(S[0]), q = moy(S[1]), clair = (a[0] + a[1] + a[2]) / 3 || 0.5, roux = (a[0] - a[2]) / clair, f = 0.92 + ((b.x0 * 7 + b.y0 * 3) % 1 + 1) % 1 * 0.16;
       const vers = (c, base, k, lum) => { const m = (c[0] + c[1] + c[2]) / 3 || 0.5; return lin(...base.map((v, e) => Math.min(1, (v * (1 - k) + (c[e] / m) * lum * k) * f))); };
-      return { roux, genre: roux > SEUIL ? 'tuile' : 'ardoise', pente: roux > SEUIL ? vers(a, [0.66, 0.36, 0.26], 0.3, 0.42) : vers(a, [0.38, 0.39, 0.41], 0.25, Math.min(0.46, Math.max(0.32, clair * 0.65))), plate: vers(q, [0.6, 0.59, 0.57], 0.5, Math.min(0.78, Math.max(0.4, (q[0] + q[1] + q[2]) / 3))) };
+      // Un vitrage tire vers le bleu-vert ; le zinc et le béton restent neutres
+      const verre = (e) => { const q = G[groupe(t, e)], m = q && (q[0] + q[1] + q[2]) / 3; return !!t.verres?.includes(e) || (!!q && m / q[3] > 70 && (q[1] - q[0]) / m > (Math.hypot(t.pans[e][0], t.pans[e][1]) > 0.1 ? 0.03 : 0.055) && q[2] > q[0]); };
+      return { verre, roux, genre: roux > SEUIL ? 'tuile' : 'ardoise', pente: roux > SEUIL ? vers(a, [0.66, 0.36, 0.26], 0.3, 0.42) : vers(a, [0.38, 0.39, 0.41], 0.25, Math.min(0.46, Math.max(0.32, clair * 0.65))), plate: vers(q, [0.6, 0.59, 0.57], 0.5, Math.min(0.78, Math.max(0.4, (q[0] + q[1] + q[2]) / 3))) };
     };
   };
   const SEUIL = 0.2;
 
   /**
-   * Toits d'un groupe de bâtiments. o : P (plan vers scène), env (photo et emprise), texture, mur et vitre (matières des façades),
+   * Toits d'un groupe de bâtiments. o : P (plan vers scène), env (photo et emprise), texture, mur, vitre, verriere et rideau (matières des façades et des vitrages),
    * brique(b) teinte des murs. Rend un groupe three.js, une surface par matière.
    */
   const construire = (l, o) => {
     const G = new X.Group(), M = matieres(o.texture), lots = {}, teinte = teintes(l, o.env), V2 = (p) => new X.Vector2(p[0], p[1]);
-    const matiere = { ...M, mur: o.mur, vitre: o.vitre };
+    const matiere = { ...M, mur: o.mur, vitre: o.vitre, verriere: o.verriere, rideau: o.rideau };
     for (const b of l) {
       const t = (b.toit ||= plat(b)), c = teinte(b), brique = o.brique(b), zinc = [0.3, 0.32, 0.34], blanc = [1, 1, 1];
       const poser = (genre, P, uv, N, e, trou) => {
         const t = b.toit, a = t.pans[e], pente = Math.hypot(a[0], a[1]);
-        const [k, col] = genre === 'pan' ? (pente < 0.16 ? ['terrasse', c.plate] : pente > 1.5 ? ['ardoise', c.genre === 'ardoise' ? c.pente : zinc] : [c.genre, c.pente]) : genre === 'mur' ? ['mur', brique] : genre === 'vitre' ? ['vitre', blanc] : ['uni', genre === 'faite' ? c.pente.map((v) => v * 0.8) : zinc];
+        const [k, col] = b.verre && genre === 'pan' && c.verre(e) ? ['verriere', blanc] : b.verre && genre === 'mur' && Math.abs(P[0][2] - P[3][2]) > 2.2 ? ['rideau', blanc] : b.verre && genre === 'pan' && (pente > 0.1 || t.arcs?.includes(e)) ? ['uni', [0.13, 0.14, 0.155]] : b.verre && genre === 'mur' ? ['uni', [0.62, 0.6, 0.55]] : genre === 'pan' ? (pente < 0.16 ? ['terrasse', c.plate] : pente > 1.5 ? ['ardoise', c.genre === 'ardoise' ? c.pente : zinc] : [c.genre, c.pente]) : genre === 'mur' ? ['mur', brique] : genre === 'vitre' ? ['vitre', blanc] : ['uni', genre === 'faite' ? c.pente.map((v) => v * 0.8) : zinc];
         const s = (lots[k] ||= { p: [], n: [], u: [], c: [] }), kuv = k === 'mur' ? 1 / 1.76 : 1;
         const tri = P.length === 3 && !trou ? [[0, 1, 2]] : P.length === 4 && !trou && genre !== 'pan' ? [[0, 1, 2], [0, 2, 3]] : X.ShapeUtils.triangulateShape(P.map(V2), trou ? [trou.map(V2)] : []);
         const pts = trou ? [...P, ...trou.map(([x, y]) => { const [u, v] = local(t, x, y); return [x, y, cote(a, u, v)]; })] : P, tex = trou ? [...uv, ...trou.map(() => uv[0])] : uv;
