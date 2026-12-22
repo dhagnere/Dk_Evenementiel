@@ -38,7 +38,8 @@ export interface DefinitionModule {
   libelle: string;
   description: string;
   disponible: boolean;
-  niveaux: Record<Niveau, string>;
+  /** Niveaux proposés pour ce module ; un niveau absent n'est pas proposé. */
+  niveaux: Partial<Record<Niveau, string>>;
 }
 
 /** Profil d'accès d'un compte : super-administrateur, direction de rattachement et droits par module. */
@@ -384,8 +385,14 @@ export interface EcheanceSuivi {
   date: string;
   faite: boolean;
   enRetard: boolean;
+  /** Branche responsable, et branche qui réalise si elle diffère (null : prestataire extérieur). */
+  branche: string;
+  brancheRealise?: string | null;
   bloquante?: boolean;
+  /** Libellé du rôle qui porte la tâche. */
   porte?: string;
+  etape?: string;
+  livrable?: string;
 }
 
 /** Étape (jalon) d'un événement suivi, avec son échéance. */

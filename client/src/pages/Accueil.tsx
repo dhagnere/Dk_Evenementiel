@@ -7,7 +7,7 @@ import type { SyntheseAccueil } from '../types';
 import { formatLong } from '../lib/projets';
 import { SettingOutlined } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
-import { ICONES_MODULES, ICONE_MODULE_PAR_DEFAUT, SECTIONS } from '../lib/navigation';
+import { ICONES_MODULES, ICONE_MODULE_PAR_DEFAUT, entreeDuModule } from '../lib/navigation';
 import { LIBELLES_NIVEAUX } from '../lib/droits';
 import { EncartCourrierAccueil } from '../components/CourrierAssistant';
 
@@ -71,7 +71,6 @@ export default function Accueil() {
   if (!session) return null;
   const MODULES_LIBELLES: Record<string, string> = { calendrier: 'Calendrier', stock: 'Stock & Protocole', projets: 'Projets' };
 
-  const racine = (code: string) => SECTIONS.find((s) => s.code === code)?.racine;
   const aucunAcces = !estSuperAdmin && !modules.some((m) => m.disponible && peut(m.code, 'lecture'));
 
   return (
@@ -99,7 +98,7 @@ export default function Accueil() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 16 }}>
         {modules.map((m) => {
           const accessible = peut(m.code, 'lecture');
-          const chemin = racine(m.code);
+          const chemin = entreeDuModule(m.code);
           const niveau = estSuperAdmin ? null : session.droits[m.code];
           const etiquette = !m.disponible ? (
             <Tag>Bientôt disponible</Tag>

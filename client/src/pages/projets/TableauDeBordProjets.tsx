@@ -62,7 +62,7 @@ export default function TableauDeBordProjets() {
           </Title>
         </div>
         <Space wrap>
-          <Button onClick={() => navigate('/calendrier/operationnel')}>Calendrier opérationnel</Button>
+          {peut('operationnel', 'lecture') && <Button onClick={() => navigate('/calendrier/operationnel')}>Calendrier opérationnel</Button>}
           {peut('projets', 'administration') && (
             <Button type="primary" onClick={() => setCreation(true)}>
               Nouveau projet

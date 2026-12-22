@@ -56,6 +56,9 @@ export default function App() {
           <Route path="/calendrier/carte" element={<Carte />} />
           <Route path="/calendrier/conflits" element={<Conflits />} />
         </Route>
+        <Route element={<RequireModule module="operationnel" niveau="lecture" />}>
+          <Route path="/calendrier/operationnel" element={<CalendrierOperationnel />} />
+        </Route>
         <Route element={<RequireModule module="calendrier" niveau="contribution" />}>
           <Route path="/calendrier/fiche-renseignement" element={<FicheRenseignement />} />
         </Route>
@@ -82,7 +85,6 @@ export default function App() {
         </Route>
 
         <Route element={<RequireModule module="projets" niveau="lecture" />}>
-          <Route path="/calendrier/operationnel" element={<CalendrierOperationnel />} />
           <Route path="/projets" element={<TableauDeBordProjets />} />
           <Route path="/projets/liste" element={<ListeProjets />} />
           <Route path="/projets/deposer" element={<DeposerDemande />} />

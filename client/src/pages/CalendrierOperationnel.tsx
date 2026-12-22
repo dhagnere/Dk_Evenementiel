@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
-import { Alert, Button, DatePicker, Empty, Grid, Modal, Select, Space, Switch, Tag, Typography } from 'antd';
-import { PlusOutlined } from '@ant-design/icons';
+import { Alert, Button, DatePicker, Dropdown, Empty, Grid, Modal, Select, Space, Switch, Tag, Typography } from 'antd';
+import { FilePdfOutlined, PlusOutlined } from '@ant-design/icons';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { majusculeInitiale } from '../lib/formatDate';
 import { formatTitreEvenement } from '../lib/formatTitre';
-import { comparerNoms } from '../lib/libelles';
-import { COULEURS_NIVEAU, METEO, STATUTS_PROJET, aujourdhui, decaler, formatLong, libelleRole, useReferentiels } from '../lib/projets';
+import { MAJ, comparerNoms } from '../lib/libelles';
+import { exporterEcheancesPdf } from '../lib/pdfEcheances';
+import { COULEURS_NIVEAU, METEO, STATUTS_PROJET, aujourdhui, decaler, formatLong } from '../lib/projets';
 import { lireRetour, useRetourFiche } from '../lib/retourFiche';
 import type { EcheanceSuivi, EtapeSuivi, EvenementSuivi } from '../types';
 import { CreerSuivi } from './projets/CreerSuivi';
@@ -90,7 +91,7 @@ function Vignette({ entree, couleur }: { entree: Entree; couleur: string }) {
 }
 
 /** Ligne détaillée d'une échéance, dans la fenêtre d'un jour ou celle des retards. */
-function LigneEntree({ entree, couleur, avecDate, role, onOuvrir }: { entree: Entree; couleur: string; avecDate?: boolean; role?: string; onOuvrir: () => void }) {
+function LigneEntree({ entree, couleur, avecDate, onOuvrir }: { entree: Entree; couleur: string; avecDate?: boolean; onOuvrir?: () => void }) {
   const { suivi } = entree;
   const date = entree.genre === 'evenement' ? suivi.dateJour : entree.genre === 'etape' ? entree.etape.date : entree.echeance.date;
   return (
@@ -115,7 +116,7 @@ function LigneEntree({ entree, couleur, avecDate, role, onOuvrir }: { entree: En
         <div style={{ fontSize: 12, color: '#595959' }}>
           {entree.genre === 'evenement'
             ? [`${formatLong(suivi.dateJour)}${suivi.dateFin ? ` → ${formatLong(suivi.dateFin)}` : ''}`, suivi.lieu].filter(Boolean).join(' · ')
-            : [formatTitreEvenement(suivi.titre), avecDate && `échéance du ${formatLong(date)}`, role].filter(Boolean).join(' · ')}
+            : [formatTitreEvenement(suivi.titre), avecDate && `échéance du ${formatLong(date)}`, entree.genre === 'tache' && entree.echeance.porte].filter(Boolean).join(' · ')}
         </div>
         {entree.genre === 'etape' && (
           <div style={{ fontSize: 12, color: '#595959' }}>
@@ -123,9 +124,11 @@ function LigneEntree({ entree, couleur, avecDate, role, onOuvrir }: { entree: En
           </div>
         )}
       </div>
-      <Button size="small" onClick={onOuvrir}>
-        Ouvrir le suivi
-      </Button>
+      {onOuvrir && (
+        <Button size="small" onClick={onOuvrir}>
+          Ouvrir le suivi
+        </Button>
+      )}
     </div>
   );
 }
@@ -139,11 +142,11 @@ interface EtatCalendrier {
 /**
  * Calendrier opérationnel : uniquement les événements dont le suivi a été créé, avec l'échéance de
  * chacune de leurs étapes. Le calendrier général (pages/Calendrier) garde tous les événements.
+ * Accès accordé à part (module « operationnel ») ; ouvrir ou créer un suivi dépend des droits Projets.
  */
 export default function CalendrierOperationnel() {
   const { peut } = useAuth();
   const navigate = useNavigate();
-  const ref = useReferentiels();
   const ecran = Grid.useBreakpoint();
   const mobile = !ecran.sm;
   const tablette = !ecran.md;
@@ -152,6 +155,8 @@ export default function CalendrierOperationnel() {
   const [choisis, setChoisis] = useState<string[]>(retour?.choisis ?? []);
   const [detail, setDetail] = useState(retour?.detail ?? false);
   const [suivis, setSuivis] = useState<EvenementSuivi[] | null>(null);
+  const [branches, setBranches] = useState<string[]>([]);
+  const [pdfEnCours, setPdfEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [jourOuvert, setJourOuvert] = useState<string | null>(null);
   const [retardsOuverts, setRetardsOuverts] = useState(false);
@@ -161,9 +166,10 @@ export default function CalendrierOperationnel() {
   const charger = useCallback(
     () =>
       api
-        .get<{ suivis: EvenementSuivi[] }>(`/projets/calendrier-operationnel${detail ? '?taches=oui' : ''}`)
+        .get<{ suivis: EvenementSuivi[]; branches: string[] }>(`/projets/calendrier-operationnel${detail ? '?taches=oui' : ''}`)
         .then((d) => {
           setSuivis(d.suivis);
+          setBranches(d.branches);
           setErreur(null);
         })
         .catch((err: Error) => setErreur(err.message)),
@@ -193,9 +199,29 @@ export default function CalendrierOperationnel() {
   }, [mois]);
   const allerAuMois = (n: number) => setMois(premier.add(n, 'month').format('YYYY-MM'));
 
+  const voitProjets = peut('projets', 'lecture');
   const peutCreer = peut('projets', 'administration');
+
+  /** Échéances du mois affiché, pour toutes les branches ou une seule, limitées aux événements choisis. */
+  const imprimer = async (branche: string | null) => {
+    setPdfEnCours(true);
+    try {
+      // Les tâches ne sont chargées à l'écran que sur demande : le PDF les relit toujours.
+      const d = await api.get<{ suivis: EvenementSuivi[] }>('/projets/calendrier-operationnel?taches=oui');
+      await exporterEcheancesPdf({
+        mois,
+        branches: branche ? [branche] : branches,
+        complet: branche === null,
+        suivis: d.suivis.filter((s) => choisis.length === 0 || choisis.includes(s._id)),
+        selection: choisis.length > 0,
+      });
+    } catch (err) {
+      setErreur(err instanceof Error ? err.message : 'Le PDF n’a pas pu être créé.');
+    } finally {
+      setPdfEnCours(false);
+    }
+  };
   const couleur = (e: Entree) => couleurs.get(e.suivi._id) ?? PALETTE[0];
-  const roleDe = (e: Entree) => (e.genre === 'tache' && ref && e.echeance.porte ? libelleRole(ref.referentiel, e.echeance.porte) : undefined);
   const ouvrir = (e: Entree) =>
     navigate(`/projets/${e.suivi._id}?onglet=${e.genre === 'demarche' ? 'reglementaire' : e.genre === 'evenement' ? 'pilotage' : 'retro'}`, {
       state: { depuis: 'calendrier-operationnel' },
@@ -220,11 +246,28 @@ export default function CalendrierOperationnel() {
           <DatePicker picker="month" value={premier} onChange={(d) => d && setMois(d.format('YYYY-MM'))} allowClear={false} format="MMMM YYYY" />
           <Button onClick={() => setMois(cleMois(jourCourant))}>Aujourd'hui</Button>
         </Space>
-        {peutCreer && (
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreation({ jour: null })}>
-            Créer un suivi
-          </Button>
-        )}
+        <Space wrap>
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              items: [
+                { key: 'toutes', label: MAJ('Toutes les branches') },
+                { type: 'divider' },
+                ...branches.map((b) => ({ key: `branche:${b}`, label: MAJ(b) })),
+              ],
+              onClick: ({ key }) => imprimer(key === 'toutes' ? null : key.slice('branche:'.length)),
+            }}
+          >
+            <Button icon={<FilePdfOutlined />} loading={pdfEnCours} disabled={!suivis?.length}>
+              Échéances du mois
+            </Button>
+          </Dropdown>
+          {peutCreer && (
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreation({ jour: null })}>
+              Créer un suivi
+            </Button>
+          )}
+        </Space>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
@@ -234,13 +277,13 @@ export default function CalendrierOperationnel() {
           showSearch
           optionFilterProp="label"
           maxTagCount="responsive"
-          placeholder="Tous les événements suivis"
+          placeholder={MAJ('Tous les événements suivis')}
           aria-label="Événements affichés"
           value={choisis}
           onChange={setChoisis}
           options={[...(suivis ?? [])]
             .sort((a, b) => comparerNoms(a.titre, b.titre) || a.dateJour.localeCompare(b.dateJour))
-            .map((s) => ({ value: s._id, label: `${s.titre} — ${formatLong(s.dateJour)}` }))}
+            .map((s) => ({ value: s._id, label: MAJ(`${s.titre} — ${formatLong(s.dateJour)}`) }))}
           style={{ flex: '1 1 260px', maxWidth: 520 }}
         />
         <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
@@ -268,9 +311,10 @@ export default function CalendrierOperationnel() {
                   type="link"
                   size="small"
                   style={{ padding: 0, whiteSpace: 'normal', height: 'auto', textAlign: 'left' }}
+                  disabled={!voitProjets}
                   onClick={() => navigate(`/projets/${s._id}`, { state: { depuis: 'calendrier-operationnel' } })}
                 >
-                  {s.titre} : {formatLong(s.dateCalendrier)} au calendrier, {formatLong(s.dateJour)} dans le suivi. Ouvrir pour aligner
+                  {s.titre} : {formatLong(s.dateCalendrier)} au calendrier, {formatLong(s.dateJour)} dans le suivi.{voitProjets && ' Ouvrir pour aligner'}
                 </Button>
               ))}
             </div>
@@ -400,7 +444,7 @@ export default function CalendrierOperationnel() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '65vh', overflowY: 'auto' }}>
           {entreesJour.length === 0 && <Empty description="Aucune échéance ce jour" image={Empty.PRESENTED_IMAGE_SIMPLE} />}
           {entreesJour.map((e) => (
-            <LigneEntree key={e.cle} entree={e} couleur={couleur(e)} role={roleDe(e)} onOuvrir={() => ouvrir(e)} />
+            <LigneEntree key={e.cle} entree={e} couleur={couleur(e)} onOuvrir={voitProjets ? () => ouvrir(e) : undefined} />
           ))}
         </div>
       </Modal>
@@ -408,22 +452,24 @@ export default function CalendrierOperationnel() {
       <Modal open={retardsOuverts} onCancel={() => setRetardsOuverts(false)} width={mobile ? '94%' : 720} title="Étapes en retard" footer={null}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '65vh', overflowY: 'auto' }}>
           {retards.map((e) => (
-            <LigneEntree key={e.cle} entree={e} couleur={couleur(e)} avecDate onOuvrir={() => ouvrir(e)} />
+            <LigneEntree key={e.cle} entree={e} couleur={couleur(e)} avecDate onOuvrir={voitProjets ? () => ouvrir(e) : undefined} />
           ))}
         </div>
       </Modal>
 
-      <CreerSuivi
-        ouvert={creation !== null}
-        jour={creation?.jour ?? null}
-        onFerme={() => setCreation(null)}
-        onCree={async (_, dateJour) => {
-          setCreation(null);
-          setChoisis([]);
-          await charger();
-          setMois(cleMois(dateJour));
-        }}
-      />
+      {peutCreer && (
+        <CreerSuivi
+          ouvert={creation !== null}
+          jour={creation?.jour ?? null}
+          onFerme={() => setCreation(null)}
+          onCree={async (_, dateJour) => {
+            setCreation(null);
+            setChoisis([]);
+            await charger();
+            setMois(cleMois(dateJour));
+          }}
+        />
+      )}
     </div>
   );
 }

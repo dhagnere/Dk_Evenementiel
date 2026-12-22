@@ -70,7 +70,8 @@ export function AppLayout() {
   // Sections visibles : modules accessibles au moins en lecture, administration pour les super-administrateurs.
   const pagesVisibles = (section: SectionNavigation) =>
     section.code === 'admin' ? section.pages : section.pages.filter((p) => peut(p.module ?? section.code, p.niveau ?? 'lecture'));
-  const sections = SECTIONS.filter((s) => (s.code === 'admin' ? estSuperAdmin : peut(s.code, 'lecture')));
+  // Une section s'affiche dès qu'une de ses pages est ouverte au compte, et mène à la première d'entre elles.
+  const sections = SECTIONS.filter((s) => (s.code === 'admin' ? estSuperAdmin : pagesVisibles(s).length > 0));
   const sectionCourante = sectionDuChemin(location.pathname);
   const pagesCourantes = sectionCourante ? pagesVisibles(sectionCourante) : [];
 
@@ -117,7 +118,7 @@ export function AppLayout() {
                     actif={sectionCourante?.code === s.code}
                     icone={s.icone}
                     label={s.libelle}
-                    onClick={() => allerA(s.racine)}
+                    onClick={() => allerA(pagesVisibles(s).find((p) => p.chemin === s.racine)?.chemin ?? pagesVisibles(s)[0].chemin)}
                   />
                 ))}
               </div>

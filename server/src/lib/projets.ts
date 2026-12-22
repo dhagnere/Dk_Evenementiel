@@ -139,6 +139,39 @@ export function roleTenu(ref: Referentiel, niveau: number, role: string): string
   return r && r.niveauMin > niveau ? 'pilote' : role;
 }
 
+/** Branche regroupant ce qui relève de la conduite de l'événement et non d'une branche opérationnelle. */
+export const BRANCHE_PILOTAGE = 'Pilotage et sécurité';
+
+const BRANCHES: Record<string, string | null> = {
+  ref_animation: 'Animation',
+  ref_protocole: 'Protocole',
+  ref_logistique: 'Technique',
+  ref_vsl: 'Technique',
+  ref_kiosc: 'KIOSC',
+  ref_affichage: 'Affichage',
+  ref_securite: BRANCHE_PILOTAGE,
+  prestataire: null, // extérieur au service
+};
+
+/**
+ * Branche du service dont relève un rôle. Un rôle ajouté au référentiel sous le nom « Référent X »
+ * donne la branche X ; les autres (pilote, chef de service, régisseur…) relèvent du pilotage.
+ */
+export function brancheDuRole(ref: Referentiel, role: string): string | null {
+  if (!role) return null;
+  if (role in BRANCHES) return BRANCHES[role];
+  const referent = ref.roles.find((r) => r.code === role)?.libelle.match(/^référent\s+(.+)$/i)?.[1];
+  return referent ? referent.charAt(0).toUpperCase() + referent.slice(1) : BRANCHE_PILOTAGE;
+}
+
+/** Branches du référentiel, dans l'ordre du service, le pilotage en dernier. */
+export function branchesDuReferentiel(ref: Referentiel): string[] {
+  const ordre = Object.values(BRANCHES);
+  const rang = (b: string) => (b === BRANCHE_PILOTAGE ? Infinity : ordre.includes(b) ? ordre.indexOf(b) : ordre.length);
+  const branches = new Set(ref.roles.map((r) => brancheDuRole(ref, r.code)).filter((b): b is string => b !== null));
+  return [...branches].sort((a, b) => (rang(a) === rang(b) ? 0 : rang(a) - rang(b)));
+}
+
 /** Délai de non-retour d'un module (jours avant J), ou null s'il n'en a pas. */
 export function delaiNonRetour(ref: Referentiel, module: string, niveau: number): number | null {
   const m = ref.modules.find((x) => x.code === module);

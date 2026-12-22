@@ -17,6 +17,9 @@ import {
   TYPES,
   THEMES_MATERIEL,
   aujourdhui,
+  brancheDuRole,
+  branchesDuReferentiel,
+  BRANCHE_PILOTAGE,
   conflitsMateriel,
   controlerReferentiel,
   ecrireReferentiel,
@@ -290,10 +293,11 @@ projetsRouter.get(
  * Événements suivis (un projet = un suivi) avec l'échéance de chacune de leurs étapes, pour le
  * calendrier opérationnel. Les événements du calendrier général sans suivi n'y figurent pas ; les
  * suivis annulés non plus. Avec `taches=oui`, ajoute les échéances de détail (tâches et démarches).
+ * Réservé aux super-administrateurs et aux comptes ayant reçu l'accès « Calendrier opérationnel ».
  */
 projetsRouter.get(
   '/calendrier-operationnel',
-  lecture,
+  requireModule('operationnel', 'lecture'),
   traiter(async (req, res) => {
     const detail = queryString(req.query.taches) === 'oui';
     const projets = await requete<{
@@ -335,8 +339,10 @@ projetsRouter.get(
     };
     const [tachesDe, franchisDe, demarchesDe] = [parProjet(taches), parProjet(franchis), parProjet(demarches)];
     const jourCourant = aujourdhui();
+    const libelleRole = (code: string) => ref.roles.find((r) => r.code === code)?.libelle ?? code;
 
     res.json({
+      branches: branchesDuReferentiel(ref),
       suivis: projets.map((p) => {
         const vue = pilotage(ref, p, tachesDe.get(p._id) ?? [], franchisDe.get(p._id) ?? []);
         // Un suivi clôturé n'a plus de retard à signaler.
@@ -372,7 +378,12 @@ projetsRouter.get(
               faite: t.fait,
               enRetard: ouvert && t.enRetard,
               bloquante: t.bloquante,
-              porte: t.porteTenu,
+              etape: t.jalonActif,
+              livrable: t.livrable,
+              porte: libelleRole(t.porteTenu),
+              // Branche responsable de la tâche, et branche qui la réalise si ce n'est pas la même.
+              branche: brancheDuRole(ref, t.porteTenu) ?? BRANCHE_PILOTAGE,
+              brancheRealise: brancheDuRole(ref, t.faitRole ? roleTenu(ref, vue.niveau, t.faitRole) : ''),
             })),
             demarches: (demarchesDe.get(p._id) ?? []).map((d) => ({
               _id: d._id,
@@ -380,6 +391,7 @@ projetsRouter.get(
               date: d.echeance,
               faite: d.statut === 'obtenu',
               enRetard: ouvert && d.statut !== 'obtenu' && d.echeance < jourCourant,
+              branche: BRANCHE_PILOTAGE,
             })),
           }),
         };

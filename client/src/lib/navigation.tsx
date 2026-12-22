@@ -60,7 +60,7 @@ export const SECTIONS: SectionNavigation[] = [
     racine: '/calendrier',
     pages: [
       { chemin: '/calendrier', libelle: 'Calendrier', icone: <CalendarOutlined /> },
-      { chemin: '/calendrier/operationnel', libelle: 'Calendrier opérationnel', icone: <CarryOutOutlined />, module: 'projets' },
+      { chemin: '/calendrier/operationnel', libelle: 'Calendrier opérationnel', icone: <CarryOutOutlined />, module: 'operationnel' },
       { chemin: '/calendrier/liste', libelle: 'Liste', icone: <UnorderedListOutlined /> },
       { chemin: '/calendrier/carte', libelle: 'Carte', icone: <EnvironmentOutlined /> },
       { chemin: '/calendrier/conflits', libelle: 'Conflits', icone: <WarningOutlined /> },
@@ -126,10 +126,16 @@ export const SECTIONS: SectionNavigation[] = [
 /** Icône de chaque module sur l'accueil, y compris ceux qui ne sont pas encore livrés. */
 export const ICONES_MODULES: Record<string, ReactNode> = {
   calendrier: <CalendarOutlined />,
+  operationnel: <CarryOutOutlined />,
   stock: <GiftOutlined />,
   projets: <ProjectOutlined />,
 };
 export const ICONE_MODULE_PAR_DEFAUT = <AppstoreOutlined />;
+
+/** Page d'entrée d'un module : la racine de sa section, ou sa page quand il est rangé dans la section d'un autre. */
+export function entreeDuModule(code: string): string | undefined {
+  return SECTIONS.find((s) => s.code === code)?.racine ?? SECTIONS.flatMap((s) => s.pages).find((p) => p.module === code)?.chemin;
+}
 
 /** Section à laquelle appartient un chemin. */
 export function sectionDuChemin(chemin: string): SectionNavigation | undefined {

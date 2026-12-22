@@ -26,6 +26,13 @@ Chaque compte a, **pour chaque module**, un niveau d'accès. Chaque niveau inclu
 | Validation | Valider les événements, changer leur statut et leurs dates |
 | Administration | Supprimer des événements, importer un CSV, fusionner les doublons, géocoder |
 
+| Niveau | Calendrier opérationnel |
+|---|---|
+| Lecture | Consulter le calendrier opérationnel ; imprimer les échéances du mois par branche |
+
+Cet accès s'accorde à part, compte par compte (Administration > Comptes et droits) : ni le Calendrier ni les Projets ne
+l'ouvrent. Sans lui, seuls les super-administrateurs voient l'onglet.
+
 | Niveau | Stock & Protocole |
 |---|---|
 | Lecture | Consulter le catalogue des goodies et le tableau de bord |
@@ -159,8 +166,11 @@ distinct du stock de goodies (consommé) : leurs règles de gestion diffèrent.
 - **Calendrier opérationnel** (`/calendrier/operationnel`, onglet du Calendrier) : uniquement les événements dont le suivi
   a été créé (un suivi = un projet), avec l'échéance de chacune de leurs étapes ; un interrupteur ajoute les tâches et les
   démarches. Le suivi se crée sur place, pour un événement choisi dans le calendrier général ou pour un nouvel événement
-  (inscrit aussi au calendrier général, sauf si la case est décochée). Les suivis annulés n'y figurent pas. Lecture :
-  Projets ; création : Projets, niveau Administration. Le calendrier général, lui, garde tous les événements.
+  (inscrit aussi au calendrier général, sauf si la case est décochée). Les suivis annulés n'y figurent pas. Accès :
+  « Calendrier opérationnel » ; création d'un suivi : en plus, Projets, niveau Administration. Le bouton « Échéances du
+  mois » édite un PDF par branche (étapes, tâches du mois, retards). La branche d'une tâche se déduit du rôle qui la porte
+  ou la réalise (`brancheDuRole()`, `server/src/lib/projets.ts` ; logistique et VSL relèvent de la branche Technique).
+  Le calendrier général, lui, garde tous les événements.
 - **Projet ↔ calendrier** : un projet se rattache à un événement du calendrier (onglet Informations). Si la date change
   au calendrier, la fiche projet le signale et propose d'aligner le jour J, ce qui décale tout le rétroplanning.
   L'acceptation d'une demande d'événement peut inscrire la manifestation au calendrier, au statut « À valider ».
