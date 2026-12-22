@@ -107,12 +107,12 @@ const carross=r=>r.a&&r.t!=='Route empierrée'||/^(Bretelle|Rond|Type)/.test(r.t
   // Sol des passages couverts, plus sombre que la rue
   if(Z===Z0)for(const q of PAS)for(const st of[pose('dalle'),'rgba(28,26,24,.42)']){c.setTransform(k,0,0,k,-o[0]*k,-o[1]*k);c.beginPath();c.moveTo(...q.A);c.lineTo(...q.B);c.setTransform(1,0,0,1,0,0);c.lineCap='butt';c.lineWidth=q.w*k;c.strokeStyle=st;c.stroke()}});
  const sol=(Z,o,w,d,k,y,fin,kg=8)=>{const cote=Z.env.mer?.zone(Z.env.L),pas=cote&&cote.sec?Math.max(3,Math.min(8,w/40)):0,g=new X.PlaneGeometry(w,d,pas?Math.ceil(w/pas):1,pas?Math.ceil(d/pas):1);g.rotateX(-Math.PI/2);if(pas){epouser(g,o[0]+w/2,o[1]+d/2);g.computeVertexNormals()}const m=new X.Mesh(g,TR.matSol(tx(peintSol(Z,k,o,w,d,fin)),new X.CanvasTexture(peintSol(Z,Math.min(kg,2048/Math.max(w,d)),o,w,d,false,true))));m.material.userData.propre=true;m.position.set(o[0]+w/2-cxm,y,o[1]+d/2-cym);m.receiveShadow=true;return m};
- sc.add(sol(Z0,[L[0],L[1]],LW,LD,Math.min(2.5,rn.capabilities.maxTextureSize/LW),-.05,false));const fo=box.map(Math.round),fw=fo[2]-fo[0],fd=fo[3]-fo[1],mt=Math.min(4096,rn.capabilities.maxTextureSize);sc.add(sol(Z0,fo,fw,fd,Math.min(28,mt/Math.max(fw,fd)),0,true));
+ await pause();sc.add(sol(Z0,[L[0],L[1]],LW,LD,Math.min(2.5,rn.capabilities.maxTextureSize/LW),-.05,false));const fo=box.map(Math.round),fw=fo[2]-fo[0],fd=fo[3]-fo[1],mt=Math.min(4096,rn.capabilities.maxTextureSize);await pause();sc.add(sol(Z0,fo,fw,fd,Math.min(28,mt/Math.max(fw,fd)),0,true));
  // Obstacles du promeneur : décor d'un côté, éléments du plan de l'autre, qui changent avec lui
  const decor=Obstacles.couche(),poses=Obstacles.couche(),solide=o=>{decor.ajouter(o);return o};
  const enTout=(px,py)=>enB(px,py)||B.some(b=>px>b.x0&&px<b.x1&&py>b.y0&&py<b.y1&&x.inside([px,py],b.p[0]));
- sc.add(OU.poser(env0,P,{largeur:lg,bati:enB}),solide(ED.enceintes(env0,P,{RT,bati:enTout,largeur:lg,garde:(px,py)=>px>=L[0]&&px<L[2]&&py>=L[1]&&py<L[3]})));
- if(mer)sc.add(Mer3D.poser(mer,P));
+ await pause();const ouvrages0=OU.poser(env0,P,{largeur:lg,bati:enB});await pause();sc.add(ouvrages0,solide(ED.enceintes(env0,P,{RT,bati:enTout,largeur:lg,garde:(px,py)=>px>=L[0]&&px<L[2]&&py>=L[1]&&py<L[3]})));
+ await pause();if(mer)sc.add(Mer3D.poser(mer,P));
  if(!env0.souterrain.vide){TR.eclairer(env0.souterrain.g);sc.add(env0.souterrain.g);if(env0.souterrain.obstacles)decor.ajouter(env0.souterrain.obstacles)}
  sc.add(solide(TR.buts(env0.sport,P)));const ruesL=RT.filter(carross),lampes=TR.eclairage(sc,P,lg),allumer=lampes.ajouter;lampes.ajouter=(c,l,r)=>{allumer(c,l,r);decor.poteaux(l.filter(e=>e.pied).map(e=>[e.pied[0]-cxm,e.pied[1]-cym,.14]))};lampes.ajouter('0',TR.lampadaires(ruesL,lg,B,(u,v)=>!enB(u,v)&&!env0.souterrain.lampeGenee(u,v),L),ruesL);lampes.centrer(cxm,cym);
  // Matériaux des façades, communs à tous les quartiers
