@@ -59,68 +59,203 @@ window.LieuxIGN = (() => {
       ? { photo: [base + 'photo.jpg'], ign: [base + 'plan-ign.jpg'] }
       : Object.fromEntries([['photo', 'HR.ORTHOIMAGERY.ORTHOPHOTOS'], ['ign', 'GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2']].map(([k, c]) => [k, [image(c, s, 800), image(c, s)]]));
 
-  /** Bâtiments (b), routes (r), eau (e), végétation (v) et arbres (a), en mètres depuis le coin nord-ouest de la carte. */
-  const quartier = async (s, base) => {
-    if (estCentre(s)) return lire(base + 'quartier.json');
+  /**
+   * L'IGN laisse parfois une requête sans réponse alors que la même, redemandée, aboutit en une seconde.
+   * Sans résultat après 4 s, on redemande, trois fois en tout, et la première réponse l'emporte.
+   * f reçoit le suffixe à ajouter à l'adresse, pour que le navigateur ne rattache pas la relance à la requête bloquée.
+   */
+  const relance = (f, delai = 4000) => new Promise((ok, ko) => {
+    let lances = 0, rates = 0, t = 0;
+    const essai = () => {
+      clearTimeout(t);
+      const n = ++lances;
+      if (n < 3) t = setTimeout(essai, delai);
+      f(n > 1 ? `&essai=${n}` : '').then((r) => { clearTimeout(t); ok(r); }, (e) => { if (++rates === 3) ko(e); else if (lances === rates) essai(); });
+    };
+    essai();
+  });
+
+  /** Lecture d'une couche de la BD TOPO autour du lieu, en mètres depuis le coin nord-ouest de la carte. */
+  const topo = (s, marge) => {
     const X0 = s.x - W / 2, Y1 = s.y + H / 2;
-    const couche = async (nom) =>
-      (await lire(`${SERVEUR}/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application/json&SRSNAME=EPSG:2154&TYPENAMES=BDTOPO_V3:${nom}&BBOX=${bbox(s)},EPSG:2154`)).features;
+    const zone = [X0 - marge, Y1 - H - marge, X0 + W + marge, Y1 + marge].join(',');
     const loc = (l) => l.map((p) => [Math.round((p[0] - X0) * 10) / 10, Math.round((Y1 - p[1]) * 10) / 10]).filter((p, i, t) => !i || p[0] !== t[i - 1][0] || p[1] !== t[i - 1][1]);
     const parties = (g, simple) => (g.type === simple ? [g.coordinates] : g.coordinates);
     const surfaces = (F) => F.flatMap((f) => parties(f.geometry, 'Polygon').map((p) => p.map(loc)));
-    const [bat, rou, eau, veg] = await Promise.all(['batiment', 'troncon_de_route', 'surface_hydrographique', 'zone_de_vegetation'].map(couche));
     return {
-      b: bat.flatMap((f) => surfaces([f]).map((p) => ({ h: f.properties.hauteur || 4, p, ...(f.properties.nature === 'Eglise' ? { n: 'Eglise' } : {}) }))),
-      r: rou
-        .filter((f) => [null, undefined, '0'].includes(f.properties.position_par_rapport_au_sol))
-        .flatMap((f) => {
-          const q = f.properties;
-          return parties(f.geometry, 'LineString').map((l) => ({
-            n: q.nom_voie_ban_gauche || q.nom_voie_ban_droite || '',
-            l: q.largeur_de_chaussee || 0,
-            t: q.nature,
-            a: q.nature.startsWith('Route') && q.acces_vehicule_leger !== 'Physiquement impossible' ? 1 : 0,
-            p: loc(l),
-          }));
-        }),
-      e: surfaces(eau),
-      v: surfaces(veg),
-      a: [],
+      couche: async (nom, champs) =>
+        (await relance((bis) => lire(`${SERVEUR}/wfs/ows?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetFeature&OUTPUTFORMAT=application/json&SRSNAME=EPSG:2154&TYPENAMES=BDTOPO_V3:${nom}${champs ? '&PROPERTYNAME=geometrie,' + champs : ''}&BBOX=${zone},EPSG:2154${bis}`))).features,
+      surfaces,
+      lignes: (F, f) => F.flatMap((q) => parties(q.geometry, 'LineString').map((l) => ({ ...f(q.properties), p: loc(l) }))),
+      batiments: (F) => F.flatMap((f) => surfaces([f]).map((p) => ({ h: f.properties.hauteur || 4, p, ...(f.properties.nature === 'Eglise' ? { n: 'Eglise' } : {}) }))),
+    };
+  };
+  const auSol = (f) => [null, undefined, '0'].includes(f.properties.position_par_rapport_au_sol);
+  /** Route : nom n, largeur l, nature t, ouverte aux voitures a, double sens d. */
+  const route = (q) => ({
+    n: q.nom_voie_ban_gauche || q.nom_voie_ban_droite || '',
+    l: q.largeur_de_chaussee || 0,
+    t: q.nature,
+    a: q.nature.startsWith('Route') && q.acces_vehicule_leger !== 'Physiquement impossible' ? 1 : 0,
+    d: q.sens_de_circulation === 'Double sens' ? 1 : 0,
+  });
+  /** Ajoute à chaque bâtiment son emprise x0, y0, x1, y1. */
+  const emprises = (l) => {
+    for (const b of l) {
+      const x = b.p[0].map((p) => p[0]), y = b.p[0].map((p) => p[1]);
+      b.x0 = Math.min(...x);
+      b.x1 = Math.max(...x);
+      b.y0 = Math.min(...y);
+      b.y1 = Math.max(...y);
+    }
+    return l;
+  };
+
+  /** Bâtiments (b), routes (r), eau (e), végétation (v) et arbres (a), en mètres depuis le coin nord-ouest de la carte. */
+  const quartier = async (s, base) => {
+    if (estCentre(s)) return lire(base + 'quartier.json');
+    const T = topo(s, 0);
+    const [bat, rou, eau, veg] = await Promise.all(['batiment', 'troncon_de_route', 'surface_hydrographique', 'zone_de_vegetation'].map((n) => T.couche(n)));
+    return { b: T.batiments(bat), r: T.lignes(rou.filter(auSol), route), e: T.surfaces(eau), v: T.surfaces(veg), a: [] };
+  };
+
+  /** La vue 3D déborde de la carte : BORD mètres traités en détail, AUTOUR mètres de décor pour que rien ne s'arrête net. */
+  const BORD = 80, AUTOUR = 400, LL = W + 2 * AUTOUR, LH = H + 2 * AUTOUR;
+  const toileDe = (l, h) => {
+    const c = document.createElement('canvas');
+    c.width = l;
+    c.height = h;
+    return [c, c.getContext('2d', { willReadFrequently: true })];
+  };
+  const tracer = (c, b, k, dx, dy) => {
+    for (const r of b.p) { r.forEach((p, i) => (i ? c.lineTo((p[0] + dx) * k, (p[1] + dy) * k) : c.moveTo((p[0] + dx) * k, (p[1] + dy) * k))); c.closePath(); }
+  };
+  const charger = (u) => new Promise((ok, ko) => {
+    const m = new Image();
+    m.crossOrigin = 'anonymous';
+    m.onload = () => ok(m);
+    m.onerror = ko;
+    m.src = u;
+  });
+
+  /**
+   * Environs du lieu pour la 3D : ce qui entoure la carte (b : bâtiments hors carte), de quoi dessiner le sol
+   * (r routes, e eau, parc stationnements, sport terrains, fer voies ferrées), photo et pelouses (herbe) à deux points par mètre.
+   * Une couche qui ne répond pas est laissée vide : la 3D s'ouvre quand même.
+   */
+  const environs = async (s, G, attente) => {
+    const T = topo(s, AUTOUR);
+    const lit = (n, champs) => Promise.race([T.couche(n, champs), new Promise((r) => setTimeout(r, 12000, []))]).catch(() => []);
+    const vue = `${SERVEUR}/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:2154&FORMAT=image/jpeg&WIDTH=${LL}&HEIGHT=${LH}&LAYERS=HR.ORTHOIMAGERY.ORTHOPHOTOS&BBOX=${s.x - LL / 2},${s.y - LH / 2},${s.x + LL / 2},${s.y + LH / 2}`;
+    const [bat, rou, eau, veg, equ, spo, fer, large, photo] = await Promise.all([
+      lit('batiment', 'hauteur,nature'), lit('troncon_de_route'), lit('surface_hydrographique'), lit('zone_de_vegetation'),
+      lit('equipement_de_transport'), lit('terrain_de_sport'), lit('troncon_de_voie_ferree'),
+      Promise.race([relance((bis) => charger(vue + bis)), new Promise((r) => setTimeout(r, 12000))]).catch(() => null), attente,
+    ]);
+    const meme = (a, b) => Math.abs(a.x0 - b.x0) + Math.abs(a.x1 - b.x1) + Math.abs(a.y0 - b.y0) + Math.abs(a.y1 - b.y1) < 1;
+    const bord = G.b.filter((b) => b.x0 < 1 || b.y0 < 1 || b.x1 > W - 1 || b.y1 > H - 1);
+    const b = emprises(T.batiments(bat)).filter((q) => !(q.x0 >= 0 && q.y0 >= 0 && q.x1 <= W && q.y1 <= H) && !bord.some((o) => meme(o, q)));
+
+    const [vueC, vc] = toileDe(LL * 2, LH * 2);
+    vc.fillStyle = '#77736b';
+    vc.fillRect(0, 0, LL * 2, LH * 2);
+    if (large) vc.drawImage(large, 0, 0, LL * 2, LH * 2);
+    if (photo?.naturalWidth) { vc.imageSmoothingQuality = 'high'; vc.drawImage(photo, AUTOUR * 2, AUTOUR * 2, W * 2, H * 2); }
+    // Pelouses : points verts de la photo, lissés pour ne garder que les surfaces d'un seul tenant.
+    const w = LL * 2, h = LH * 2, d = vc.getImageData(0, 0, w, h).data, v = new Uint8Array(w * h), li = new Uint8Array(w * h);
+    for (let i = 0, k = 0; i < v.length; i++, k += 4) v[i] = d[k + 1] > d[k] * 1.02 && d[k + 1] > d[k + 2] * 1.04 ? 1 : 0;
+    const R = 4, N = 2 * R + 1;
+    for (let y = 0; y < h; y++) for (let x = 0, t = 0, o = y * w; x < w; x++) { t += v[o + x] - (x >= N ? v[o + x - N] : 0); if (x >= R) li[o + x - R] = t; }
+    const [herbe, hc] = toileDe(w, h), hd = hc.createImageData(w, h);
+    for (let x = 0; x < w; x++) for (let y = 0, t = 0; y < h; y++) { t += li[y * w + x] - (y >= N ? li[(y - N) * w + x] : 0); if (y >= R && t > (N * N) / 2) hd.data[((y - R) * w + x) * 4 + 3] = 255; }
+    hc.putImageData(hd, 0, 0);
+    return {
+      L: [-AUTOUR, -AUTOUR, W + AUTOUR, H + AUTOUR], b, r: T.lignes(rou.filter(auSol), route), e: T.surfaces(eau), v: T.surfaces(veg),
+      parc: T.surfaces(equ.filter((f) => /Parking|Service dédié/.test(f.properties.nature))),
+      sport: spo.flatMap((f) => T.surfaces([f]).map((p) => ({ p, g: /Grand|Terrain/.test(f.properties.nature) }))),
+      fer: T.lignes(fer.filter(auSol), () => ({})), photo: vueC, herbe,
     };
   };
 
+  /** Hauteurs du LiDAR HD au-dessus du sol, un point tous les 50 cm, carte et bord compris ; null si le relevé manque. */
+  const lidar = async (s) => {
+    const l = (W + 2 * BORD) * 2, h = (H + 2 * BORD) * 2, m = new Float32Array(l * h), cl = l / 4, ch = h / 2;
+    const morceau = async (n, bis) => {
+      const i = n % 4, j = n >> 2, x = s.x - W / 2 - BORD + (i * cl) / 2, y = s.y + H / 2 + BORD - ((j + 1) * ch) / 2;
+      const r = await fetch(`${SERVEUR}/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:2154&FORMAT=${encodeURIComponent('image/x-bil;bits=32')}&WIDTH=${cl}&HEIGHT=${ch}&LAYERS=IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&BBOX=${x},${y},${x + cl / 2},${y + ch / 2}${bis}`, { signal: AbortSignal.timeout(14000) });
+      const t = r.ok ? await r.arrayBuffer() : null;
+      if (t?.byteLength !== cl * ch * 4) throw new Error('Relevé LiDAR incomplet');
+      const v = new Float32Array(t);
+      for (let k = 0; k < ch; k++) m.set(v.subarray(k * cl, (k + 1) * cl), (j * ch + k) * l + i * cl);
+    };
+    try {
+      // Un morceau qui manque reste à zéro : ses bâtiments prennent la hauteur de la BD TOPO.
+      let recus = 0;
+      const tous = Promise.all(Array.from({ length: 8 }, (_, n) => relance((bis) => morceau(n, bis)).then(() => recus++, () => 0)));
+      await Promise.race([tous, new Promise((r) => setTimeout(r, 13000))]);
+      m.complet = recus === 8;
+      return m.some((v) => v > 0.5 && v < 100) ? m : null;
+    } catch {
+      return null;
+    }
+  };
+
   /**
-   * Relief de la vue 3D hors du quartier préparé, au même format que hauteurs.png (hauteur en cm sur deux octets,
-   * puis pelouse) : toits plats à la hauteur de la BD TOPO. Le sol est alors la photo aérienne.
+   * Relief de la vue 3D hors du quartier préparé, au même codage que hauteurs.png (hauteur en cm sur deux octets).
+   * Avec le LiDAR, les toits ont leur vraie forme ; un toit presque plat est aplani. Sinon, toits plats à la hauteur de la BD TOPO.
    */
-  const relief = (G) => {
-    const w = W * 2, h = H * 2, toile = document.createElement('canvas');
-    toile.width = w;
-    toile.height = h;
-    const c = toile.getContext('2d', { willReadFrequently: true }), haut = new Float32Array(w * h);
-    for (const b of G.b) {
-      const x0 = Math.max(0, Math.floor(b.x0 * 2) - 3), y0 = Math.max(0, Math.floor(b.y0 * 2) - 3), x1 = Math.min(w, Math.ceil(b.x1 * 2) + 3), y1 = Math.min(h, Math.ceil(b.y1 * 2) + 3);
-      if (x1 <= x0 || y1 <= y0) continue;
+  const relief = (G, env, m) => {
+    const w = (W + 2 * BORD) * 2, h = (H + 2 * BORD) * 2, n = w * h, [, c] = toileDe(w, h);
+    const l = [...G.b, ...env.b].filter((b) => b.x1 > -BORD && b.y1 > -BORD && b.x0 < W + BORD && b.y0 < H + BORD);
+    const haut = new Float32Array(n), qui = new Int32Array(n).fill(-1), coeur = new Uint8Array(n);
+    c.lineWidth = 4; // le toit déborde d'un mètre pour que les murs trouvent leur hauteur
+    l.forEach((b, id) => {
+      const x0 = Math.max(0, Math.floor((b.x0 + BORD) * 2) - 3), y0 = Math.max(0, Math.floor((b.y0 + BORD) * 2) - 3), x1 = Math.min(w, Math.ceil((b.x1 + BORD) * 2) + 3), y1 = Math.min(h, Math.ceil((b.y1 + BORD) * 2) + 3);
+      if (x1 <= x0 || y1 <= y0) return;
       c.clearRect(x0, y0, x1 - x0, y1 - y0);
       c.beginPath();
-      for (const r of b.p) { r.forEach((p, i) => (i ? c.lineTo(p[0] * 2, p[1] * 2) : c.moveTo(p[0] * 2, p[1] * 2))); c.closePath(); }
-      c.fill('evenodd');
-      c.lineWidth = 4; // le toit déborde d'un mètre pour que les murs trouvent leur hauteur
+      tracer(c, b, 2, BORD, BORD);
+      c.strokeStyle = 'rgba(0,0,0,.4)';
       c.stroke();
+      c.fill('evenodd');
       const d = c.getImageData(x0, y0, x1 - x0, y1 - y0).data;
       for (let j = y0; j < y1; j++) for (let i = x0; i < x1; i++) {
-        const a = d[((j - y0) * (x1 - x0) + i - x0) * 4 + 3];
-        if (a > 127 && b.h > haut[j * w + i]) haut[j * w + i] = b.h;
+        const a = d[((j - y0) * (x1 - x0) + i - x0) * 4 + 3], k = j * w + i, t = a > 200 ? 1 : 0;
+        if (a > 60 && (t > coeur[k] || (t === coeur[k] && b.h > haut[k]))) { haut[k] = b.h; qui[k] = id; coeur[k] = t; }
+      }
+    });
+    if (m) {
+      // Mesures sûres : à un mètre du bord du bâtiment, médiane de neuf points.
+      const val = l.map(() => []), place = l.map(() => []), taille = new Uint32Array(l.length), t9 = new Float32Array(9);
+      for (let j = 2; j < h - 2; j++) for (let i = 2; i < w - 2; i++) {
+        const k = j * w + i, q = qui[k];
+        if (q < 0 || !coeur[k]) continue;
+        taille[q]++;
+        if (!(coeur[k - 2] && coeur[k + 2] && coeur[k - 2 * w] && coeur[k + 2 * w] && coeur[k - w - 1] && coeur[k - w + 1] && coeur[k + w - 1] && coeur[k + w + 1])) continue;
+        for (let v = 0; v < 9; v++) t9[v] = m[k + (((v / 3) | 0) - 1) * w + (v % 3) - 1];
+        const z = t9.sort()[4];
+        if (z > 1.5 && z < 300) { val[q].push(z); place[q].push(k); }
+      }
+      const file = [], fait = new Uint8Array(n);
+      l.forEach((b, q) => {
+        const V = val[q];
+        if (V.length < 6 || V.length < taille[q] * 0.15) return; // trop petit, ou construit après le relevé
+        const o = Float32Array.from(V).sort(), g = (p) => o[Math.floor((o.length - 1) * p)], plat = g(0.9) - g(0.1) < 1.2, max = g(0.95) + (b.n ? 60 : 3);
+        place[q].forEach((k, i) => { haut[k] = plat ? g(0.5) : Math.min(max, V[i]); fait[k] = 1; file.push(k); });
+      });
+      for (let i = 0; i < file.length; i++) for (const v of [-1, 1, -w, w]) {
+        const k = file[i], u = k + v;
+        if (u >= 0 && u < n && !fait[u] && qui[u] === qui[k]) { haut[u] = haut[k]; fait[u] = 1; file.push(u); }
       }
     }
-    const out = new Uint8ClampedArray(w * h * 4);
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-      const k = j * w + i, v = Math.round(haut[k] * 100);
-      out[k * 4] = v >> 8;
-      out[k * 4 + 1] = v & 255;
-      out[k * 4 + 3] = 255;
+    const d = new Uint8ClampedArray(n * 4);
+    for (let k = 0; k < n; k++) {
+      const v = Math.round(haut[k] * 100);
+      d[k * 4] = v >> 8;
+      d[k * 4 + 1] = v & 255;
+      d[k * 4 + 3] = 255;
     }
-    return out;
+    return { d, x: -BORD, y: -BORD, l: w, h };
   };
 
   /** Photo éclaircie : les ombres remontent, les tons clairs bougent peu. Rend une toile utilisable comme une image. */
@@ -147,66 +282,56 @@ window.LieuxIGN = (() => {
   };
 
   /**
-   * Végétation relevée par l'IGN : arbres [x, y, hauteur, rayon] et buissons ou haies [x, y, hauteur], en mètres.
-   * Les hauteurs viennent du LiDAR HD (un point tous les 50 cm), hors bâtiments ; la photo écarte ce qui n'est pas vert
-   * (grues, mâts, bateaux, camions). Sans LiDAR, des arbres types sont répartis dans les bois et haies de la BD TOPO.
+   * Végétation du lieu : arbres [x, y, hauteur, rayon] et buissons ou haies [x, y, hauteur], en mètres.
+   * Sur la carte et son bord, les hauteurs viennent du LiDAR HD, hors bâtiments ; la photo écarte ce qui n'est pas vert
+   * (grues, mâts, bateaux, camions). Plus loin, ou sans LiDAR, des arbres types occupent les bois et haies de la BD TOPO.
    */
-  const vegetation = async (s, G, photo) => {
-    const w = W * 2, h = H * 2, n = w * h;
-    const petite = document.createElement('canvas');
-    petite.width = W;
-    petite.height = H;
-    const pc = petite.getContext('2d', { willReadFrequently: true });
-    let pix = null;
-    if (photo?.naturalWidth) {
-      pc.imageSmoothingQuality = 'high';
-      pc.drawImage(photo, 0, 0, W, H);
-      pix = pc.getImageData(0, 0, W, H).data;
-    }
+  const vegetation = (G, env, mesures, prepare) => {
+    const w = (W + 2 * BORD) * 2, h = (H + 2 * BORD) * 2, n = w * h;
+    const [, pc] = toileDe(LL, LH);
+    pc.imageSmoothingQuality = 'high';
+    pc.drawImage(env.photo, 0, 0, LL, LH);
+    const pix = pc.getImageData(0, 0, LL, LH).data;
     /** Part de points verts dans un rayon r (en mètres). */
     const vert = (x, y, r) => {
-      if (!pix) return 1;
       let v = 0, t = 0;
-      for (let j = Math.max(0, Math.round(y - r)); j <= Math.min(H - 1, y + r); j++) for (let i = Math.max(0, Math.round(x - r)); i <= Math.min(W - 1, x + r); i++) {
-        const k = (j * W + i) * 4;
+      x += AUTOUR;
+      y += AUTOUR;
+      for (let j = Math.max(0, Math.round(y - r)); j <= Math.min(LH - 1, y + r); j++) for (let i = Math.max(0, Math.round(x - r)); i <= Math.min(LL - 1, x + r); i++) {
+        const k = (j * LL + i) * 4;
         t++;
         if (pix[k + 1] > pix[k] * 1.03 && pix[k + 1] > pix[k + 2] * 1.03) v++;
       }
       return t ? v / t : 0;
     };
-    // Emprise des bâtiments, élargie de 1,5 m.
-    const toile = document.createElement('canvas');
-    toile.width = w;
-    toile.height = h;
-    const c = toile.getContext('2d', { willReadFrequently: true });
-    c.lineWidth = 6;
-    c.lineJoin = 'round';
-    for (const b of G.b) {
-      c.beginPath();
-      for (const r of b.p) { r.forEach((p, i) => (i ? c.lineTo(p[0] * 2, p[1] * 2) : c.moveTo(p[0] * 2, p[1] * 2))); c.closePath(); }
-      c.fill('evenodd');
-      c.stroke();
-    }
-    const bati = c.getImageData(0, 0, w, h).data;
-
-    let m = null;
-    try {
-      const r = await fetch(`${SERVEUR}/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:2154&FORMAT=${encodeURIComponent('image/x-bil;bits=32')}&WIDTH=${w}&HEIGHT=${h}&LAYERS=IGNF_LIDAR-HD_MNH_ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93&BBOX=${bbox(s)}`);
-      const b = r.ok ? await r.arrayBuffer() : null;
-      if (b?.byteLength === n * 4) m = new Float32Array(b);
-    } catch { /* repli ci-dessous */ }
-    if (!m || !m.some((v) => v > 0.5 && v < 100)) {
-      const a = [];
+    const tous = [...G.b, ...env.b];
+    /** Emprise des bâtiments, élargie d'un mètre et demi. */
+    const masque = (l, t, k, marge) => {
+      const [, c] = toileDe(l, t);
+      c.lineWidth = 3 * k;
+      c.lineJoin = 'round';
+      for (const b of tous) { c.beginPath(); tracer(c, b, k, marge, marge); c.fill('evenodd'); c.stroke(); }
+      return c.getImageData(0, 0, l, t).data;
+    };
+    /** Arbres types dans les bois et haies, hors du rectangle de marge « sauf » autour de la carte. */
+    const semis = (sauf, max) => {
+      const occupe = masque(LL, LH, 1, AUTOUR), a = [];
       const dans = (x, y, l) => { let k = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > y !== l[j][1] > y && x < ((l[j][0] - l[i][0]) * (y - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) k = !k; return k; };
-      for (const z of G.v) {
+      for (const z of env.v.length ? env.v : G.v ?? []) {
         const X = z[0].map((p) => p[0]), Y = z[0].map((p) => p[1]);
-        for (let y = Math.max(3, Math.min(...Y)); y < Math.min(H - 3, Math.max(...Y)); y += 6) for (let x = Math.max(3, Math.min(...X)); x < Math.min(W - 3, Math.max(...X)); x += 6) {
+        for (let y = Math.max(3 - AUTOUR, Math.min(...Y)); y < Math.min(H + AUTOUR - 3, Math.max(...Y)); y += 6) for (let x = Math.max(3 - AUTOUR, Math.min(...X)); x < Math.min(W + AUTOUR - 3, Math.max(...X)); x += 6) {
           const px = x + Math.sin(x * 7 + y * 3) * 2, py = y + Math.sin(x * 5 + y * 11) * 2;
-          if (dans(px, py, z[0]) && !z.slice(1).some((t) => dans(px, py, t)) && !bati[((py * 2 | 0) * w + (px * 2 | 0)) * 4 + 3] && vert(px, py, 2) > 0.4) a.push([px, py, 7 + Math.sin(x * y) * 2, 3]);
+          if (px > -sauf && py > -sauf && px < W + sauf && py < H + sauf) continue;
+          if (dans(px, py, z[0]) && !z.slice(1).some((t) => dans(px, py, t)) && !occupe[(((py + AUTOUR) | 0) * LL + ((px + AUTOUR) | 0)) * 4 + 3] && vert(px, py, 2) > 0.4) a.push([px, py, 8 + Math.sin(x * y) * 2.5, 3.3]);
         }
       }
-      return { a: a.slice(0, 6000), b: [], releve: false };
-    }
+      // Les plus proches de la carte d'abord
+      const loin = (t) => Math.hypot(t[0] - W / 2, t[1] - H / 2);
+      return a.length > max ? a.sort((p, q) => loin(p) - loin(q)).slice(0, max) : a;
+    };
+    if (prepare) return { a: [...G.a, ...semis(0, 1500)], b: [], releve: true };
+    if (!mesures) return { a: semis(-1e4, 3500), b: [], releve: false };
+    const m = Float32Array.from(mesures), bati = masque(w, h, 2, BORD);
 
     for (let i = 0; i < n; i++) if (bati[i * 4 + 3] > 60 || !(m[i] > 0 && m[i] < 60)) m[i] = 0;
     // Lissage, puis un arbre par sommet local de plus de 3,2 m.
@@ -220,7 +345,7 @@ window.LieuxIGN = (() => {
       if (v < 3.2) continue;
       let haut = true;
       for (let j = Math.max(0, y - 5); haut && j <= Math.min(h - 1, y + 5); j++) for (let i = Math.max(0, x - 5); i <= Math.min(w - 1, x + 5); i++) if (l[j * w + i] > v || (l[j * w + i] === v && j * w + i < y * w + x)) { haut = false; break; }
-      if (!haut || vert(x / 2, y / 2, 2) < 0.35) continue;
+      if (!haut || vert(x / 2 - BORD, y / 2 - BORD, 2) < 0.35) continue;
       const p = { x, y, n: 0 }, k = cle(x, y);
       pics.push(p);
       if (cases.has(k)) cases.get(k).push(p);
@@ -237,7 +362,7 @@ window.LieuxIGN = (() => {
       else if (x % 3 === 1 && y % 3 === 1 && v < 4 && (!best || d2 > 36)) {
         // Haies et massifs : un buisson tous les 1,5 m, si les points voisins sont hauts eux aussi.
         const moy = (m[y * w + x - 1] + m[y * w + x + 1] + (m[(y - 1) * w + x] || 0) + (m[(y + 1) * w + x] || 0)) / 4;
-        if (moy > 0.5 && vert(x / 2, y / 2, 1) > 0.5) buissons.push([x / 2, y / 2, Math.min(3.5, v)]);
+        if (moy > 0.5 && vert(x / 2 - BORD, y / 2 - BORD, 1) > 0.5) buissons.push([x / 2 - BORD, y / 2 - BORD, Math.min(3.5, v)]);
       }
     }
     const a = [];
@@ -247,10 +372,10 @@ window.LieuxIGN = (() => {
       for (let j = Math.max(0, p.y - 4); j <= Math.min(h - 1, p.y + 4); j++) for (let i = Math.max(0, p.x - 4); i <= Math.min(w - 1, p.x + 4); i++) v.push(m[j * w + i]);
       v.sort((q, r) => q - r);
       const haut = v[Math.floor(v.length * 0.9)], r = Math.sqrt((p.n * 0.25) / Math.PI) * 1.1;
-      if (haut > 2.5 && r > 1) a.push([p.x / 2, p.y / 2, haut, Math.min(r, 6.5)]);
+      if (haut > 2.5 && r > 1) a.push([p.x / 2 - BORD, p.y / 2 - BORD, haut, Math.min(r, 6.5)]);
     }
-    return { a, b: buissons, releve: true };
+    return { a: [...a, ...semis(BORD, 1500)], b: buissons, releve: true };
   };
 
-  return { carreaux, eclaircir, vegetation, W, H, CENTRE, estCentre, versLambert, siteDe, chercher, fonds, quartier, relief };
+  return { relance, carreaux, eclaircir, vegetation, W, H, CENTRE, estCentre, versLambert, siteDe, chercher, fonds, quartier, emprises, environs, lidar, relief };
 })();
