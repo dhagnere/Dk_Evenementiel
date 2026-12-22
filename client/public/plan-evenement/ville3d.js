@@ -5,7 +5,8 @@ window.Ville3D = (() => {
   /** Côté d'une parcelle : l'unité qui passe du décor simple aux façades détaillées quand on s'approche. */
   const PAS = 160, LOIN = 6400, NX = (W + 2 * AUTOUR) / AUTRE.l, NY = (H + 2 * AUTOUR) / AUTRE.h;
   const ecart = (r, x, y) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - y, 0, y - r[3]));
-  const pause = () => new Promise((r) => setTimeout(r));
+  // Rend la main sans minuteur : un minuteur est ralenti à une fois par seconde quand la page n'est pas au premier plan
+  const pause = () => (typeof document !== 'undefined' && document.hidden) ? Promise.resolve() : self.scheduler?.yield ? self.scheduler.yield() : new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
   /**
    * Ce que l'ordinateur garde : quartiers et parcelles restent en place tant que la mémoire le permet, les plus anciens partent d'abord.

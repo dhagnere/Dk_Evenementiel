@@ -429,9 +429,14 @@ self.Toits3D = (() => {
    * Même pose, par tranches d'une douzaine de millisecondes : la page garde la main pendant le calcul des toits
    * (sinon, sur un quartier dense, le navigateur la croit bloquée et propose de la quitter).
    */
+  /**
+   * Rend la main à la page sans minuteur : un minuteur n'est appelé qu'une fois par seconde, voire par minute, dès que la page
+   * n'est plus au premier plan, et la construction ne finissait plus. Page cachée : on enchaîne, personne n'attend la main.
+   */
+  const ceder = () => (typeof document !== 'undefined' && document.hidden) ? Promise.resolve() : self.scheduler?.yield ? self.scheduler.yield() : new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
   const poserParPas = async (bats, rel, alentour = bats) => {
     let t = performance.now();
-    for (const _ of etapesPose(bats, rel, alentour)) if (performance.now() - t > 12) { await new Promise((r) => setTimeout(r)); t = performance.now(); }
+    for (const _ of etapesPose(bats, rel, alentour)) if (performance.now() - t > 12) { await ceder(); t = performance.now(); }
   };
 
   // ————— Des pans aux surfaces —————
