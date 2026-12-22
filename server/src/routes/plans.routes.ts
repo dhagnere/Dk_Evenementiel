@@ -22,7 +22,7 @@ const traiter = (f: (req: Request, res: Response) => Promise<unknown>) => (req: 
 
 const nombre = z.number().finite();
 const schemaDocument = z.object({
-  pas: z.literal(1),
+  pas: z.union([z.literal(1), z.literal(2)]),
   items: z.array(z.object({ id: nombre, t: z.string().max(20) }).passthrough()).max(20_000),
   base: z.enum(['photo', 'clair', 'ign']),
   fade: z.number().min(0).max(100),
