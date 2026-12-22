@@ -27,6 +27,8 @@ const schemaDocument = z.object({
   base: z.enum(['photo', 'clair', 'ign']),
   fade: z.number().min(0).max(100),
   noms: z.boolean(),
+  /** Noms de bâtiments et de monuments affichés dans la vue 3D. */
+  reperes: z.array(z.object({ x: nombre, y: nombre, h: nombre, n: z.string().max(120), k: z.string().max(80) })).max(300).optional(),
   /** Centre de la carte, en Lambert 93. */
   site: z.object({ x: nombre, y: nombre }),
 });
