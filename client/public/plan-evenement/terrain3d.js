@@ -82,6 +82,34 @@ window.Terrain3D = (() => {
         g.stroke();
       }
     }],
+    sable: [9, (g, n) => {
+      g.fillStyle = '#b39a70';
+      g.fillRect(0, 0, n, n);
+      for (let i = 0; i < 40; i++) {
+        const r = 50 + rnd() * 150, t = rnd() < 0.5 ? '132,108,70' : '214,196,156', a = 0.06 + rnd() * 0.1;
+        raccord(n, rnd() * n, rnd() * n, r, (x, y) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(${t},${a})`); q.addColorStop(1, `rgba(${t},0)`); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); });
+      }
+      for (let i = 0; i < 60000; i++) { g.fillStyle = ['rgba(120,98,62,.35)', 'rgba(246,234,206,.45)', 'rgba(170,146,104,.4)'][(rnd() * 3) | 0]; const s = 1 + rnd() * 1.6; g.fillRect(rnd() * n, rnd() * n, s, s); }
+      // Coquillages et débris de laisse
+      for (let i = 0; i < 150; i++) { g.fillStyle = rnd() < 0.6 ? '#efe6d4' : '#6f5f48'; g.fillRect(rnd() * n, rnd() * n, 2 + rnd() * 2, 2 + rnd() * 2); }
+    }],
+    galets: [5, (g, n) => {
+      g.fillStyle = '#6d685f';
+      g.fillRect(0, 0, n, n);
+      for (let i = 0; i < 5200; i++) {
+        const r = 6 + rnd() * 11, v = 105 + rnd() * 95, a = rnd() * 6.3;
+        g.fillStyle = `rgb(${v},${v * 0.97},${v * 0.91})`;
+        raccord(n, rnd() * n, rnd() * n, 18, (x, y) => { g.beginPath(); g.ellipse(x, y, r, r * 0.7, a, 0, 7); g.fill(); });
+      }
+    }],
+    platier: [14, (g, n) => {
+      g.fillStyle = '#5c574c';
+      g.fillRect(0, 0, n, n);
+      for (let i = 0; i < 900; i++) {
+        const r = 12 + rnd() * 50, t = ['72,68,58', '104,98,86', '58,66,42', '84,90,58', '40,40,36'][(rnd() * 5) | 0], a = rnd() * 6.3;
+        raccord(n, rnd() * n, rnd() * n, r, (x, y) => { g.fillStyle = `rgba(${t},.34)`; g.beginPath(); for (let k = 0; k < 7; k++) { const b = a + k * 0.9, e = r * (0.6 + ((i * (k + 3)) % 7) / 16); g.lineTo(x + Math.cos(b) * e, y + Math.sin(b) * e * 0.7); } g.fill(); });
+      }
+    }],
     litiere: [7, (g, n) => {
       g.fillStyle = '#54462f';
       g.fillRect(0, 0, n, n);
@@ -346,7 +374,7 @@ if(nuitL>0.){vec2 qL=(vMonde.xz-zoneL.xy)/zoneL.zw;totalEmissiveRadiance+=diffus
   /** Rend sensibles aux lampadaires tous les matériaux d'un groupe. */
   const eclairer = (g) => g.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.isMeshStandardMaterial && !m.userData.lampe) { m.userData.lampe = true; m.onBeforeCompile = eclairable; m.needsUpdate = true; } });
 
-  /** Matériau du sol : couleur, grain selon le genre (rouge macadam, vert herbe, bleu gazon ras) et lampadaires. */
+  /** Matériau du sol : couleur, grain selon le genre (rouge macadam, vert herbe, bleu gazon ras ; rouge et bleu ensemble, sable, avec le vert pour l'humidité) et lampadaires. */
   const matSol = (map, genre) => {
     const m = new X.MeshStandardMaterial({ map, roughness: 0.93, envMapIntensity: 0.7, alphaTest: 0.5 }); // les plans d'eau sont découpés dans le sol
     m.userData.lampe = true;
@@ -358,8 +386,15 @@ if(nuitL>0.){vec2 qL=(vMonde.xz-zoneL.xy)/zoneL.zw;totalEmissiveRadiance+=diffus
       Object.assign(s.uniforms, { genreS: { value: genre }, macS: { value: d.mac }, herbeS: { value: d.herbe }, gazonS: { value: d.gazon } });
       s.fragmentShader = 'uniform sampler2D genreS,macS,herbeS,gazonS;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
 vec3 gS=texture2D(genreS,vUv).rgb;vec2 pS=vMonde.xz;
+float sableS=min(gS.r,gS.b),mouilleS=min(gS.g,sableS);gS-=vec3(sableS,mouilleS,sableS);gS=max(gS,0.);
+// Sable : grain fin, rides laissées par la marée là où il est humide
+float grainS=texture2D(gazonS,pS/.37).r*.6+texture2D(macS,pS.yx/.9).r*.4,ondeS=texture2D(macS,pS/9.).r*5.+texture2D(herbeS,pS/3.1).r*2.,ridesS=.5+.5*sin(dot(pS,vec2(.31,.95))*42.+ondeS),presS=1./(1.+pow(length(cameraPosition-vMonde)/16.,2.));
+diffuseColor.rgb*=mix(1.,(.74+grainS*.52)*(1.+(ridesS-.5)*.34*presS*(.3+mouilleS)),sableS);
+diffuseColor.rgb*=mix(1.,.62,mouilleS*sableS);
 float dM=texture2D(macS,pS/1.1).r*.65+texture2D(macS,pS.yx/2.9+.3).r*.35,dH=texture2D(herbeS,pS/1.2).r*.6+texture2D(herbeS,pS.yx/3.7+.2).r*.4,dG=texture2D(gazonS,pS/.8).r*.7+texture2D(gazonS,pS.yx/2.3).r*.3;
-diffuseColor.rgb*=mix(1.,.72+dM*.56,clamp(1.-gS.r-gS.g-gS.b,0.,1.))*mix(1.,dM*2.,gS.r)*mix(1.,dH*2.,gS.g)*mix(1.,dG*2.,gS.b);`);
+diffuseColor.rgb*=mix(1.,.72+dM*.56,clamp(1.-gS.r-gS.g-gS.b-sableS,0.,1.))*mix(1.,dM*2.,gS.r)*mix(1.,dH*2.,gS.g)*mix(1.,dG*2.,gS.b);`)
+        // Le sable mouillé luit au ras de l'eau
+        .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.34,mouilleS*mouilleS*sableS);');
     };
     return m;
   };

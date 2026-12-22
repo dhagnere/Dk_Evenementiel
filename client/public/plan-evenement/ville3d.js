@@ -128,10 +128,15 @@ window.Ville3D = (() => {
     const pousses = []; // immeubles qui sortent de terre à l'arrivée d'un quartier
     const poser = async (q, d) => {
       q.donnees = d;
-      const env = d.env, Z = (q.Z = { env, RT: env.r, B: env.b }), L = env.L;
+      const env = d.env;
+      if (x.env.mer) { env.mer = x.env.mer; const sec = (t) => !env.mer.nu(t[0], t[1]); d.a = d.a.filter(sec); d.buissons = d.buissons.filter(sec); }
+      const Z = (q.Z = { env, RT: env.r, B: env.b }), L = env.L;
       q.rel = d.relief;
       env.b.forEach((b, i) => { b.id = 1e5 + i + Math.round(Math.abs(L[0] * 7 + L[1])); });
       const vif = () => !ferme && quartiers.get(q.cle) === q, ajout = (g) => { TR.eclairer(g); sc.add(g); q.groupes.push(g); return g; };
+      env.souterrain = Tunnels3D.creer(env, P, { largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] });
+      const couvert = (t) => !env.souterrain.ouvert(t[0], t[1]);
+      if (!env.souterrain.vide) { d.a = d.a.filter(couvert); d.buissons = d.buissons.filter(couvert); ajout(env.souterrain.g); if (env.souterrain.obstacles) o.solide(env.souterrain.obstacles); }
       if (!d.vide) {
         ajout(o.sol(Z, [L[0], L[1]], AUTRE.l, AUTRE.h, 2.5, -0.05, false, 2));
         R.redessine();
@@ -147,7 +152,7 @@ window.Ville3D = (() => {
       const miens = env.b.filter((b) => b.m), cases = parceller(q, miens, d.a, d.buissons), t0 = performance.now();
       for (const c of cases) { const g = simple(c); g.scale.y = 0.02; pousses.push({ g, t: performance.now() }); q.cases.push(c); if (performance.now() - t0 > 12) await pause(); if (!vif()) return; }
       const rues = env.r.filter(o.carross);
-      lampes.ajouter(q.cle, TR.lampadaires(rues, o.lg, env.b, (px, py) => !env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), L), rues);
+      lampes.ajouter(q.cle, TR.lampadaires(rues, o.lg, env.b, (px, py) => !env.souterrain.lampeGenee(px, py) && !env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), L), rues);
       textes.ajouter(q.cle, { ...env, r: env.r }, env.b);
       q.etat = 'pose';
       R.redessine();
@@ -256,6 +261,8 @@ window.Ville3D = (() => {
     return {
       suivre, image,
       batis: () => [...quartiers.values()].flatMap((q) => (q === base ? B : (q.Z?.B || []).filter((b) => b.m))),
+      /** Tunnels du quartier voisin où se trouve ce point. */
+      souterrain: (px, py) => { for (const q of quartiers.values()) { const L = q.Z?.env.L; if (q.cle !== '0' && L && q.Z.env.souterrain && px >= L[0] && px < L[2] && py >= L[1] && py < L[3]) return q.Z.env.souterrain; } return null; },
       dedans: (px, py) => { const E0 = px > E[0] && py > E[1] && px < E[2] && py < E[3]; return !E0 && [...B, ...proches(px, py)].some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])); },
       get etat() { const q = [...quartiers.values()]; return { quartiers: q.length, poses: q.filter((n) => n.etat === 'pose').length, detail: q.flatMap((n) => n.cases || []).filter((c) => c.fin).length, encours, pris, foyer }; },
       fermer: () => { ferme = true; clearTimeout(minuteur); atelier?.terminate(); for (const a of attente.values()) a.ko(new Error('Fermé')); attente.clear(); },

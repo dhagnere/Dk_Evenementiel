@@ -1,0 +1,79 @@
+// Rues couvertes : la BD TOPO donne l'altitude de la chaussée, le LiDAR celle du sol. Là où le sol passe d'un coup à plusieurs
+// mètres au-dessus de la rue, une dalle la recouvre. Ce fichier sert aussi hors de la page, dans ville-atelier.js.
+window.Tunnels = (() => {
+  const dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+  /** Simplifie un contour fermé (Douglas-Peucker). */
+  const simplifier = (l, tol) => {
+    const garde = new Uint8Array(l.length), pile = [[0, l.length - 1]];
+    garde[0] = garde[l.length - 1] = 1;
+    while (pile.length) {
+      const [a, b] = pile.pop();
+      let m = 0, k = -1;
+      const A = l[a], B = l[b], d = dist(A, B);
+      for (let i = a + 1; i < b; i++) { const e = d < 0.01 ? dist(A, l[i]) : Math.abs((B[0] - A[0]) * (A[1] - l[i][1]) - (A[0] - l[i][0]) * (B[1] - A[1])) / d; if (e > m) { m = e; k = i; } }
+      if (m > tol) { garde[k] = 1; pile.push([a, k], [k, b]); }
+    }
+    return l.filter((_, i) => garde[i]);
+  };
+  /** Plus long contour des cases marquées, en coordonnées de la grille. */
+  const contour = (v, w, h) => {
+    const suite = new Map(), arete = (a, b) => { const k = a[1] * (w + 1) + a[0]; suite.has(k) ? suite.get(k).push(b) : suite.set(k, [b]); };
+    const at = (i, j) => i >= 0 && j >= 0 && i < w && j < h && v[j * w + i];
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      if (!at(i, j)) continue;
+      if (!at(i, j - 1)) arete([i, j], [i + 1, j]);
+      if (!at(i + 1, j)) arete([i + 1, j], [i + 1, j + 1]);
+      if (!at(i, j + 1)) arete([i + 1, j + 1], [i, j + 1]);
+      if (!at(i - 1, j)) arete([i, j + 1], [i, j]);
+    }
+    let long = [];
+    for (const [k0, s] of suite) while (s.length) {
+      const l = [[k0 % (w + 1), Math.floor(k0 / (w + 1))]];
+      for (let p = s.pop(); p; ) { l.push(p); const n = suite.get(p[1] * (w + 1) + p[0]); p = n?.pop(); }
+      if (l.length > long.length) long = l;
+    }
+    return long;
+  };
+
+  /**
+   * Dalles au-dessus des rues. rues : [{ p: [[x, y, z]…], l }] au niveau du sol ; sol : altitudes, un point par mètre dans la zone C ;
+   * bati(x, y) : vrai sous un bâtiment. Rend l'axe couvert (l), la hauteur de la dalle (h) et son contour (c).
+   */
+  const couvertures = (rues, sol, C, bati) => {
+    const W = C[2] - C[0], H = C[3] - C[1], alt = (x, y) => { const i = Math.floor(x - C[0]), j = Math.floor(y - C[1]); return i >= 0 && j >= 0 && i < W && j < H ? sol[j * W + i] : NaN; };
+    const r = [];
+    for (const rue of rues) {
+      const s = [];
+      for (let i = 1; i < rue.p.length; i++) { const a = rue.p[i - 1], b = rue.p[i], n = Math.max(1, Math.round(dist(a, b))); if (a[2] < -90 || b[2] < -90) continue; for (let k = 0; k < n; k++) { const t = k / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t; s.push({ x, y, z, d: alt(x, y) - z }); } }
+      for (let i = 0; i < s.length; i++) {
+        if (!(s[i].d > 2.2)) continue;
+        let j = i;
+        while (j + 1 < s.length && s[j + 1].d > 2.2) j++;
+        const debut = i, fin = j;
+        i = j;
+        const n = fin - debut + 1, d = s.slice(debut, fin + 1).map((q) => q.d).sort((a, b) => a - b), h = d[n >> 1];
+        // Une vraie dalle commence et finit net, et reste plate
+        if (n < 6 || n > 170 || h > 9 || debut < 3 || fin > s.length - 4 || !(Math.abs(s[debut - 3].d) < 0.9) || !(Math.abs(s[fin + 3].d) < 0.9)) continue;
+        if (d.filter((v) => Math.abs(v - h) < 0.7).length < n * 0.85) continue;
+        const l = s.slice(debut, fin + 1), z = l.reduce((a, q) => a + q.z, 0) / n + h;
+        // Étendue de la dalle : le sol à la même altitude, d'un seul tenant, à moins de 40 m de la rue
+        const x0 = Math.floor(Math.min(...l.map((q) => q.x)) - C[0]) - 41, y0 = Math.floor(Math.min(...l.map((q) => q.y)) - C[1]) - 41, w = Math.ceil(Math.max(...l.map((q) => q.x)) - C[0]) + 42 - x0, g = Math.ceil(Math.max(...l.map((q) => q.y)) - C[1]) + 42 - y0;
+        const v = new Uint8Array(w * g), file = l.map((q) => [Math.floor(q.x - C[0]) - x0, Math.floor(q.y - C[1]) - y0]);
+        for (const [a, b] of file) v[b * w + a] = 1;
+        for (let k = 0; k < file.length; k++) for (const [da, db] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const a = file[k][0] + da, b = file[k][1] + db, x = a + x0 + C[0] + 0.5, y = b + y0 + C[1] + 0.5;
+          if (a < 0 || b < 0 || a >= w || b >= g || v[b * w + a] || !(Math.abs(alt(x, y) - z) < 0.5) || bati(x, y)) continue;
+          if (!l.some((q) => (q.x - x) ** 2 + (q.y - y) ** 2 < 1600)) continue;
+          v[b * w + a] = 1;
+          file.push([a, b]);
+        }
+        const plein = v.slice();
+        for (let b = 1; b < g - 1; b++) for (let a = 1; a < w - 1; a++) { const k = b * w + a; if (v[k] + v[k - 1] + v[k + 1] + v[k - w] + v[k + w] + v[k - w - 1] + v[k - w + 1] + v[k + w - 1] + v[k + w + 1] < 5) plein[k] = 0; else plein[k] = 1; }
+        const c = simplifier(contour(plein, w, g).map(([a, b]) => [a + x0 + C[0], b + y0 + C[1]]), 1.7);
+        if (c.length > 4) r.push({ l: l.filter((_, k) => k % 3 === 0 || k === n - 1).map((q) => [q.x, q.y]), h, r: rue.r, c });
+      }
+    }
+    return r;
+  };
+  return { couvertures };
+})();
