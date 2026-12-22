@@ -1,6 +1,6 @@
 // La ville autour du plan, chargée au fur et à mesure qu'on avance dans la vue 3D, et oubliée derrière soi.
 window.Ville3D = (() => {
-  const X = THREE, L93 = LieuxIGN, TR = Terrain3D, OU = Ouvrages3D;
+  const X = THREE, L93 = LieuxIGN, TR = Terrain3D, OU = Ouvrages3D, TO = Toits3D;
   const { AUTRE, AUTOUR, W, H } = L93;
   /** Côté d'une parcelle : l'unité qui passe du décor simple aux façades détaillées quand on s'approche. */
   const PAS = 160, LOIN = 6400, NX = (W + 2 * AUTOUR) / AUTRE.l, NY = (H + 2 * AUTOUR) / AUTRE.h;
@@ -85,13 +85,13 @@ window.Ville3D = (() => {
       const dedans = (b) => C && b.x0 >= C[0] && b.y0 >= C[1] && b.x1 <= C[2] && b.y1 <= C[3];
       for (const [l, releve] of [[c.b.filter(dedans), true], [c.b.filter((b) => !dedans(b)), false]]) {
         if (!l.length) continue;
-        const e = etendue(l, 3), rr = releve ? r : L93.relief(Z.B, null, e), nb = etendue(l, 1);
-        if (releve) for (let i = 0; i < 4; i++) nb[i] = i < 2 ? Math.max(C[i], nb[i]) : Math.min(C[i], nb[i]);
+        const e = etendue(l, 3), rr = releve ? r : L93.relief(Z.B, null, e), reste = l.filter((b) => !b.toit);
+        for (const b of reste) { if (releve) TO.poser([b], r); else b.toit = TO.plat(b); await souffle(); }
         const w = (e[2] - e[0]) * 4, h = (e[3] - e[1]) * 4, d = o.cv(w, h, (k) => { k.fillStyle = '#000'; k.fillRect(0, 0, w, h); o.plan(k, 4, e, Z.B.filter((b) => b.x1 > e[0] && b.y1 > e[1] && b.x0 < e[2] && b.y0 < e[3])); k.fillStyle = '#fff'; k.fill('evenodd'); }).getContext('2d').getImageData(0, 0, w, h).data;
         const enB = (px, py) => { const i = Math.floor((px - e[0]) * 4), j = Math.floor((py - e[1]) * 4); return i >= 0 && j >= 0 && i < w && j < h && d[(j * w + i) * 4] > 127; };
         const hAt = lecteur(rr);
         await souffle();
-        g.add(o.toiture(l, nb, hAt, Z.env, c.q === base ? x.photo : null, 5));
+        g.add(o.toiture(l, Z.env));
         await souffle();
         g.add(await o.habiller(l, { hAt, enB, PAS: [], RT: Z.RT.filter((v) => { const X0 = v.p.map((p) => p[0]), Y0 = v.p.map((p) => p[1]); return Math.max(...X0) > e[0] - 15 && Math.min(...X0) < e[2] + 15 && Math.max(...Y0) > e[1] - 15 && Math.min(...Y0) < e[3] + 15; }) }, souffle));
         await souffle();

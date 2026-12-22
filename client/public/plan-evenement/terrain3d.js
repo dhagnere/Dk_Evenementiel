@@ -495,5 +495,5 @@ diffuseColor.rgb*=mix(1.,.72+dM*.56,clamp(1.-gS.r-gS.g-gS.b,0.,1.))*mix(1.,dM*2.
     };
     return { ajouter, retirer, force, centrer, fermer: () => { tex.dispose(); rond.dispose(); for (const o of pieces) o.geometry.dispose(); COM.lampes.value = null; COM.nuitL.value = 0; } };
   };
-  return { pose, motif, cadre, taches, sport, buts, matSol, eclairer, lampadaires, eclairage };
+  return { pose, motif, cadre, taches, sport, buts, matSol, eclairable, eclairer, lampadaires, eclairage };
 })();

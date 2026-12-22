@@ -422,7 +422,9 @@ window.LieuxIGN = (() => {
       b.m = x >= L[0] && x < L[2] && y >= L[1] && y < L[3] && !(b.x1 > -AUTOUR && b.x0 < W + AUTOUR && b.y1 > -AUTOUR && b.y0 < H + AUTOUR);
     }
     const env = { ...q, L, ...tapis(L, large, null) }, veg = vegetation({ b: [], a: [] }, env, m, false, L);
-    return { env, relief: m ? relief(q.b, m, L) : null, a: veg.a, buissons: veg.b, vide: !q.b.length && !q.r.length && !q.e.length && !large };
+    const rel = m ? relief(q.b, m, L) : null;
+    if (rel) { self.Toits3D?.poser(q.b.filter((b) => b.m), rel); delete rel.brut; }
+    return { env, relief: rel, a: veg.a, buissons: veg.b, vide: !q.b.length && !q.r.length && !q.e.length && !large };
   };
 
   return { relance, carreaux, eclaircir, vegetation, W, H, CENTRE, estCentre, versLambert, siteDe, chercher, fonds, quartier, emprises, environs, lidar, relief, voisin, vueLarge, AUTRE, AUTOUR };
