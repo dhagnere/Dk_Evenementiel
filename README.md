@@ -26,6 +26,13 @@ Chaque compte a, **pour chaque module**, un niveau d'accès. Chaque niveau inclu
 | Validation | Valider les événements, changer leur statut et leurs dates |
 | Administration | Supprimer des événements, importer un CSV, fusionner les doublons, géocoder |
 
+| Niveau | Calendrier opérationnel |
+|---|---|
+| Lecture | Consulter le calendrier opérationnel ; imprimer les échéances du mois par branche |
+
+Cet accès s'accorde à part, compte par compte (Administration > Comptes et droits) : ni le Calendrier ni les Projets ne
+l'ouvrent. Sans lui, seuls les super-administrateurs voient l'onglet.
+
 | Niveau | Stock & Protocole |
 |---|---|
 | Lecture | Consulter le catalogue des goodies et le tableau de bord |
@@ -156,6 +163,14 @@ distinct du stock de goodies (consommé) : leurs règles de gestion diffèrent.
   Bord de mer : la mer et l'estran viennent des laisses de mer et de l'estran de la BD TOPO (`littoral.js`, dessin dans `mer3d.js`). Le curseur « Marée » de la vue 3D va de la basse à la haute mer ; les bassins derrière une écluse, sans laisse de basse mer, gardent leur niveau. Hauteurs d'eau (`BASSE`, `HAUTE`) supposées, sans lien avec l'annuaire des marées ; la pente de la plage, les vagues et les brise-lames sont imaginés.
   Téléphone et tablette (`plan.css`, sections de fin) : sous 1 000 px de large, les panneaux deviennent des feuilles tirées du bas, ou de la droite sur un téléphone couché. Au doigt, on choisit un élément avant de le déplacer ; en 3D, un doigt déplace la vue, deux doigts la zooment, la tournent et l'inclinent, et une manette fait marcher. L'éditeur garde moins de quartiers en mémoire sur ces appareils (`ville3d.js`).
   Tunnels : les voies souterraines de la BD TOPO reçoivent rampes, entrées et galeries (`tunnels3d.js`). Une rue couverte par une dalle, comme la rue du Pertuis de la Marine sous l'esplanade de la Communauté urbaine, est repérée en comparant l'altitude de la rue à celle du LiDAR (`tunnels.js`).
+- **Calendrier opérationnel** (`/calendrier/operationnel`, onglet du Calendrier) : uniquement les événements dont le suivi
+  a été créé (un suivi = un projet), avec l'échéance de chacune de leurs étapes ; un interrupteur ajoute les tâches et les
+  démarches. Le suivi se crée sur place, pour un événement choisi dans le calendrier général ou pour un nouvel événement
+  (inscrit aussi au calendrier général, sauf si la case est décochée). Les suivis annulés n'y figurent pas. Accès :
+  « Calendrier opérationnel » ; création d'un suivi : en plus, Projets, niveau Administration. Le bouton « Échéances du
+  mois » édite un PDF par branche (étapes, tâches du mois, retards). La branche d'une tâche se déduit du rôle qui la porte
+  ou la réalise (`brancheDuRole()`, `server/src/lib/projets.ts` ; logistique et VSL relèvent de la branche Technique).
+  Le calendrier général, lui, garde tous les événements.
 - **Projet ↔ calendrier** : un projet se rattache à un événement du calendrier (onglet Informations). Si la date change
   au calendrier, la fiche projet le signale et propose d'aligner le jour J, ce qui décale tout le rétroplanning.
   L'acceptation d'une demande d'événement peut inscrire la manifestation au calendrier, au statut « À valider ».

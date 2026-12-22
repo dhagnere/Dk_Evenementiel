@@ -61,11 +61,14 @@ export default function TableauDeBordProjets() {
             Projets événementiels
           </Title>
         </div>
-        {peut('projets', 'administration') && (
-          <Button type="primary" onClick={() => setCreation(true)}>
-            Nouveau projet
-          </Button>
-        )}
+        <Space wrap>
+          {peut('operationnel', 'lecture') && <Button onClick={() => navigate('/calendrier/operationnel')}>Calendrier opérationnel</Button>}
+          {peut('projets', 'administration') && (
+            <Button type="primary" onClick={() => setCreation(true)}>
+              Nouveau projet
+            </Button>
+          )}
+        </Space>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>

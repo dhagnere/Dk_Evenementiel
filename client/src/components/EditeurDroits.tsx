@@ -88,13 +88,13 @@ export function EditeurDroits({
                     aria-label={`Niveau sur le module ${m.libelle}`}
                     options={[
                       { value: 'aucun', label: 'Aucun accès' },
-                      ...NIVEAUX.map((n) => ({ value: n, label: LIBELLES_NIVEAUX[n] })),
+                      ...NIVEAUX.filter((n) => m.niveaux[n]).map((n) => ({ value: n, label: LIBELLES_NIVEAUX[n] })),
                     ]}
                   />
                 </div>
                 {niveau && (
                   <ul style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 12, color: '#595959' }}>
-                    {NIVEAUX.slice(0, NIVEAUX.indexOf(niveau) + 1).map((n) => (
+                    {NIVEAUX.slice(0, NIVEAUX.indexOf(niveau) + 1).filter((n) => m.niveaux[n]).map((n) => (
                       <li key={n}>{m.niveaux[n]}</li>
                     ))}
                   </ul>

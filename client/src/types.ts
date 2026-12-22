@@ -38,7 +38,8 @@ export interface DefinitionModule {
   libelle: string;
   description: string;
   disponible: boolean;
-  niveaux: Record<Niveau, string>;
+  /** Niveaux proposés pour ce module ; un niveau absent n'est pas proposé. */
+  niveaux: Partial<Record<Niveau, string>>;
 }
 
 /** Profil d'accès d'un compte : super-administrateur, direction de rattachement et droits par module. */
@@ -375,6 +376,53 @@ export interface IndicateursProjet {
   tachesFaites: number;
   tachesEnRetard: number;
   demarchesEnRetard: number;
+}
+
+/** Échéance de détail d'un événement suivi (tâche ou démarche réglementaire). */
+export interface EcheanceSuivi {
+  _id: string;
+  libelle: string;
+  date: string;
+  faite: boolean;
+  enRetard: boolean;
+  /** Branche responsable, et branche qui réalise si elle diffère (null : prestataire extérieur). */
+  branche: string;
+  brancheRealise?: string | null;
+  bloquante?: boolean;
+  /** Libellé du rôle qui porte la tâche. */
+  porte?: string;
+  etape?: string;
+  livrable?: string;
+}
+
+/** Étape (jalon) d'un événement suivi, avec son échéance. */
+export interface EtapeSuivi {
+  code: string;
+  libelle: string;
+  question: string;
+  livrable: string;
+  date: string;
+  franchie: boolean;
+  enRetard: boolean;
+  meteo: Meteo;
+  total: number;
+  faites: number;
+}
+
+/** Événement du calendrier opérationnel : un projet et les échéances de ses étapes. */
+export interface EvenementSuivi {
+  _id: string;
+  titre: string;
+  niveau: number;
+  dateJour: string;
+  dateFin: string | null;
+  lieu: string;
+  statut: StatutProjet;
+  /** Date du calendrier général quand elle diffère du jour J du suivi. */
+  dateCalendrier: string | null;
+  etapes: EtapeSuivi[];
+  taches?: EcheanceSuivi[];
+  demarches?: EcheanceSuivi[];
 }
 
 export interface Projet {

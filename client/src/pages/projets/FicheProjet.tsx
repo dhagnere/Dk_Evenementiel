@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Alert,
   Badge,
@@ -1125,6 +1125,9 @@ export default function FicheProjet() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
+  // Retour vers la page d'où l'on vient ; retenu à l'ouverture, car changer d'onglet efface l'état de navigation.
+  const { state } = useLocation();
+  const [depuisCalendrier] = useState(() => (state as { depuis?: string } | null)?.depuis === 'calendrier-operationnel');
   const { peut, estSuperAdmin } = useAuth();
   const ref = useReferentiels();
   const [fiche, setFiche] = useState<FicheProjetComplete | null>(null);
@@ -1250,8 +1253,8 @@ export default function FicheProjet() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div>
-        <Button type="link" icon={<ArrowLeftOutlined />} style={{ padding: 0 }} onClick={() => navigate('/projets/liste')}>
-          Projets
+        <Button type="link" icon={<ArrowLeftOutlined />} style={{ padding: 0 }} onClick={() => navigate(depuisCalendrier ? '/calendrier/operationnel' : '/projets/liste')}>
+          {depuisCalendrier ? 'Calendrier opérationnel' : 'Projets'}
         </Button>
       </div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, flexWrap: 'wrap' }}>

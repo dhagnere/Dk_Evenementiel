@@ -13,8 +13,8 @@ export interface DefinitionModule {
   description: string;
   /** Faux tant que le module n'est pas livré : il apparaît « bientôt disponible » dans l'interface. */
   disponible: boolean;
-  /** Ce que permet chaque niveau dans ce module, affiché dans l'écran des droits. */
-  niveaux: Record<Niveau, string>;
+  /** Ce que permet chaque niveau dans ce module, affiché dans l'écran des droits. Un niveau absent n'est pas proposé. */
+  niveaux: Partial<Record<Niveau, string>>;
 }
 
 export const MODULES = [
@@ -28,6 +28,17 @@ export const MODULES = [
       contribution: 'Déposer une fiche de renseignement.',
       validation: 'Valider les événements, changer leur statut et leurs dates.',
       administration: 'Supprimer des événements, importer un CSV, fusionner les doublons, géocoder.',
+    },
+  },
+  {
+    // Accès à part, accordé compte par compte : ni le Calendrier ni les Projets ne l'ouvrent.
+    code: 'operationnel',
+    libelle: 'Calendrier opérationnel',
+    description: 'Événements suivis par le service, avec les échéances de leurs étapes et de leurs tâches.',
+    disponible: true,
+    niveaux: {
+      lecture:
+        'Consulter le calendrier opérationnel et imprimer les échéances du mois par branche. Créer un suivi demande en plus le niveau Administration sur les Projets.',
     },
   },
   {
