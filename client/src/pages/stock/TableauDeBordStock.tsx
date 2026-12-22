@@ -104,7 +104,7 @@ export default function TableauDeBordStock() {
         )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 16, alignItems: 'start' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(340px, 100%), 1fr))', gap: 16, alignItems: 'start' }}>
         <Card title="Ce qui demande votre attention">
           {attention.length === 0 ? (
             <Empty description="Rien à signaler" image={Empty.PRESENTED_IMAGE_SIMPLE} />

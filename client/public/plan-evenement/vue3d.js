@@ -54,6 +54,8 @@ const open=async(a,x)=>{
  const BL2=rel.l*2,BH2=rel.h*2,bati=cv(BL2,BH2,(c)=>{c.fillStyle='#000';c.fillRect(0,0,BL2,BH2);plan(c,4,E,B);c.fillStyle='#fff';c.fill('evenodd')}).getContext('2d').getImageData(0,0,BL2,BH2).data;
  const enB=(px,py)=>{const i=Math.floor((px-E[0])*4),j=Math.floor((py-E[1])*4);return i>=0&&j>=0&&i<BL2&&j<BH2&&bati[(j*BL2+i)*4]>127&&!sous(px,py)};
  const sc=new X.Scene,rn=new X.WebGLRenderer({antialias:true});
+ // Un téléphone peut reprendre sa carte graphique, en arrière-plan ou à court de mémoire : la scène est alors à reconstruire
+ rn.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();if(R?.rn===rn)x.perdu?.()});
  rn.setPixelRatio(Math.min(2,devicePixelRatio));rn.outputEncoding=X.sRGBEncoding;rn.toneMapping=X.ACESFilmicToneMapping;rn.shadowMap.enabled=true;rn.shadowMap.type=X.PCFSoftShadowMap;rn.shadowMap.autoUpdate=false;
  if(!x.relief){const g=env0.herbe.getContext('2d'),q=g.createImageData(1280,960);for(let i=0;i<q.data.length;i+=4)q.data[i+3]=rl[i+2]>127?255:0;g.putImageData(q,-L[0]*2,-L[1]*2)}
  const P=(px,py,h=0)=>[px-cxm,h,py-cym];
@@ -260,7 +262,7 @@ float vitreF=smoothstep(.25,.45,metalnessFactor);${nuit}`)};return q};
    inst(fu(k=>{for(let i=0;i<5;i++)k.bar([0,1.78,0],[(i-2)*.1,2.16-Math.abs(i-2)*.05,-.05],.025,w,4)}),['#c4161c','#ffd21f','#ffffff','#1d4f9c'],L.filter((_,i)=>i%5===1))}}
   foule.userData.n=L.length};sc.add(foule);maj();
  // Ciel, soleil, éclairage
- const ciel=new X.Mesh(new X.SphereGeometry(1,40,24),cielMat());ciel.frustumCulled=false;ciel.renderOrder=-1;sc.add(ciel);const sun=new X.DirectionalLight('#fff',1),sz=Math.max(aw,ad)*.62+22;sun.castShadow=true;sun.shadow.mapSize.set(...(mt>=4096&&innerWidth>700?[4096,4096]:[2048,2048]));Object.assign(sun.shadow.camera,{left:-sz,right:sz,top:sz,bottom:-sz,near:1,far:900});sun.shadow.bias=-.0004;sun.shadow.normalBias=.06;const hemi=new X.HemisphereLight('#e6edf4','#b8aa94',.5);sc.add(sun,sun.target,hemi);sc.fog=new X.Fog('#ccd',260,860);
+ const ciel=new X.Mesh(new X.SphereGeometry(1,40,24),cielMat());ciel.frustumCulled=false;ciel.renderOrder=-1;sc.add(ciel);const sun=new X.DirectionalLight('#fff',1),sz=Math.max(aw,ad)*.62+22;sun.castShadow=true;sun.shadow.mapSize.set(...(mt>=4096&&Math.min(innerWidth,innerHeight)>700?[4096,4096]:[2048,2048]));Object.assign(sun.shadow.camera,{left:-sz,right:sz,top:sz,bottom:-sz,near:1,far:900});sun.shadow.bias=-.0004;sun.shadow.normalBias=.06;const hemi=new X.HemisphereLight('#e6edf4','#b8aa94',.5);sc.add(sun,sun.target,hemi);sc.fog=new X.Fog('#ccd',260,860);
  const pm=new X.PMREMGenerator(rn);let env=null;
  const mix=(a,b,t)=>lin(a).lerp(lin(b),Math.max(0,Math.min(1,t)));
  const lumiere=()=>{const s=soleil(R.h,R.ete),j=Math.max(0,Math.min(1,(s.al+6)/14)),o=Math.max(0,Math.min(1,s.al/25)),u=ciel.material.uniforms;u.s.value.copy(s.d);u.hz.value.copy(mix('#141c2e',o>.02?'#cfdbe4':'#d99a6c',j));if(s.al>-4&&s.al<12)u.hz.value.lerp(lin('#f2c79a'),1-Math.abs(s.al-3)/9>0?(1-Math.abs(s.al-3)/9)*.6:0);u.zn.value.copy(mix('#060a18','#4f86bd',j));u.so.value.copy(mix('#ff9a4d','#fff0d8',o)).multiplyScalar(j);u.sg.value.copy(u.hz.value).multiplyScalar(.45);u.nu.value=.35+.65*j;
@@ -319,29 +321,30 @@ float vitreF=smoothstep(.25,.45,metalnessFactor);${nuit}`)};return q};
   // Le promeneur glisse le long des obstacles, quelle que soit leur direction, au lieu de s'y arrêter
   BIAIS=[0,.3,-.3,.65,-.65,1,-1,1.35,-1.35].map(a=>[Math.cos(a),Math.sin(a)]),
   marcher=(dx,dz)=>{if(heurte(R.p.x,R.p.z)){placer(R.p.x,R.p.z);return true}const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));let ok=false;for(let k=0;k<n;k++){const u=dx/n,w=dz/n,b=BIAIS.find(([c,s])=>!heurte(R.p.x+(u*c-w*s)*c,R.p.z+(u*s+w*c)*c));if(!b)return ok;const[c,s]=b;R.p.x+=(u*c-w*s)*c;R.p.z+=(u*s+w*c)*c;niveler();ok=true}return ok};
- R.tenues=new Set;R.elan=null;R.va=null;
+ R.tenues=new Set;R.manche=null;R.elan=null;R.va=null;
  R.zoomer=(f,e)=>{if(R.mode==='pied'){R.va=null;R.elan=[Math.sin(R.ya)*(1-f)*26,Math.cos(R.ya)*(1-f)*26];return vue()}const b=but(),n=borne(b.r*f,9,LOINTAIN),g=e&&sol2(e);if(g){const k=n/b.r;b.x=g[0]-cxm+(b.x-g[0]+cxm)*k;b.z=g[1]-cym+(b.z-g[1]+cym)*k}b.r=n;vue()};
  R.tourner=(a,b=0)=>{const o=but();o.th+=a;o.ph=borne(o.ph+b,.05,1.53);vue()};
  R.nord=()=>{const b=but();if(R.mode==='pied')b.ya=Math.PI+Math.round((b.ya-Math.PI)/6.2832)*6.2832;else b.th=Math.round(b.th/6.2832)*6.2832;vue()};
  // Aller à un point du sol : le promeneur y marche, la vue aérienne s'y approche
  R.aller=(px,py)=>{const u=px-cxm,w=py-cym;if(R.mode==='pied'){const d=Math.hypot(u-R.p.x,w-R.p.z);if(d>.5)R.va={x:u,z:w,v:Math.max(5,d/2.2)}}else{const b=but();b.x=u;b.z=w;b.r=Math.max(45,b.r*.6)}vue()};
- const glisse=(dx,dy)=>{const b=but(),k=2*b.r*Math.tan(cam.fov*Math.PI/360)/innerHeight,h=dy*Math.min(3,1/Math.max(.05,Math.cos(b.ph)))*k,l=dx*k;b.x-=l*Math.cos(b.th)+h*Math.sin(b.th);b.z-=-l*Math.sin(b.th)+h*Math.cos(b.th)};
+ const glisse=(dx,dy)=>{const b=but(),k=2*b.r*Math.tan(cam.fov*Math.PI/360)/(el.clientHeight||innerHeight),h=dy*Math.min(3,1/Math.max(.05,Math.cos(b.ph)))*k,l=dx*k;b.x-=l*Math.cos(b.th)+h*Math.sin(b.th);b.z-=-l*Math.sin(b.th)+h*Math.cos(b.th)};R.glisser=(a,b)=>{glisse(a,b);vue()};
  // Fait avancer les mouvements en cours. Rend vrai tant que la vue bouge
- R.bouger=dt=>{const T=R.tenues,t=k=>T.has(k)?1:0,pied=R.mode==='pied';let vif=false;
-  if(T.size){vif=true;const vite=t('vite')?3:1,av=t('avant')-t('arriere'),co=t('droite')-t('gauche'),ro=t('tourneD')-t('tourneG');
+ R.bouger=dt=>{const T=R.tenues,t=k=>T.has(k)?1:0,pied=R.mode==='pied',j=pied&&R.manche;let vif=false;
+  // j : manette de l'écran tactile, de -1 à 1 dans chaque sens
+  if(T.size||j){vif=true;const vite=t('vite')?3:1,av=j?j[1]*Math.abs(j[1]):t('avant')-t('arriere'),co=j?0:t('droite')-t('gauche'),ro=j?j[0]*Math.abs(j[0])**.6*.8:t('tourneD')-t('tourneG');
    if(pied){R.va=null;const b=but();b.ya-=ro*1.7*dt;const v=5*vite,k=1/Math.max(1,Math.hypot(av,co)),q=[(Math.sin(R.ya)*av-Math.cos(R.ya)*co)*v*k,(Math.cos(R.ya)*av+Math.sin(R.ya)*co)*v*k],e=R.elan||[0,0],l=1-Math.exp(-dt*9);R.elan=[e[0]+(q[0]-e[0])*l,e[1]+(q[1]-e[1])*l]}
    else{const b=but(),v=b.r*.85*vite*dt;b.x+=(-Math.sin(b.th)*av+Math.cos(b.th)*co)*v;b.z+=(-Math.cos(b.th)*av-Math.sin(b.th)*co)*v;b.th+=ro*1.4*dt;b.r=borne(b.r*Math.exp((t('recule')-t('approche'))*1.3*dt),9,LOINTAIN);b.ph=borne(b.ph+(t('bas')-t('haut'))*dt,.05,1.53)}}
   if(pied&&R.va){const a=R.va,dx=a.x-R.p.x,dz=a.z-R.p.z,d=Math.hypot(dx,dz),p=Math.min(d,Math.max(.6,Math.min(a.v,d*5))*dt);if(d<(a.d??1e9)-.01){a.d=d;a.n=0}else a.n=(a.n||0)+1;/* il longe un mur sans plus se rapprocher : inutile d'insister */if(d<.15||a.n>25||!marcher(dx/d*p,dz/d*p))R.va=null;vif=true}
-  else if(pied&&R.elan){const e=R.elan;if(!marcher(e[0]*dt,e[1]*dt)&&!T.size)R.elan=null;else if(!T.has('avant')&&!T.has('arriere')&&!T.has('gauche')&&!T.has('droite')){const f=Math.exp(-dt*6);e[0]*=f;e[1]*=f;if(Math.hypot(...e)<.05)R.elan=null}vif=true}
-  if(R.but){const b=R.but,l=1-Math.exp(-dt*(ps.size?22:9));if(pied){R.ya+=(b.ya-R.ya)*l;R.pi+=(b.pi-R.pi)*l;if(Math.abs(b.ya-R.ya)+Math.abs(b.pi-R.pi)<.0008){R.ya=b.ya;R.pi=b.pi;if(!T.size)R.but=null}}
+  else if(pied&&R.elan){const e=R.elan;if(!marcher(e[0]*dt,e[1]*dt)&&!T.size&&!j)R.elan=null;else if(!j&&!T.has('avant')&&!T.has('arriere')&&!T.has('gauche')&&!T.has('droite')){const f=Math.exp(-dt*6);e[0]*=f;e[1]*=f;if(Math.hypot(...e)<.05)R.elan=null}vif=true}
+  if(R.but){const b=R.but,l=1-Math.exp(-dt*(ps.size?22:9));if(pied){R.ya+=(b.ya-R.ya)*l;R.pi+=(b.pi-R.pi)*l;if(Math.abs(b.ya-R.ya)+Math.abs(b.pi-R.pi)<.0008){R.ya=b.ya;R.pi=b.pi;if(!T.size&&!j)R.but=null}}
    else{R.c.x+=(b.x-R.c.x)*l;R.c.z+=(b.z-R.c.z)*l;R.r*=Math.exp(Math.log(b.r/R.r)*l);R.th+=(b.th-R.th)*l;R.ph+=(b.ph-R.ph)*l;if(Math.hypot(b.x-R.c.x,b.z-R.c.z)<b.r*.0004&&Math.abs(b.r/R.r-1)<.0008&&Math.abs(b.th-R.th)+Math.abs(b.ph-R.ph)<.0008)R.but=null}vif=true}
   if(R.vol)vif=true;return vif};
  // Fondu d'un point de vue à l'autre, appliqué après le calcul de la caméra
  R.fondre=c=>{const v=R.vol;if(!v)return;const k=Math.min(1,(performance.now()-v.t)/v.d),e=k*k*(3-2*k);if(k===1){R.vol=null;return}const p=c.position.clone(),q=c.quaternion.clone();c.position.copy(v.p).lerp(p,e);c.quaternion.copy(v.q).slerp(q,e);c.fov=v.f+(c.fov-v.f)*e;c.updateProjectionMatrix()};
  const passer=R.passer;R.passer=m=>{if(m===R.mode)return;const f=R.pret&&envol();R.but=R.elan=R.va=null;passer(m);if(f)R.vol=f;vue()};
- const ps=new Map;let pd=0,pa=0,geste=null,appui=null,vit=[0,0,0],tape=null;R.doigts=ps;R.occupe=()=>!!geste;
+ const ps=new Map;let pd=0,pa=0,duo=null,geste=null,appui=null,vit=[0,0,0],tape=null;R.doigts=ps;R.occupe=()=>!!geste;
  // Un glissé qui part d'un élément choisi le règle ; ailleurs il déplace la vue. Un simple appui choisit, un double appui s'approche.
- el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);ps.set(e.pointerId,[e.clientX,e.clientY]);pd=0;vit=[0,0,0];R.va=null;R.vol=null;if(ps.size===1&&e.button===0&&!e.shiftKey&&!e.ctrlKey){appui=[e.clientX,e.clientY];geste=x.main?.prend(e)||null}else{appui=null;if(geste){geste.lache(false);geste=null}}};
+ el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);ps.set(e.pointerId,[e.clientX,e.clientY]);pd=0;duo=ps.size===2?{d:[...ps.values()],m:''}:null;x.replier?.();vit=[0,0,0];R.va=null;R.vol=null;if(ps.size===1&&e.button===0&&!e.shiftKey&&!e.ctrlKey){appui=[e.clientX,e.clientY];geste=x.main?.prend(e)||null}else{appui=null;if(geste){geste.lache(false);geste=null}}};
  const toucher=e=>{const n=performance.now(),deux=tape&&n-tape[2]<350&&Math.hypot(e.clientX-tape[0],e.clientY-tape[1])<20;tape=deux?null:[e.clientX,e.clientY,n];
   if(deux&&R.mode!=='pied'&&!x.main?.pose?.()){const g=sol2(e);if(g)R.aller(...g);return}
   if(x.main?.pose?.()||x.main&&(viser(e)||x.main.actif()))x.main.touche(e);else if(!textes.toucher(e)&&R.mode==='pied'){const g=sol2(e);if(g)R.aller(...g)}};
@@ -349,19 +352,24 @@ float vitreF=smoothstep(.25,.45,metalnessFactor);${nuit}`)};return q};
   // La carte lancée continue un peu sur sa lancée
   else if(up&&!ps.size&&R.mode!=='pied'&&!vit[3]&&performance.now()-vit[2]<60&&Math.hypot(vit[0],vit[1])>.25)glisse(vit[0]*190,vit[1]*190);appui=null;vue()};el.oncontextmenu=e=>e.preventDefault();
  el.onpointermove=e=>{const o=ps.get(e.pointerId);if(!o){if(e.pointerType==='mouse')el.style.cursor=x.main?.curseur(e)||(textes.survol(e)?'pointer':'');return}if(appui){if(Math.hypot(e.clientX-appui[0],e.clientY-appui[1])<5)return;appui=null}if(geste){geste.bouge(e);ps.set(e.pointerId,[e.clientX,e.clientY]);vue();return}const n=[e.clientX,e.clientY],dx=n[0]-o[0],dy=n[1]-o[1];ps.set(e.pointerId,n);const pied=R.mode==='pied',regarde=(a,b)=>{const q=but();q.ya+=a;q.pi=borne(q.pi+b,-1.2,1.2)};
-  if(ps.size===2){const[a,b]=[...ps.values()],D=Math.hypot(a[0]-b[0],a[1]-b[1]),A=Math.atan2(b[1]-a[1],b[0]-a[0]);if(pd){R.zoomer(pd/D);if(!pied){glisse(dx/2,dy/2);const w=Math.atan2(Math.sin(A-pa),Math.cos(A-pa));but().th-=w}}pd=D;pa=A}
+  // Deux doigts côte à côte qui montent ou descendent ensemble inclinent la vue ; tout autre geste la zoome, la tourne et la déplace
+  if(ps.size===2&&!pied&&duo&&!duo.m){const d=[...ps.values()].map((q,i)=>[q[0]-duo.d[i][0],q[1]-duo.d[i][1]]),l=d.map(q=>Math.hypot(...q)),[a,b]=duo.d;if(Math.max(...l)<8||Math.min(...l)<3&&Math.max(...l)<20)return;duo.m=Math.abs(a[0]-b[0])>Math.abs(a[1]-b[1])&&d[0][1]*d[1][1]>0&&d.every(q=>Math.abs(q[1])>1.7*Math.abs(q[0]))?'incline':'libre';pd=0}
+  if(ps.size===2&&duo?.m==='incline')R.tourner(0,-dy*.003);
+  else if(ps.size===2){const[a,b]=[...ps.values()],D=Math.hypot(a[0]-b[0],a[1]-b[1]),A=Math.atan2(b[1]-a[1],b[0]-a[0]);if(pd){R.zoomer(pd/D);if(!pied){glisse(dx/2,dy/2);const w=Math.atan2(Math.sin(A-pa),Math.cos(A-pa));but().th-=w}}pd=D;pa=A}
   else if(pied)regarde(dx*.004,dy*.003);
   else{const tourne=e.buttons===2||e.shiftKey||e.ctrlKey,m=performance.now(),d=Math.max(1,m-vit[2]);if(tourne)R.tourner(-dx*.006,-dy*.005);else glisse(dx,dy);vit=[vit[0]*.4+dx/d*.6,vit[1]*.4+dy/d*.6,m,tourne]}vue()};
+ // Sans quoi un appui réglerait aussi le curseur du panneau qui s'ouvre sous le doigt
+ el.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
  el.onwheel=e=>{e.preventDefault();R.zoomer(Math.exp(borne(e.deltaY*(e.deltaMode?.04:.0012),-.5,.5)),e)};
  TR.eclairer(sc);R.lampes=lampes;lumiere();ville.suivre();R.pret=true;vue();return R};
 // Netteté réduite pendant le mouvement quand l'appareil peine, rétablie dès l'arrêt
 let rq=0,net=1,prec=0,moy=16,repos=0,suivi=false;const nettete=q=>{net=q;R.rn.setPixelRatio(Math.min(2,devicePixelRatio)*q)};
-const rendre=()=>{if(!R||R.cachee)return;const w=innerWidth,h=innerHeight,s=R.rn.getSize(new X.Vector2);if(s.x!==w||s.y!==h)R.rn.setSize(w,h);const c=R.cam;c.aspect=w/h;/* À pied, 74° d'un bord à l'autre de l'écran : au-delà, façades et objets s'étirent sur les côtés */c.fov=R.mode==='pied'?Math.max(38,Math.min(60,Math.atan(Math.tan(.6458)/c.aspect)*360/Math.PI)):w<h?55:42;c.near=R.mode==='pied'?.15:Math.max(.3,R.r*.02);{const v=R.mode==='pied'?0:R.r;R.sc.fog.near=v+200;R.sc.fog.far=v+850}c.updateProjectionMatrix();if(R.mode==='pied'){const y=R.p.y+R.alt(R.p.x,R.p.z)+R.niv;c.position.set(R.p.x,y,R.p.z);/* jamais à l'aplomb exact d'un angle du sol : la carte graphique ne saurait pas le dessiner */c.position.x+=.0137;c.position.z+=.0071;c.lookAt(R.p.x+Math.sin(R.ya)*Math.cos(R.pi),y+Math.sin(R.pi),R.p.z+Math.cos(R.ya)*Math.cos(R.pi))}else{const s=Math.sin(R.ph);c.position.set(R.c.x+R.r*s*Math.sin(R.th),R.c.y+R.r*Math.cos(R.ph),R.c.z+R.r*s*Math.cos(R.th));c.lookAt(R.c)}R.fondre(c);R.marques();R.taille();if(R.mer)Mer3D.avancer();const encore=R.ville.image();R.rn.render(R.sc,c);if(encore)vue()};
+const rendre=()=>{if(!R||R.cachee)return;const p=R.rn.domElement.parentNode,w=p?.clientWidth||innerWidth,h=p?.clientHeight||innerHeight,s=R.rn.getSize(new X.Vector2);if(s.x!==w||s.y!==h)R.rn.setSize(w,h);const c=R.cam;c.aspect=w/h;/* À pied, 74° d'un bord à l'autre de l'écran : au-delà, façades et objets s'étirent sur les côtés */c.fov=R.mode==='pied'?Math.max(38,Math.min(60,Math.atan(Math.tan(.6458)/c.aspect)*360/Math.PI)):w<h?55:42;c.near=R.mode==='pied'?.15:Math.max(.3,R.r*.02);{const v=R.mode==='pied'?0:R.r;R.sc.fog.near=v+200;R.sc.fog.far=v+850}c.updateProjectionMatrix();if(R.mode==='pied'){const y=R.p.y+R.alt(R.p.x,R.p.z)+R.niv;c.position.set(R.p.x,y,R.p.z);/* jamais à l'aplomb exact d'un angle du sol : la carte graphique ne saurait pas le dessiner */c.position.x+=.0137;c.position.z+=.0071;c.lookAt(R.p.x+Math.sin(R.ya)*Math.cos(R.pi),y+Math.sin(R.pi),R.p.z+Math.cos(R.ya)*Math.cos(R.pi))}else{const s=Math.sin(R.ph);c.position.set(R.c.x+R.r*s*Math.sin(R.th),R.c.y+R.r*Math.cos(R.ph),R.c.z+R.r*s*Math.cos(R.th));c.lookAt(R.c)}R.fondre(c);R.marques();R.taille();if(R.mer)Mer3D.avancer();const encore=R.ville.image();R.rn.render(R.sc,c);if(encore)vue()};
 // Seul un glissé en cours sert de mesure ; une image lente isolée, après une pause du geste, ne suffit pas à baisser la netteté
 const vue=()=>{if(R?.cachee)return;rq||=requestAnimationFrame(t=>{rq=0;if(!R)return;const d=t-prec;prec=t;const mvt=R.bouger(suivi?Math.min(.25,d/1000):.016),tenu=R.doigts.size>0||mvt;if(tenu&&suivi){moy+=(Math.min(d,70)-moy)*.3;if(moy>34&&net>.5){nettete(Math.max(.5,net*.75));moy=16}}suivi=tenu;clearTimeout(repos);if(net<1&&!tenu)repos=setTimeout(()=>{if(R){nettete(1);rendre()}},220);rendre();if(mvt)vue()})};
 /* La scène reste en mémoire quand on revient au plan : la rouvrir est immédiat tant que le lieu et les passages sous immeubles n'ont pas changé. */
 const cle=x=>[x.S.site.x,x.S.site.y,JSON.stringify(x.S.items.filter(i=>i.t==='pas'))].join();
-const cacher=()=>{if(!R)return;R.cachee=true;R.tenues.clear();R.doigts.clear();R.rn.domElement.remove()};
+const cacher=()=>{if(!R)return;R.cachee=true;R.manche=null;R.tenues.clear();R.doigts.clear();R.rn.domElement.remove()};
 const rouvrir=(a,x)=>{if(!R||R.x.S!==x.S||R.x.hote!==x.hote||R.cle!==cle(x)||R.rn.getContext().isContextLost())return null;R.cachee=false;x.hote.prepend(R.rn.domElement);R.viserZone(a);return R};
 const close=()=>{if(!R)return;clearTimeout(repos);net=1;moy=16;R.sc.traverse(o=>{o.geometry?.dispose();for(const m of[].concat(o.material||[])){m.map?.dispose();m.userData.genre?.dispose();m.dispose()}o.shadow?.map?.dispose()});R.ville.fermer();R.lampes?.fermer();R.textes.fermer();OU.fermer();Mer3D.fermer();R.env();R.pm.dispose();R.rn.dispose();R.rn.forceContextLoss?.();R.rn.domElement.remove();R=null};
 return{open:async(a,x)=>{const g=rouvrir(a,x);if(g)return g;close();const n=await open(a,x);n.x=x;n.cle=cle(x);return n},vue,rendre,close,cacher,get R(){return R}}})();

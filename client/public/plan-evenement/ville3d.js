@@ -11,7 +11,8 @@ window.Ville3D = (() => {
    * Ce que l'ordinateur garde : quartiers et parcelles restent en place tant que la mémoire le permet, les plus anciens partent d'abord.
    * Un quartier retiré de la scène conserve ses données : le revoir ne demande ni téléchargement ni calcul des toits.
    */
-  const go = navigator.deviceMemory || (innerWidth < 900 ? 4 : 8);
+  // Safari ne dit rien de sa mémoire : on compte peu sur un téléphone, un peu plus sur une tablette
+  const cote = Math.min(innerWidth, innerHeight), go = navigator.deviceMemory || (matchMedia('(pointer: coarse)').matches ? (cote < 600 ? 2 : 4) : cote < 700 ? 4 : 8);
   const GARDE = go >= 8 ? { quartiers: 44, parcelles: 72, donnees: 40 } : go >= 4 ? { quartiers: 26, parcelles: 36, donnees: 24 } : { quartiers: 14, parcelles: 14, donnees: 8 };
   const reserve = new Map();
   const ranger = (cle, d) => { reserve.delete(cle); reserve.set(cle, d); while (reserve.size > GARDE.donnees) reserve.delete(reserve.keys().next().value); };

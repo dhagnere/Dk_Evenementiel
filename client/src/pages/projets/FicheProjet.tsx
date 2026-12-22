@@ -322,7 +322,7 @@ function RolesTache({ t, r }: { t: TacheProjet; r: ReferentielRetroplanning }) {
       {lettres
         .filter(([, roles]) => roles.length)
         .map(([l, roles]) => (
-          <Tag key={l} color={l === 'P' ? 'blue' : undefined} style={{ marginInlineEnd: 0, fontSize: 11 }} title={roles.map((x) => libelleRole(r, x)).join(', ')}>
+          <Tag key={l} color={l === 'P' ? 'blue' : undefined} style={{ marginInlineEnd: 0, fontSize: 11, whiteSpace: 'normal' }} title={roles.map((x) => libelleRole(r, x)).join(', ')}>
             {l} : {roles.map((x) => libelleRole(r, x).replace(/^Référent /, 'Réf. ')).join(', ')}
           </Tag>
         ))}
@@ -514,6 +514,7 @@ function Equipe({ fiche, referentiels: ref, majProjet, peut }: Ops) {
         rowKey="code"
         size="small"
         pagination={false}
+        scroll={{ x: 'max-content' }}
         dataSource={lignes}
         columns={[
           {

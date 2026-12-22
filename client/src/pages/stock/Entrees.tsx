@@ -89,7 +89,9 @@ function Reception({ articles, onFait }: { articles: ArticleStock[]; onFait: () 
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 900 }}>
-      <Segmented value={origine} onChange={(v) => setOrigine(String(v))} options={ORIGINES.map((o) => ({ value: o.value, label: o.label }))} />
+      <div style={{ overflowX: 'auto' }}>
+        <Segmented value={origine} onChange={(v) => setOrigine(String(v))} options={ORIGINES.map((o) => ({ value: o.value, label: o.label }))} />
+      </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
         <Champ libelle="Fournisseur">
           <Input value={fournisseur} onChange={(e) => setFournisseur(e.target.value)} />
