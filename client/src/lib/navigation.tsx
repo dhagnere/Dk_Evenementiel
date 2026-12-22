@@ -14,6 +14,7 @@ import {
   ShoppingCartOutlined,
   ApartmentOutlined,
   CalendarOutlined,
+  CarryOutOutlined,
   CloudUploadOutlined,
   CopyOutlined,
   DashboardOutlined,
@@ -37,6 +38,8 @@ export interface PageNavigation {
   icone: ReactNode;
   /** Niveau requis sur le module de la section (absent : lecture). */
   niveau?: Niveau;
+  /** Module dont dépend l'accès à la page, s'il diffère de celui de la section. */
+  module?: string;
 }
 
 export interface SectionNavigation {
@@ -57,6 +60,7 @@ export const SECTIONS: SectionNavigation[] = [
     racine: '/calendrier',
     pages: [
       { chemin: '/calendrier', libelle: 'Calendrier', icone: <CalendarOutlined /> },
+      { chemin: '/calendrier/operationnel', libelle: 'Calendrier opérationnel', icone: <CarryOutOutlined />, module: 'projets' },
       { chemin: '/calendrier/liste', libelle: 'Liste', icone: <UnorderedListOutlined /> },
       { chemin: '/calendrier/carte', libelle: 'Carte', icone: <EnvironmentOutlined /> },
       { chemin: '/calendrier/conflits', libelle: 'Conflits', icone: <WarningOutlined /> },

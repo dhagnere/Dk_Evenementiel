@@ -377,6 +377,47 @@ export interface IndicateursProjet {
   demarchesEnRetard: number;
 }
 
+/** Échéance de détail d'un événement suivi (tâche ou démarche réglementaire). */
+export interface EcheanceSuivi {
+  _id: string;
+  libelle: string;
+  date: string;
+  faite: boolean;
+  enRetard: boolean;
+  bloquante?: boolean;
+  porte?: string;
+}
+
+/** Étape (jalon) d'un événement suivi, avec son échéance. */
+export interface EtapeSuivi {
+  code: string;
+  libelle: string;
+  question: string;
+  livrable: string;
+  date: string;
+  franchie: boolean;
+  enRetard: boolean;
+  meteo: Meteo;
+  total: number;
+  faites: number;
+}
+
+/** Événement du calendrier opérationnel : un projet et les échéances de ses étapes. */
+export interface EvenementSuivi {
+  _id: string;
+  titre: string;
+  niveau: number;
+  dateJour: string;
+  dateFin: string | null;
+  lieu: string;
+  statut: StatutProjet;
+  /** Date du calendrier général quand elle diffère du jour J du suivi. */
+  dateCalendrier: string | null;
+  etapes: EtapeSuivi[];
+  taches?: EcheanceSuivi[];
+  demarches?: EcheanceSuivi[];
+}
+
 export interface Projet {
   _id: string;
   titre: string;

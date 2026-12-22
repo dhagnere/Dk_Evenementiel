@@ -6,6 +6,7 @@ import Login from './pages/Login';
 import MotDePasse from './pages/MotDePasse';
 import Accueil from './pages/Accueil';
 import Calendrier from './pages/Calendrier';
+import CalendrierOperationnel from './pages/CalendrierOperationnel';
 import Liste from './pages/Liste';
 import Carte from './pages/Carte';
 import Conflits from './pages/Conflits';
@@ -81,6 +82,7 @@ export default function App() {
         </Route>
 
         <Route element={<RequireModule module="projets" niveau="lecture" />}>
+          <Route path="/calendrier/operationnel" element={<CalendrierOperationnel />} />
           <Route path="/projets" element={<TableauDeBordProjets />} />
           <Route path="/projets/liste" element={<ListeProjets />} />
           <Route path="/projets/deposer" element={<DeposerDemande />} />

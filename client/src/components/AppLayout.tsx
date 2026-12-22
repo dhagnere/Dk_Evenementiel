@@ -69,7 +69,7 @@ export function AppLayout() {
 
   // Sections visibles : modules accessibles au moins en lecture, administration pour les super-administrateurs.
   const pagesVisibles = (section: SectionNavigation) =>
-    section.code === 'admin' ? section.pages : section.pages.filter((p) => peut(section.code, p.niveau ?? 'lecture'));
+    section.code === 'admin' ? section.pages : section.pages.filter((p) => peut(p.module ?? section.code, p.niveau ?? 'lecture'));
   const sections = SECTIONS.filter((s) => (s.code === 'admin' ? estSuperAdmin : peut(s.code, 'lecture')));
   const sectionCourante = sectionDuChemin(location.pathname);
   const pagesCourantes = sectionCourante ? pagesVisibles(sectionCourante) : [];

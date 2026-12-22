@@ -9,13 +9,14 @@ import { envoyerEmail } from '../lib/email.js';
 import { config } from '../config.js';
 import { enregistrerFichier, stockageActif } from '../lib/stockage.js';
 import type { Niveau } from '../lib/droits.js';
-import { cleDeLigne, inscrireAuCalendrier } from '../lib/liaisons.js';
+import { cleDeLigne, inscrireAuCalendrier, jourCivil } from '../lib/liaisons.js';
 import { demandesStockDuProjet, evenementDuProjet } from './liaisons.routes.js';
 import {
   CODES_TYPES,
   DELAI_INSCRIPTION_JOURS,
   TYPES,
   THEMES_MATERIEL,
+  aujourdhui,
   conflitsMateriel,
   controlerReferentiel,
   ecrireReferentiel,
@@ -283,6 +284,110 @@ projetsRouter.get(
   })
 );
 
+// --- Calendrier opérationnel -----------------------------------------------------------------------
+
+/**
+ * Événements suivis (un projet = un suivi) avec l'échéance de chacune de leurs étapes, pour le
+ * calendrier opérationnel. Les événements du calendrier général sans suivi n'y figurent pas ; les
+ * suivis annulés non plus. Avec `taches=oui`, ajoute les échéances de détail (tâches et démarches).
+ */
+projetsRouter.get(
+  '/calendrier-operationnel',
+  lecture,
+  traiter(async (req, res) => {
+    const detail = queryString(req.query.taches) === 'oui';
+    const projets = await requete<{
+      _id: string;
+      titre: string;
+      dateJour: string;
+      dateFin: string | null;
+      lieu: string;
+      jauge: number | null;
+      criteres: string[];
+      roles: Record<string, Personne>;
+      statut: string;
+      evenementDebut: Date | null;
+    }>(
+      `SELECT id, titre, date_jour, date_fin, lieu, jauge, criteres, roles, statut, evenement_debut
+         FROM projets WHERE statut <> 'annule' ORDER BY created_at, id`
+    );
+    const ids = projets.map((p) => p._id);
+    const [ref, taches, franchis, demarches] = await Promise.all([
+      lireReferentiel(),
+      requete<TacheProjet & { projetId: string }>('SELECT * FROM projet_taches WHERE projet_id = ANY($1) ORDER BY decalage, created_at', [ids]),
+      requete<{ projetId: string; code: string; decidePar: string; commentaire: string; createdAt: Date }>(
+        'SELECT * FROM projet_jalons WHERE projet_id = ANY($1)',
+        [ids]
+      ),
+      detail
+        ? requete<{ _id: string; projetId: string; libelle: string; statut: string; echeance: string }>(
+            `SELECT d.id, d.projet_id, d.libelle, d.statut, p.date_jour + d.decalage AS echeance
+               FROM projet_demarches d JOIN projets p ON p.id = d.projet_id
+              WHERE d.projet_id = ANY($1) AND d.statut <> 'na' ORDER BY d.decalage`,
+            [ids]
+          )
+        : [],
+    ]);
+    const parProjet = <T extends { projetId: string }>(lignes: T[]) => {
+      const index = new Map<string, T[]>();
+      for (const l of lignes) index.set(l.projetId, [...(index.get(l.projetId) ?? []), l]);
+      return index;
+    };
+    const [tachesDe, franchisDe, demarchesDe] = [parProjet(taches), parProjet(franchis), parProjet(demarches)];
+    const jourCourant = aujourdhui();
+
+    res.json({
+      suivis: projets.map((p) => {
+        const vue = pilotage(ref, p, tachesDe.get(p._id) ?? [], franchisDe.get(p._id) ?? []);
+        // Un suivi clôturé n'a plus de retard à signaler.
+        const ouvert = p.statut !== 'cloture';
+        const dateCalendrier = jourCivil(p.evenementDebut);
+        return {
+          _id: p._id,
+          titre: p.titre,
+          niveau: vue.niveau,
+          dateJour: p.dateJour,
+          dateFin: p.dateFin,
+          lieu: p.lieu,
+          statut: p.statut,
+          // Date du calendrier général, seulement si elle ne correspond plus au jour J du suivi.
+          dateCalendrier: dateCalendrier && dateCalendrier !== p.dateJour ? dateCalendrier : null,
+          etapes: vue.jalons.map((j) => ({
+            code: j.code,
+            libelle: j.libelle,
+            question: j.question,
+            livrable: j.livrable,
+            date: j.date,
+            franchie: !!j.franchi,
+            enRetard: ouvert && !j.franchi && j.date < jourCourant,
+            meteo: j.meteo,
+            total: j.total,
+            faites: j.faites,
+          })),
+          ...(detail && {
+            taches: vue.taches.map((t) => ({
+              _id: t._id,
+              libelle: t.libelle,
+              date: t.echeance,
+              faite: t.fait,
+              enRetard: ouvert && t.enRetard,
+              bloquante: t.bloquante,
+              porte: t.porteTenu,
+            })),
+            demarches: (demarchesDe.get(p._id) ?? []).map((d) => ({
+              _id: d._id,
+              libelle: d.libelle,
+              date: d.echeance,
+              faite: d.statut === 'obtenu',
+              enRetard: ouvert && d.statut !== 'obtenu' && d.echeance < jourCourant,
+            })),
+          }),
+        };
+      }),
+    });
+  })
+);
+
 // --- Projets -------------------------------------------------------------------------------------
 
 projetsRouter.get(
@@ -346,16 +451,37 @@ export async function creerProjet(donnees: z.infer<typeof schemaInfos> & { inscr
   });
 }
 
+/** Inscrit la manifestation d'un projet au calendrier (statut « À valider ») et y relie le projet. */
+async function inscrireEtRelier(projetId: string, donnees: Parameters<typeof inscrireAuCalendrier>[0]) {
+  await transaction(async (client) => {
+    const cle = cleDeLigne(await inscrireAuCalendrier(donnees, client));
+    await executer(
+      'UPDATE projets SET evenement_id = $2, evenement_nom = $3, evenement_debut = $4, evenement_fin = $5 WHERE id = $1',
+      [projetId, cle.evenementId, cle.evenementNom, cle.evenementDebut, cle.evenementFin],
+      client
+    );
+  });
+}
+
 projetsRouter.post(
   '/',
   administration,
   traiter(async (req, res) => {
     const parsed = schemaInfos.safeParse(req.body);
     if (!parsed.success) return invalide(res);
+    const inscrire = req.body?.inscrireCalendrier === true;
     const projet = await creerProjet(parsed.data);
-    await consigner(identiteDeRequete(req), 'projets_creation', projet.titre);
+    if (inscrire) {
+      const { titre, dateJour, dateFin, lieu } = parsed.data;
+      await inscrireEtRelier(projet._id, { nom: titre, debut: dateJour, fin: dateFin, lieu });
+    }
+    await consigner(identiteDeRequete(req), 'projets_creation', projet.titre, inscrire ? { inscritAuCalendrier: true } : undefined);
     const niveau = (await requeteUne<{ niveau: number }>('SELECT niveau FROM projets WHERE id = $1', [projet._id]))!.niveau;
-    res.json({ ok: true, message: `Projet créé au niveau N${niveau}, rétroplanning généré`, projet });
+    res.json({
+      ok: true,
+      message: `Projet créé au niveau N${niveau}, rétroplanning généré${inscrire ? ', événement inscrit au calendrier (à valider)' : ''}`,
+      projet,
+    });
   })
 );
 
@@ -1029,20 +1155,7 @@ projetsRouter.post(
       demandeId: demande._id,
     });
     if (inscrire) {
-      const ligne = await transaction((client) =>
-        inscrireAuCalendrier(
-          { nom: demande.intitule, debut: demande.dateSouhaitee, fin: null, lieu: demande.lieu, organisateur: demande.structure },
-          client
-        )
-      );
-      const cle = cleDeLigne(ligne);
-      await executer('UPDATE projets SET evenement_id = $2, evenement_nom = $3, evenement_debut = $4, evenement_fin = $5 WHERE id = $1', [
-        projet._id,
-        cle.evenementId,
-        cle.evenementNom,
-        cle.evenementDebut,
-        cle.evenementFin,
-      ]);
+      await inscrireEtRelier(projet._id, { nom: demande.intitule, debut: demande.dateSouhaitee, fin: null, lieu: demande.lieu, organisateur: demande.structure });
     }
     await executer("UPDATE projet_demandes SET statut = 'acceptee', reponse = $2, projet_id = $3 WHERE id = $1", [
       demande._id,
