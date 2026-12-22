@@ -109,7 +109,7 @@ export async function reporterLiens(
   executant: Executant
 ): Promise<void> {
   const cle = cleDeLigne(nouvelle);
-  for (const table of ['projets', 'stock_demandes']) {
+  for (const table of ['projets', 'stock_demandes', 'evenement_plans']) {
     await executer(
       `UPDATE ${table} SET evenement_id = $5, evenement_nom = $6, evenement_debut = $7, evenement_fin = $8
         WHERE evenement_id = ANY($1)

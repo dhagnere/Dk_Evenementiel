@@ -37,6 +37,7 @@ import Materiel from './pages/projets/Materiel';
 import Referentiel from './pages/projets/Referentiel';
 import FormationPilotes from './pages/projets/FormationPilotes';
 import FicheEvenementUnique from './pages/FicheEvenementUnique';
+import PlanEvenement from './pages/PlanEvenement';
 
 export default function App() {
   return (
@@ -46,6 +47,7 @@ export default function App() {
       <Route element={<AppLayout />}>
         <Route path="/" element={<Accueil />} />
         <Route path="/evenement/:id" element={<FicheEvenementUnique />} />
+        <Route path="/evenement/:id/plan" element={<PlanEvenement />} />
 
         <Route element={<RequireModule module="calendrier" niveau="lecture" />}>
           <Route path="/calendrier" element={<Calendrier />} />

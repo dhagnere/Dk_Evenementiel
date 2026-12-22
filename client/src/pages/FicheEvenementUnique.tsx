@@ -11,6 +11,7 @@ import { STATUTS_PROJET, formatLong, useReferentiels, useSimulation } from '../l
 import { ApercuSimulation, CaracteristiquesEvenement } from './projets/Caracteristiques';
 import { couleurStatut, formatEuro, formatJour } from '../lib/formatStock';
 import { lancer } from '../lib/actionStock';
+import { CartePlanEvenement } from '../components/PlanTerrain';
 
 const { Text, Title } = Typography;
 
@@ -85,6 +86,8 @@ export default function FicheEvenementUnique() {
           </Button>
         )}
       </Card>
+
+      {(peut('calendrier', 'lecture') || peut('projets', 'lecture')) && <CartePlanEvenement evenementId={e._id} />}
 
       {fiche.projets !== null && (
         <Card title="Projet de préparation">
