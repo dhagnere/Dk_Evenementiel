@@ -100,10 +100,12 @@ window.Ouvrages3D = (() => {
           const a = [A[0] + (B[0] - A[0]) * (k / n), A[1] + (B[1] - A[1]) * (k / n)], b = [A[0] + (B[0] - A[0]) * ((k + 1) / n), A[1] + (B[1] - A[1]) * ((k + 1) / n)], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
           if (!sol(m)) continue;
           const g = vu.eau(m[0] + no[0] * 1.2, m[1] + no[1] * 1.2), d = vu.eau(m[0] - no[0] * 1.2, m[1] - no[1] * 1.2);
+          // Entre la mer et un bassin à niveau constant, une porte d'écluse retient l'eau
+          if (g && d && env.mer && !laisse && env.mer.ds(m[0] + no[0] * 10, m[1] + no[1] * 10) < 0 !== env.mer.ds(m[0] - no[0] * 10, m[1] - no[1] * 10) < 0) for (const z of [-0.4, 0.4]) { const at = (p, y) => P(p[0] + no[0] * z, p[1] + no[1] * z, y); F.q(at(a, env.mer.BASSE - 1.5), at(b, env.mer.BASSE - 1.5), at(b, 0.2), at(a, 0.2), SOMBRE); }
           if (g === d || (laisse && (vu.hydro(m[0] + no[0] * 1.2, m[1] + no[1] * 1.2) || vu.hydro(m[0] - no[0] * 1.2, m[1] - no[1] * 1.2)))) continue;
-          const e = g ? 1 : -1, dec = (p, o, y) => P(p[0] + no[0] * e * o, p[1] + no[1] * e * o, y), quai = laisse || vu.quai(...m), voie = vu.voie(...m);
+          const libre = env.mer && Math.min(env.mer.ds(m[0] + no[0] * 7, m[1] + no[1] * 7), env.mer.ds(m[0] - no[0] * 7, m[1] - no[1] * 7)) < -1, bas = libre ? env.mer.BASSE - 1.5 : FOND, e = g ? 1 : -1, dec = (p, o, y) => P(p[0] + no[0] * e * o, p[1] + no[1] * e * o, y), quai = laisse || libre || vu.quai(...m), voie = vu.voie(...m);
           if (quai || voie) {
-            F.q(dec(a, 0, FOND), dec(b, 0, FOND), dec(b, 0, 0.02), dec(a, 0, 0.02), voie && !quai ? BETON : PIERRE);
+            F.q(dec(a, 0, bas), dec(b, 0, bas), dec(b, 0, 0.02), dec(a, 0, 0.02), voie && !quai ? BETON : PIERRE);
             if (voie) continue;
             F.q(dec(a, 0.08, 0.14), dec(b, 0.08, 0.14), dec(b, -0.62, 0.14), dec(a, -0.62, 0.14), BORD);
             F.q(dec(a, 0.08, -0.25), dec(b, 0.08, -0.25), dec(b, 0.08, 0.14), dec(a, 0.08, 0.14), BORD);
@@ -170,7 +172,7 @@ window.Ouvrages3D = (() => {
         if (long > 22) for (let t = 11; t < long - 8; t += 16) {
           const p = s.l.find((q) => q.s >= t);
           if (!p || (vu.voie(p.x, p.y) && !vu.eau(p.x, p.y))) continue;
-          const bas = vu.eau(p.x, p.y) ? FOND : 0, y = haut - 0.6;
+          const bas = vu.eau(p.x, p.y) ? (env.mer?.ds(p.x, p.y) < 0 ? env.mer.BASSE - 1.5 : FOND) : 0, y = haut - 0.6;
           if (y - bas < 1) continue;
           for (const z of e > 4 ? [-e * 0.6, e * 0.6] : [0]) { const c = [p.x - p.v * z, p.y + p.u * z]; F.barre(P(...c, bas), P(...c, y), 0.55, BETON); }
         }
@@ -303,7 +305,7 @@ window.Ouvrages3D = (() => {
    * largeur(r) : emprise d'une rue ; bati(x, y) : vrai sous un bâtiment ; garde(x, y) : vrai si l'objet revient à cette zone.
    */
   const poser = (env, P, { largeur, bati, garde = () => true }) => {
-    const g = new X.Group(), M = mats(), F = new Faces(), C = new Faces(), k = new O.Kit(), L = env.L, bittes = [];
+    const g = new X.Group(), M = mats(), F = new Faces(), C = new Faces(), flot = new Faces(), k = new O.Kit(), L = env.L, bittes = [];
     if (env.e.length || env.ponts.length || env.ecl.length || env.mer?.zone(L)?.eau) {
       const vu = reperage(env, largeur);
       rives(env, vu, F, P, bittes);
@@ -312,6 +314,7 @@ window.Ouvrages3D = (() => {
     }
     for (const p of env.e) {
       if (!p[0].some((q) => q[0] > L[0] - 5 && q[0] < L[2] + 5) || !p[0].some((q) => q[1] > L[1] - 5 && q[1] < L[3] + 5)) continue;
+      if (env.mer?.suitMaree(p, L)) continue; // l'avant-port appartient à la mer
       // L'eau suit le contour du bassin : elle ne doit pas déborder sous la plage voisine
       const forme = (l) => l.map((q) => { const [a, , b] = P(...q); return new X.Vector2(a, -b); }), s = new X.Shape(forme(p[0]));
       s.holes = p.slice(1).map((l) => new X.Path(forme(l)));
@@ -320,11 +323,13 @@ window.Ouvrages3D = (() => {
       e.receiveShadow = true;
       g.add(e);
     }
+    const fixe = F;
     for (const l of env.lin) {
       const m = l.p[l.p.length >> 1];
       if (!garde(...m)) continue;
       if (l.d === 'Ponton' || l.k === 'Barrage') {
-        const y = l.d === 'Ponton' ? EAU + 0.45 : 0.3, e = l.d === 'Ponton' ? 1.1 : 1.6, s = suivre(l.p, 12), at = (o, z, v) => P(o.x - o.v * z, o.y + o.u * z, v);
+        // Un ponton d'avant-port monte et descend avec la mer : ses hauteurs se comptent alors depuis l'eau
+        const mobile = l.d === 'Ponton' && env.mer?.ds(...m) < 4, F = mobile ? flot : fixe, y = l.d === 'Ponton' ? (mobile ? 0.45 : EAU + 0.45) : 0.3, e = l.d === 'Ponton' ? 1.1 : 1.6, s = suivre(l.p, 12), at = (o, z, v) => P(o.x - o.v * z, o.y + o.u * z, v);
         for (let i = 1; i < s.length; i++) { const p = s[i - 1], q = s[i]; F.q(at(p, -e, y), at(q, -e, y), at(q, e, y), at(p, e, y), l.d === 'Ponton' ? teinte('#8d7a5e') : BETON); for (const z of [-e, e]) F.q(at(p, z, l.d === 'Ponton' ? y - 0.5 : FOND), at(q, z, l.d === 'Ponton' ? y - 0.5 : FOND), at(q, z, y), at(p, z, y), SOMBRE); }
       } else if (l.k === 'Mur') {
         for (let i = 1; i < l.p.length; i++) { const a = l.p[i - 1], b = l.p[i], d = dist(a, b) || 1, n = [(-(b[1] - a[1]) / d) * 0.2, ((b[0] - a[0]) / d) * 0.2], at = (p, z, y) => P(p[0] + n[0] * z, p[1] + n[1] * z, y); for (const z of [-1, 1]) F.q(at(a, z, 0), at(b, z, 0), at(b, z, 2), at(a, z, 2), PIERRE); F.q(at(a, -1, 2), at(b, -1, 2), at(b, 1, 2), at(a, 1, 2), BORD); }
@@ -342,6 +347,8 @@ window.Ouvrages3D = (() => {
       b.frustumCulled = false;
       g.add(b);
     }
+    const radeaux = flot.mesh(M.uni);
+    if (radeaux) { radeaux.userData.maree = 0; g.add(radeaux); }
     for (const m of [F.mesh(M.uni), C.mesh(M.chaussee)]) if (m) g.add(m);
     if (k.g.children.length) g.add(O.fusion(k.g));
     return g;

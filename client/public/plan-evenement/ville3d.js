@@ -133,7 +133,7 @@ window.Ville3D = (() => {
       const Z = (q.Z = { env, RT: env.r, B: env.b }), L = env.L;
       q.rel = d.relief;
       env.b.forEach((b, i) => { b.id = 1e5 + i + Math.round(Math.abs(L[0] * 7 + L[1])); });
-      const vif = () => !ferme && quartiers.get(q.cle) === q, ajout = (g) => { TR.eclairer(g); sc.add(g); q.groupes.push(g); return g; };
+      const vif = () => !ferme && quartiers.get(q.cle) === q, ajout = (g) => { TR.eclairer(g); if (env.mer) Mer3D.flotter(g); sc.add(g); q.groupes.push(g); return g; };
       env.souterrain = Tunnels3D.creer(env, P, { largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] });
       const couvert = (t) => !env.souterrain.ouvert(t[0], t[1]);
       if (!env.souterrain.vide) { d.a = d.a.filter(couvert); d.buissons = d.buissons.filter(couvert); ajout(env.souterrain.g); if (env.souterrain.obstacles) o.solide(env.souterrain.obstacles); }

@@ -383,10 +383,12 @@ if(nuitL>0.){vec2 qL=(vMonde.xz-zoneL.xy)/zoneL.zw;totalEmissiveRadiance+=diffus
     const d = details();
     m.onBeforeCompile = (s) => {
       eclairable(s);
-      Object.assign(s.uniforms, { genreS: { value: genre }, macS: { value: d.mac }, herbeS: { value: d.herbe }, gazonS: { value: d.gazon } });
-      s.fragmentShader = 'uniform sampler2D genreS,macS,herbeS,gazonS;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      Object.assign(s.uniforms, { genreS: { value: genre }, niveauS: Mer3D.NIVEAU, macS: { value: d.mac }, herbeS: { value: d.herbe }, gazonS: { value: d.gazon } });
+      s.fragmentShader = 'uniform float niveauS;uniform sampler2D genreS,macS,herbeS,gazonS;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
 vec3 gS=texture2D(genreS,vUv).rgb;vec2 pS=vMonde.xz;
 float sableS=min(gS.r,gS.b),mouilleS=min(gS.g,sableS);gS-=vec3(sableS,mouilleS,sableS);gS=max(gS,0.);
+// La mer vient de se retirer juste au-dessus du bord de l'eau
+mouilleS=max(mouilleS,sableS*smoothstep(niveauS+.45,niveauS+.12,vMonde.y));
 // Sable : grain fin, rides laissées par la marée là où il est humide
 float grainS=texture2D(gazonS,pS/.37).r*.6+texture2D(macS,pS.yx/.9).r*.4,ondeS=texture2D(macS,pS/9.).r*5.+texture2D(herbeS,pS/3.1).r*2.,ridesS=.5+.5*sin(dot(pS,vec2(.31,.95))*42.+ondeS),presS=1./(1.+pow(length(cameraPosition-vMonde)/16.,2.));
 diffuseColor.rgb*=mix(1.,(.74+grainS*.52)*(1.+(ridesS-.5)*.34*presS*(.3+mouilleS)),sableS);

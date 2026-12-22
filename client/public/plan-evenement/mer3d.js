@@ -3,6 +3,8 @@ window.Mer3D = (() => {
   const X = THREE, O = Objets, EAU = Littoral.EAU;
   /** Heure des vagues, en secondes. Elle n'avance que lorsqu'une image est dessinée : l'eau ne réclame aucun calcul à l'arrêt. */
   const TEMPS = { value: 0 };
+  /** Part de l'estran sous l'eau et niveau de la mer, communs à toutes les matières. */
+  const PART = { value: 0 }, NIVEAU = { value: -99 };
   let avant = 0;
   const avancer = () => { const t = performance.now(); TEMPS.value += Math.min(0.05, (t - avant) / 1000); avant = t; };
 
@@ -37,17 +39,17 @@ window.Mer3D = (() => {
     const m = new X.MeshStandardMaterial({ color: '#ffffff', roughness: 0.17, metalness: 0.02, envMapIntensity: 0.85, transparent: !!rivage });
     if (rivage) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -6, depthWrite: true });
     m.userData.lampe = true;
-    const cote = rivage && new X.CanvasTexture(rivage.image);
-    if (cote) { cote.flipY = false; cote.generateMipmaps = false; cote.minFilter = X.LinearFilter; m.userData.genre = cote; }
+    const cote = rivage && new X.DataTexture(rivage.image, rivage.n, rivage.n, X.RGBAFormat, X.HalfFloatType);
+    if (cote) { cote.flipY = false; cote.generateMipmaps = false; cote.minFilter = cote.magFilter = X.LinearFilter; cote.needsUpdate = true; m.userData.genre = cote; }
     m.customProgramCacheKey = () => (rivage ? 'mer' : 'bassin');
     m.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, { clapotM: { value: clapot() }, tempsM: TEMPS, coteM: { value: cote }, cadreM: { value: rivage ? new X.Vector3(rivage.x, rivage.z, rivage.cote) : new X.Vector3() } });
+      Object.assign(s.uniforms, { clapotM: { value: clapot() }, tempsM: TEMPS, partM: PART, coteM: { value: cote }, cadreM: { value: rivage ? new X.Vector3(rivage.x, rivage.z, rivage.cote) : new X.Vector3() } });
       s.vertexShader = 'varying vec3 pM;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\npM=(modelMatrix*vec4(transformed,1.)).xyz;');
-      s.fragmentShader = `varying vec3 pM;uniform sampler2D clapotM,coteM;uniform float tempsM;uniform vec3 cadreM;float ecumeM;
+      s.fragmentShader = `varying vec3 pM;uniform sampler2D clapotM,coteM;uniform float tempsM,partM;uniform vec3 cadreM;float ecumeM;
 vec2 penteM(vec2 p){return texture2D(clapotM,p).rg*2.-1.;}
 ` + s.fragmentShader
         .replace('#include <map_fragment>', rivage ? `vec2 qM=pM.xz;vec4 cM=texture2D(coteM,(qM-cadreM.xy)/cadreM.z);
-float dM=(.5-cM.r)*255.,plM=smoothstep(.25,.75,cM.g),tM=tempsM;if(dM<-9.)discard;
+float dM=partM*cM.b-cM.r,plM=smoothstep(.25,.75,cM.g),tM=tempsM;if(dM<-9.)discard;
 vec2 bM=penteM(qM/61.+tM*.004);float bruitM=bM.x*.6+penteM(qM/17.).y*.4;
 // Du sable vu sous l'eau au vert du large ; au pied d'un quai, l'eau est tout de suite sombre
 vec3 largeM=mix(vec3(.075,.118,.098),vec3(.042,.082,.08),smoothstep(60.,127.,dM+bruitM*25.)),hautM=mix(vec3(.27,.245,.17),vec3(.14,.165,.12),smoothstep(0.,48.,dM+bruitM*10.));
@@ -74,8 +76,9 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear,fogFar*2.6,fog
   /** Mer entière d'un lieu et ses brise-lames. P place un point du plan dans la scène. */
   const poser = (lit, P) => {
     const g = new X.Group(), o = P(lit.OX, lit.OY), c = P(lit.OX + lit.COTE / 2, lit.OY + lit.COTE / 2);
-    const e = new X.Mesh(new X.PlaneGeometry(lit.COTE, lit.COTE, 24, 24).rotateX(-Math.PI / 2), matiere({ image: lit.image, x: o[0], z: o[2], cote: lit.COTE }));
-    e.position.set(c[0], EAU, c[2]);
+    const e = new X.Mesh(new X.PlaneGeometry(lit.COTE, lit.COTE, 24, 24).rotateX(-Math.PI / 2), matiere({ image: lit.image, n: lit.N, x: o[0], z: o[2], cote: lit.COTE }));
+    e.position.set(c[0], 0, c[2]);
+    e.userData.maree = 0;
     e.receiveShadow = true;
     e.renderOrder = 1;
     g.add(e);
@@ -94,7 +97,7 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear,fogFar*2.6,fog
         blocs.push([u, v, base(u, v) + Math.min(1, d / 7) * cime, 0.8 + rnd() * 0.8]);
       }
     };
-    for (const p of lit.digues) semer(p, 1.9, 2.6, () => EAU - 0.7);
+    for (const p of lit.digues) semer(p, 1.9, lit.HAUTE - lit.BASSE + 1.3, () => lit.BASSE - 0.9);
     for (const p of lit.platiers) semer(p, Math.max(5, Math.sqrt(Ouvrages3D.aire(p[0]) ** 2) ** 0.5 / 26), 0.1, (u, v) => lit.altitude(u, v) - 0.45);
     if (blocs.length) {
       const m = new X.InstancedMesh(new X.DodecahedronGeometry(1, 0), O.m('#8d8a82', { roughness: 0.95, flatShading: true }), blocs.length), M = new X.Matrix4(), q = new X.Quaternion(), r = new X.Euler(), k = new X.Color();
@@ -105,6 +108,11 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(fogNear,fogFar*2.6,fog
     }
     return g;
   };
-  const fermer = () => { pentes?.dispose(); pentes = null; };
-  return { matiere, poser, avancer, fermer };
+  /**
+   * Règle la marée m, de 0 (basse mer) à 1 (haute). Dans la scène, tout ce qui porte userData.maree flotte à cette hauteur au-dessus de l'eau.
+   */
+  const regler = (lit, m, sc) => { PART.value = lit.part(m); NIVEAU.value = lit.niveau(m); flotter(sc); };
+  const flotter = (g) => g.traverse((o) => { if (o.userData.maree !== undefined) o.position.y = NIVEAU.value + o.userData.maree; });
+  const fermer = () => { pentes?.dispose(); pentes = null; NIVEAU.value = -99; };
+  return { matiere, poser, regler, flotter, NIVEAU, avancer, fermer };
 })();
