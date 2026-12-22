@@ -103,7 +103,7 @@ window.Ville3D = (() => {
         if (!releve && l.some((b) => b.s > 300)) { e[2] = e[0] + Math.ceil((e[2] - e[0]) / 30) * 30; propre = await L93.lidar(site, e); t = performance.now(); }
         const rr = releve ? r : L93.relief(Z.B, propre, e);
         for (const b of reste) { if (releve) TO.poser([b], r, Z.B); else if (!propre) b.toit = TO.plat(b); await souffle(); }
-        if (propre) { TO.poser(reste, rr, Z.B); for (const b of reste) b.toit ||= TO.plat(b); }
+        if (propre) { await TO.poserParPas(reste, rr, Z.B); t = performance.now(); for (const b of reste) b.toit ||= TO.plat(b); }
         const w = (e[2] - e[0]) * 4, h = (e[3] - e[1]) * 4, d = o.cv(w, h, (k) => { k.fillStyle = '#000'; k.fillRect(0, 0, w, h); o.plan(k, 4, e, Z.B.filter((b) => b.x1 > e[0] && b.y1 > e[1] && b.x0 < e[2] && b.y0 < e[3])); k.fillStyle = '#fff'; k.fill('evenodd'); }).getContext('2d').getImageData(0, 0, w, h).data;
         const enB = (px, py) => { const i = Math.floor((px - e[0]) * 4), j = Math.floor((py - e[1]) * 4); return i >= 0 && j >= 0 && i < w && j < h && d[(j * w + i) * 4] > 127; };
         const hAt = lecteur(rr);

@@ -1,6 +1,7 @@
 // Vue 3D : bâtiments et arbres d'après le LiDAR HD de l'IGN, façades et sols reconstitués.
 window.Vue3D=(()=>{
 const X=THREE,O=Objets,TR=Terrain3D,OU=Ouvrages3D,TO=Toits3D,ED=Edifices3D,{Kit,lin,texture}=O,W=640,H=480;let relief=null,R=null;/* recul maximal de la vue aérienne, en mètres */const LOINTAIN=1400;
+/* rend la main à la page entre deux étapes lourdes de l'ouverture */const pause=()=>new Promise(r=>setTimeout(r));
 const chargeRelief=b=>relief||=new Promise((ok,ko)=>{const i=new Image;i.onload=()=>{const c=document.createElement('canvas');c.width=1280;c.height=960;const g=c.getContext('2d');g.drawImage(i,0,0);ok(g.getImageData(0,0,1280,960).data)};i.onerror=ko;i.src=b+'hauteurs.png'}).catch(e=>{relief=null;throw e});
 const cv=(w,h,f)=>{const c=document.createElement('canvas');c.width=Math.round(w);c.height=Math.round(h);f(c.getContext('2d'),c.width,c.height);return c};
 const tx=(c,rep)=>{const t=new X.CanvasTexture(c);t.encoding=X.sRGBEncoding;t.anisotropy=16;if(rep)t.wrapS=t.wrapT=X.RepeatWrapping;return t};
@@ -48,7 +49,8 @@ const open=async(a,x)=>{
   plafond=(q,f)=>{if(!q.v)return q.h;const r=Math.min(q.w/2,q.h*.45);return q.h-r+r*Math.sqrt(Math.max(0,1-f*f))};
  // Un immeuble qui sort du relief connu est dessiné comme les bâtiments lointains, avec son toit entier
  const near=B.filter(b=>b.x0>=E[0]&&b.y0>=E[1]&&b.x1<=E[2]&&b.y1<=E[3]&&(b.x1>box[0]&&b.x0<box[2]&&b.y1>box[1]&&b.y0<box[3]||PAS.some(q=>q.m[0]>a[0]-60&&q.m[0]<a[2]+60&&q.m[1]>a[1]-60&&q.m[1]<a[3]+60&&x.inside(q.m,b.p[0])))),nset=new Set(near);
- TO.poser(near,rel);Edifices.mesurer(B,rel);
+ // Par tranches, avec des pauses : la page reste vivante pendant la construction de la vue
+ await TO.poserParPas(near,rel);await pause();Edifices.mesurer(B,rel);
  const hAt=(px,py)=>{const i=Math.max(0,Math.min(rel.l-1,Math.floor((px-E[0])*2))),j=Math.max(0,Math.min(rel.h-1,Math.floor((py-E[1])*2))),k=(j*rel.l+i)*4;return(rl[k]*256+rl[k+1])/100};
  const plan=(c,k,o,bs)=>{c.setTransform(k,0,0,k,-o[0]*k,-o[1]*k);c.beginPath();for(const b of bs)for(const r of b.p){r.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.closePath()}};
  const BL2=rel.l*2,BH2=rel.h*2,bati=cv(BL2,BH2,(c)=>{c.fillStyle='#000';c.fillRect(0,0,BL2,BH2);plan(c,4,E,B);c.fillStyle='#fff';c.fill('evenodd')}).getContext('2d').getImageData(0,0,BL2,BH2).data;
@@ -62,7 +64,7 @@ const open=async(a,x)=>{
  // Le sol est à zéro partout, sauf sur une plage, qui descend vers l'eau. epouser : abaisse une forme, point par point, sur cette pente
  const mer=env0.mer,alt=(px,py)=>mer?mer.altitude(px,py):0,epouser=(g,x0=0,y0=0)=>{const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)+alt(p.getX(i)+x0,p.getZ(i)+y0));p.needsUpdate=true};
  // Tunnels et dalles, et niveau du sol sur lequel un objet se pose
- env0.souterrain=Tunnels3D.creer(env0,P,{largeur:r=>Math.max(4,r.l||0)+3.7,bati:(u,v)=>B.some(b=>u>b.x0&&u<b.x1&&v>b.y0&&v<b.y1&&OU.dans(u,v,b.p[0])),garde:(u,v)=>u>=L[0]&&u<L[2]&&v>=L[1]&&v<L[3]});const pose0=(u,v)=>alt(u,v)+env0.souterrain.dalle(u,v);
+ await pause();env0.souterrain=Tunnels3D.creer(env0,P,{largeur:r=>Math.max(4,r.l||0)+3.7,bati:(u,v)=>B.some(b=>u>b.x0&&u<b.x1&&v>b.y0&&v<b.y1&&OU.dans(u,v,b.p[0])),garde:(u,v)=>u>=L[0]&&u<L[2]&&v>=L[1]&&v<L[3]});const pose0=(u,v)=>alt(u,v)+env0.souterrain.dalle(u,v);
  // Sol
 const carross=r=>r.a&&r.t!=='Route empierrée'||/^(Bretelle|Rond|Type)/.test(r.t),lg=r=>Math.max(4,r.l||0)+3.7;
   // genre : au lieu des couleurs, la nature du sol (rouge macadam, vert herbe, bleu gazon ras), pour le grain vu de près
@@ -211,7 +213,7 @@ float vitreF=smoothstep(.25,.45,metalnessFactor);${nuit}`)};return q};
  // Beffroi de l'hôtel de ville, d'après photo
  if(x.local&&!souffle){const k=new Kit,b=O.m('#66342a',{roughness:.9}),p=O.m('#cdbb98',{roughness:.9}),a=O.m('#4a4f55',{roughness:.7});let y=0;const e=(w,h,m)=>{k.box(w,h,w,m,0,y+h/2,0);y+=h};e(8.4,34,b);e(9,.7,p);e(8.4,5,b);for(const s of[0,1,2,3])for(let u=-2;u<3;u++){const an=s*Math.PI/2,o=4.22,x=u*1.25;k.box(.75,3.4,.12,O.m('#2a2320'),Math.cos(an)*x+Math.sin(an)*o,y-2.4,-Math.sin(an)*x+Math.cos(an)*o,an)}e(9.6,.8,p);e(9.2,4,b);e(9.8,.6,p);for(const u of[-1,1])for(const v of[-1,1]){k.cyl(.95,5.5,b,u*4.2,y+.6,v*4.2,'y',.95,10);k.add(new X.ConeGeometry(1.2,3.2,10),a,u*4.2,y+4.9,v*4.2)}k.cyl(3.4,7,b,0,y+3.5,0,'y',3.3,8);y+=7;k.cyl(3.9,.6,p,0,y,0,'y',3.9,8);k.cyl(2.9,3.4,b,0,y+1.8,0,'y',2.8,8);y+=3.4;k.cyl(3.5,.5,p,0,y,0,'y',3.5,8);k.add(new X.ConeGeometry(3.3,9,8),a,0,y+4.5,0);k.cyl(.8,2,a,0,y+8,0,'y',.7,8);k.add(new X.ConeGeometry(.9,4,8),a,0,y+11,0);k.g.position.set(...P(MAIRIE[0],MAIRIE[1]));det.g.add(k.g)}
  for(const[f,m,o]of[[grl,MT.grl,true],[mur,MT.mur,true],[vit,MT.vit,false],[lit,MT.lit,false],[vitr,MT.vitr,false],[cad,MT.cad,true],[bar,MT.bar,true],[rid,MT.rid,true]])if(f.p.length)GP.add(f.mesh(m,o));if(det.g.children.length)GP.add(solide(O.fusion(det.g)));return GP};
- sc.add(toiture(near,env0),await habiller(near,{hAt,enB,PAS,RT}));
+ await pause();const toitsProches=toiture(near,env0);await pause();sc.add(toitsProches,await habiller(near,{hAt,enB,PAS,RT}));
  // Bâtiments lointains
  const lointains=(()=>{const fac=texture('loin',256,256,(g)=>{g.fillStyle='#fff';g.fillRect(0,0,256,256);for(let y=0;y<2;y++)for(let q=0;q<2;q++){g.fillStyle='#ece7dc';g.fillRect(q*128+34,y*128+24,60,76);const e=g.createLinearGradient(0,y*128+30,0,y*128+94);e.addColorStop(0,'#7f95a1');e.addColorStop(1,'#46565f');g.fillStyle=e;g.fillRect(q*128+40,y*128+30,48,64);g.fillStyle='#ddd';g.fillRect(q*128+62,y*128+30,4,64)}},1),MF=ms({map:fac,vertexColors:true,roughness:.9});MF.userData.lampe=true;MF.onBeforeCompile=s=>{TR.eclairable(s);Object.assign(s.uniforms,FEN);s.fragmentShader='uniform float partF,forceF;\n'+LUEUR+s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nvec2 cF=floor(vUv*2.),qF=fract(vUv*2.);float rF=fract(sin(dot(cF,vec2(12.9898,78.233)))*43758.5453);if(qF.x>.32&&qF.x<.69&&qF.y>.27&&qF.y<.76)totalEmissiveRadiance+=lueur(fract(rF*31.7))*step(rF,partF)*forceF;')};return(l,env0)=>{const w=new Faces,gm=[],G3=new X.Group,vol=new X.Group,L=env0.L,LW=L[2]-L[0],LD=L[3]-L[1],mt=env0.toit||=Object.assign(ms({roughness:.95,map:tx(cv(LW*1.4,LD*1.4,(c,cw,ch)=>{c.filter='saturate(.35) brightness(.72) contrast(.9)';c.drawImage(env0.photo,0,0,cw,ch)}))}),{userData:{propre:true}});
   l.forEach(b=>{if(b.g||b.clo){const v=ED.volumes(b,{P,loin:true});if(v)vol.add(v);if(b.g==='tribune')return}const nu=ED.AVEUGLE.test(b.g||''),t=b.verre?col('#9db0b5'):b.g&&ED.murDe(b,.62)||col(TEINTES[b.id%TEINTES.length]),h=b.h;b.p.forEach((ring,ri)=>{let ar=0;ring.forEach((p,i)=>{const q=ring[(i+1)%ring.length];ar+=p[0]*q[1]-q[0]*p[1]});const pts=(ar>0)===(ri===0)?[...ring].reverse():ring;pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length],L=Math.hypot(q[0]-p[0],q[1]-p[1]);if(L<.1)return;const u=Math.max(1,Math.round(L/3))/2,v=Math.max(1,Math.round(h/3))/2,D=(b.id*13+i*7+ri*3)%400;/* décalage entier : même dessin, autres fenêtres allumées */w.q(P(...p,0),P(...q,0),P(...q,h),P(...p,h),t,nu?[[.01,.01],[.02,.01],[.02,.02],[.01,.02]]:[[D,0],[D+u,0],[D+u,v],[D,v]])})});

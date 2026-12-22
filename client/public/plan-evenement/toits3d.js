@@ -399,7 +399,8 @@ self.Toits3D = (() => {
    * Modélise les toits qui ne le sont pas encore et réécrit le relief (hauteurs en cm sur deux octets) :
    * les murs, les noms et les voisins lisent ainsi la même hauteur que le toit dessiné. alentour : bâtiments où chercher un voisin vitré.
    */
-  const poser = (bats, rel, alentour = bats) => {
+  /** Étapes de la pose des toits : une par bâtiment, pour pouvoir rendre la main à la page entre deux (voir poserParPas). */
+  function* etapesPose(bats, rel, alentour = bats) {
     const { d, l, h } = rel;
     const contigu = (b, q) => b.x0 < q.x1 + 0.6 && b.x1 > q.x0 - 0.6 && b.y0 < q.y1 + 0.6 && b.y1 > q.y0 - 0.6 && b.p[0].some((p) => bord(p, q.p[0]) < 0.6);
     const lire = (x, y) => rel.brut[Math.max(0, Math.min(h - 1, Math.floor((y - rel.y) * 2))) * l + Math.max(0, Math.min(l - 1, Math.floor((x - rel.x) * 2)))];
@@ -409,8 +410,9 @@ self.Toits3D = (() => {
       if (!rel.brut) { rel.brut = new Float32Array(l * h); for (let k = 0; k < l * h; k++) rel.brut[k] = (d[k * 4] * 256 + d[k * 4 + 1]) / 100; }
       const t = (b.toit = modeler(b, lire));
       if (t.trouble > TROUBLE && b.u !== 'Résidentiel') b.verre = true;
+      yield;
     }
-    for (const b of suite) if (!b.verre && b.u !== 'Résidentiel' && !/^(eglise|chapelle|culte|beffroi|tour)$/.test(b.g || '') && alentour.some((q) => q.verre && q.toit?.trouble > TROUBLE && contigu(b, q))) { b.verre = true; b.toit = modeler(b, lire, true); }
+    for (const b of suite) if (!b.verre && b.u !== 'Résidentiel' && !/^(eglise|chapelle|culte|beffroi|tour)$/.test(b.g || '') && alentour.some((q) => q.verre && q.toit?.trouble > TROUBLE && contigu(b, q))) { b.verre = true; b.toit = modeler(b, lire, true); yield; }
     for (const b of suite) {
       const t = b.toit;
       for (let j = Math.max(0, Math.floor((b.y0 - rel.y) * 2)); j < Math.min(h, (b.y1 - rel.y) * 2); j++) for (let i = Math.max(0, Math.floor((b.x0 - rel.x) * 2)); i < Math.min(l, (b.x1 - rel.x) * 2); i++) {
@@ -421,6 +423,15 @@ self.Toits3D = (() => {
         d[k + 1] = z & 255;
       }
     }
+  }
+  const poser = (bats, rel, alentour = bats) => { for (const _ of etapesPose(bats, rel, alentour)); };
+  /**
+   * Même pose, par tranches d'une douzaine de millisecondes : la page garde la main pendant le calcul des toits
+   * (sinon, sur un quartier dense, le navigateur la croit bloquée et propose de la quitter).
+   */
+  const poserParPas = async (bats, rel, alentour = bats) => {
+    let t = performance.now();
+    for (const _ of etapesPose(bats, rel, alentour)) if (performance.now() - t > 12) { await new Promise((r) => setTimeout(r)); t = performance.now(); }
   };
 
   // ————— Des pans aux surfaces —————
@@ -634,5 +645,5 @@ self.Toits3D = (() => {
     return G;
   };
 
-  return { modeler, plat, hauteur, poser, tailler, construire, local };
+  return { modeler, plat, hauteur, poser, poserParPas, tailler, construire, local };
 })();
