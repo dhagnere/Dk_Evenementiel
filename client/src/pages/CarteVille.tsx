@@ -119,7 +119,9 @@ export default function CarteVille() {
 
   const choisir = useCallback((l: Lieu) => setChoisi(l), []);
   useEffect(() => {
-    if (choisi) repere.current?.openPopup();
+    // Le temps que Leaflet pose le repère et sa bulle
+    const t = setTimeout(() => repere.current?.openPopup(), 50);
+    return () => clearTimeout(t);
   }, [choisi]);
 
   const ouvrir3D = (l: { lat: number; lon: number }) => setParams({ lat: l.lat.toFixed(6), lon: l.lon.toFixed(6) });
