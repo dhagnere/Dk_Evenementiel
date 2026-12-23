@@ -81,9 +81,9 @@
     if (!loin) {
       { const E = D.sous(7.6, 2.4, 0.3); E.boite('ombre', 0.32, 3.1, 0.32, 0, 0.1, 0); E.k.cyl(0.11, 2.2, MAT.ombre(), 0, 2.95, 0, 'x', 0.11, 8); for (const s of [-1, 1]) { E.k.bar([0, 0.25, 0], [s * 1.05, 0.8, 0], 0.16, MAT.ombre(), 6); E.k.bar([s * 1.05, 0.8, 0], [s * 1.2, 1.45, 0], 0.13, MAT.ombre(), 6); } }
       D.boite('plateau', 1.8, 0.08, 0.45, 4.6, 0.42, 1.3); for (const u of [-0.7, 0.7]) D.boite('anthracite', 0.08, 0.42, 0.4, 4.6 + u, 0, 1.3);
-      [[3.4, ['#2a3a8a', '#2a3a8a']], [12.6, ['#e8c83a', '#e8c83a']], [21.4, ['#23408f', '#eeeeee', '#c8323a']]].forEach(([x, k]) => { D.k.cyl(0.07, 9, MAT.blanc(), x, 4.5, 6.2, 'y', 0.05, 8); k.forEach((q, i) => D.boite(q, 0.45, 1.5, 0.02, x + 0.3 + i * 0.45, 7.3, 6.2)); });
+      [[3.4, ['#2a3a8a', '#2a3a8a']], [12.6, ['#e8c83a', '#e8c83a']], [21.4, ['#23408f', '#eeeeee', '#c8323a']]].forEach(([x, k]) => { D.k.cyl(0.07, 9, MAT.blanc(), x, 4.5, 3.9, 'y', 0.05, 8); k.forEach((q, i) => D.boite(q, 0.45, 1.5, 0.02, x + 0.3 + i * 0.45, 7.3, 3.9)); });
       for (const [x, k, r] of [[-6.2, '#d9b43a', 0.55], [-4.9, '#2f8fa8', 0.36], [-8.3, '#7d8a8e', 0.5], [11, '#d9b43a', 0.5]]) { D.k.cyl(r * 0.75, r * 1.5, matiere(k), x, r * 0.75, 2.2, 'y', r, 14); D.k.add(new X.SphereGeometry(r * 1.05, 8, 7), matiere('#46663a'), x, r * 2.2, 2.2); }
-      for (let x = -22; x < 24; x += 2.6) D.k.cyl(0.08, 0.9, matiere('#7d848a'), x, 0.45, 8.6, 'y', 0.07, 8);
+      for (let x = -22; x < 24; x += 2.6) D.k.cyl(0.08, 0.9, matiere('#7d848a'), x, 0.45, 4.9, 'y', 0.07, 8);
     }
     return O.fusion(D.fin());
   };

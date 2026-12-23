@@ -5,7 +5,7 @@
 (typeof window === 'undefined' ? self : window).FACADES_VILLE = [
   // ————— Quai de la Citadelle, du pont de l'Université vers le nord (photos de septembre 2025) —————
   [655762, 7104761.2, { dir: 141, b: 'brique:#b0674a', p: '#e9e4d9', r: 'c84/bois', e: ['l40/blanc f24'], c: 'plat', n: ['L’ABORDAGE', '#8a7355', '#3a2417'] }],
-  [655775.7, 7104764.3, { dir: 127, b: 'brique:#b0674a', p: '#e9e4d9', r: 'c44/bleu g14/bois a30', e: ['t28 f10 t28'], c: 'attique', n: [['AUX MABOULES', '#1f4aa0', '#9fd8ff', 4, 50], ['GRAZIE PASTA', '#e4ece4', '#2f8a4e', 68, 100]], store: '#1f4aa0' }],
+  [655775.7, 7104764.3, { dir: 127, b: 'brique:#b0674a', p: '#e9e4d9', r: 'c44/bleu g14/bois a30', e: ['t28 f10 t28'], c: 'attique', n: [['AUX MABOULES', '#1f4aa0', '#9fd8ff', 4, 50], ['GRAZIE PASTA', '#e4ece4', '#2f8a4e', 68, 100]], store: ['#1f4aa0', 4, 50] }],
   [655786.2, 7104778.8, { dir: 127, b: 'brique:#b0674a', p: '#e9e4d9', r: 'c28/rouge y2 c26/noir y2 c26/gris', e: ['t26 t26 t26'], c: 'attique', n: [['LE SWEET', '#3f4348', '#f0ede6', 0, 33], ['GRAZIE LA PIZZERIA', '#dfe9e0', '#2f8a4e', 35, 67]] }],
   [655789.7, 7104798.4, { dir: 127, b: 'brique:#b0674a', p: '#e9e4d9', r: 's28/blanc f9 p7/vert s26/brun', e: ['t34 t34'], c: 'plat' }],
   [655800, 7104810.8, { dir: 127, plat: 10.6, b: 'brique:#b0674a', p: '#e9e4d9', r: 'p6/vert y2 c17/blanc y2 c17/blanc y2 c32/noir', e: ['t28 t28 t28'], c: 'attique', n: ['MAISON DE L’EUROPE', '#2456a6', '#ffd84a', 10, 52] }],
@@ -24,6 +24,8 @@
   [656011.8, 7105030.6, { dir: 148, b: 'brique:#9a4a3a', p: '#d5dade', m: '#7f95a6', r: '#e9e7e1|f18 p9/gris f18 f18', e: ['t28 t28 t28'], c: 'plat' }],
   [656024.6, 7105028.7, { dir: 148, b: 'brique:#8f4032', p: '#d9d8d3', r: 'f14 f14 g24/gris f14', e: ['l28/gris f12 f12 l28/gris'], c: 'attique' }],
   [656045.8, 7105045.4, { dir: 149, b: 'brique:#8f4032', p: '#d9d8d3', r: 'f8 f8 p6/noir f8 f8 g14/gris f8', e: ['l17/gris f7 f7 l17/gris f7 f7 l17/gris'], c: 'attique' }],
+  // ————— Centre commercial, côté parc de la Marine —————
+  [655927.85, 7104516, { dir: 193, b: 'brique:#b06a48', p: '#eceae5', m: '#33383c', nv: 1, r: 'y2 c15/noir y2 c15/noir y2 c14/noir y2 c15/noir y2 c17/noir y2', e: ['#eceae5|t94/noir'], c: 'plat', n: [['BOHÉBON', '#2f3438', '#f0ede4', 14, 48], ['POINT B', '#2a2d31', '#f5f5f2', 62, 88]], d: ['E. LECLERC', 1] }],
 ];
 
 /**
@@ -53,8 +55,8 @@
   [656222, 7104461.4, 168, { L: 7, P: 2.4, ch: '#8a2a2e', t: '#4a3a34' }], // L'Éclipse
   [656274.4, 7104468.2, 357, { L: 8.5, P: 2.2, ch: '#2f3236', t: '#5a4636' }], // Au Palais Jean Bart
   // Parc de la Marine, au pied du centre commercial
-  [655922.6, 7104511.2, 198, { L: 14, P: 4.6, c: '#33383c', v: 1.5, bas: 0.5, ch: '#5a5f62', t: '#6d5a48' }], // Bohébon
-  [655937.8, 7104506.6, 198, { L: 11, P: 4.4, c: '#2c3034', v: 1.5, bas: 0.5, ch: '#2f3236', t: '#8a6a4a' }], // Point B
+  [655920.6, 7104508, 193, { L: 13, P: 4.6, c: '#33383c', v: 1.5, bas: 0.5, ch: '#5a5f62', t: '#6d5a48' }], // Bohébon
+  [655940.4, 7104503.6, 191, { L: 11, P: 4.4, c: '#2c3034', v: 1.5, bas: 0.5, ch: '#2f3236', t: '#8a6a4a' }], // Point B
   [655961.4, 7104497.6, 198, { L: 15, P: 4.8, c: '#33383c', v: 1.3, bas: 0.5, ch: '#e6e6e2', t: '#6d5a48', par: [4, 3, '#b9bcbc', 1], fl: 1 }], // IT Trattoria
   [655992, 7104485, 198, { L: 10, P: 4.2, ch: '#2f3236', t: '#8a6a4a' }], // Crêpe Touch
   // Digue de Mer

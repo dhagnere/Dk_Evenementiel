@@ -104,7 +104,8 @@ window.Digue3D = (() => {
         const hl = haut * 0.86, lw = Math.min(x1 - x0 - 0.1, Math.max(1.1, t.length * hl * 0.5)), px = Math.max(96, Math.min(768, Math.round(((lw / hl) * 80) / 32) * 32)); pose((x0 + x1) / 2, z + 0.02 + Z, (k) => k.plane(lw, hl, O.sign(t, fond, encre, px, 80), 0, y + haut / 2, 0));
       }
     };
-    const store = (y, c, z = 0.1) => { const n = Math.max(2, Math.round(L / 0.5)); for (let i = 0; i < n; i++) { const a = -w + (L * i) / n, b = -w + (L * (i + 1)) / n, k = rgb(c); q4(F.cad, [a, y - 0.5, z + 1.1], [b, y - 0.5, z + 1.1], [b, y, z], [a, y, z], i % 2 ? k : mele(k, [1, 1, 1], 0.14)); pan(a, b, y - 0.72, y - 0.5, z + 1.1, k); } };
+    /** Store banne ; c : couleur, ou [couleur, de %, à %]. */
+    const store = (y, c, z = 0.1) => { const [co, u0 = 0, u1 = 100] = [c].flat(), l0 = (L * (u1 - u0)) / 100, d0 = -w + (L * u0) / 100, n = Math.max(2, Math.round(l0 / 0.5)); for (let i = 0; i < n; i++) { const a = d0 + (l0 * i) / n, b = d0 + (l0 * (i + 1)) / n, k = rgb(co); q4(F.cad, [a, y - 0.5, z + 1.1], [b, y - 0.5, z + 1.1], [b, y, z], [a, y, z], i % 2 ? k : mele(k, [1, 1, 1], 0.14)); pan(a, b, y - 0.72, y - 0.5, z + 1.1, k); } };
 
     // ————— Véranda ou kiosque —————
     if (f.k) {
