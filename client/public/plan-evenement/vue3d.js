@@ -121,7 +121,7 @@ const carross=r=>!r.parc&&!r.jardin&&(r.a&&r.t!=='Route empierrée'||/^(Bretelle
  jalon('sols');await pause();const ouvrages0=OU.poser(env0,P,{largeur:lg,bati:enB});await pause();sc.add(ouvrages0,solide(ED.enceintes(env0,P,{RT,bati:enTout,largeur:lg,garde:(px,py)=>px>=L[0]&&px<L[2]&&py>=L[1]&&py<L[3]})));
 
  // Feux, arrêts, bornes et haies d'OpenStreetMap ; voitures garées, éteintes au départ
- const garer=(env,bati,niveau)=>{const o={alt:niveau,libre:(u,v)=>!bati(u,v)&&!env.e.some(r=>OU.dans(u,v,r[0])&&!r.slice(1).some(t=>OU.dans(u,v,t)))},r=[];if(!env.voi)return r;const b=VR.mobilier(env.voi,P,o);if(b)r.push(solide(b.g));const p=PK.poser(env,P,{...o,bati});if(p){for(const g of p.g)r.push(g);if(p.poteaux.length)decor.poteaux(p.poteaux.map(e=>[e[0],e[1],e[2]]))}const a=VR.voitures(env.voi,P,o);if(a){a.visible=!!R?.autos;r.push(a)}return r};
+ const garer=(env,bati,niveau)=>{const o={site:S.site,alt:niveau,libre:(u,v)=>!bati(u,v)&&!env.e.some(r=>OU.dans(u,v,r[0])&&!r.slice(1).some(t=>OU.dans(u,v,t)))},r=[];if(!env.voi)return r;const b=VR.mobilier(env.voi,P,o);if(b)r.push(solide(b.g));const p=PK.poser(env,P,{...o,bati});if(p){for(const g of p.g)r.push(g);if(p.poteaux.length)decor.poteaux(p.poteaux.map(e=>[e[0],e[1],e[2]]))}const a=VR.voitures(env.voi,P,o);if(a){a.visible=!!R?.autos;r.push(a)}return r};
  jalon('ouvrages');await pause();for(const g of garer(env0,enTout,pose0)){TR.eclairer(g);sc.add(g)}
  jalon('voirie');await pause();if(mer)sc.add(Mer3D.poser(mer,P));
  if(!env0.souterrain.vide){TR.eclairer(env0.souterrain.g);sc.add(env0.souterrain.g);if(env0.souterrain.obstacles)decor.ajouter(env0.souterrain.obstacles)}

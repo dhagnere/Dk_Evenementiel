@@ -82,13 +82,23 @@ window.Parcs3D = (() => {
   // ————— Murets —————
   const BRIQUE = () => new X.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, map: texture('mur-jardin', 256, 256, (g) => { g.fillStyle = '#c9c2b6'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 16; y++) for (let x = -1; x < 6; x++) { const v = 200 + ((x * 53 + y * 29 + 60) % 50); g.fillStyle = `rgb(${v},${v - 6},${v - 10})`; g.fillRect(x * 51.2 + (y % 2) * 25.6 + 1, y * 16 + 1, 49, 14); } }, 1) });
   let matMur = null;
+  /** Grands blocs de pierre ou de béton taillé, par assises de 60 cm. */
+  const BLOCS = () => new X.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: X.DoubleSide, map: texture('mur-blocs', 512, 256, (g) => {
+    g.fillStyle = '#8f8c86'; g.fillRect(0, 0, 512, 256);
+    for (let y = 0; y < 2; y++) for (let x = -1; x < 2; x++) { const v = 205 + ((x * 37 + y * 23 + 50) % 34), a = x * 256 + y * 128; g.fillStyle = `rgb(${v},${v - 2},${v - 7})`; g.fillRect(a + 2, y * 128 + 2, 252, 124); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(a + 2, y * 128 + 2, 252, 3); }
+    let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 2600; i++) { const v = r() < 0.5 ? 60 : 235; g.fillStyle = `rgba(${v},${v - 4},${v - 12},${0.05 + r() * 0.1})`; g.fillRect(r() * 512, r() * 256, 1 + r() * 4, 1 + r() * 3); }
+    for (let i = 0; i < 9; i++) { g.fillStyle = `rgba(50,46,38,${0.02 + r() * 0.04})`; g.fillRect(r() * 512, 0, 6 + r() * 30, 256); }
+  }, 1) });
+  let matBlocs = null, matUni = null;
+  const uniMur = () => (matUni ||= new X.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: X.DoubleSide }));
   const TONS = ['#7a5a4c', '#6f5147', '#8a6a58', '#cbc4b5', '#b9b2a4', '#8d6f5c'].map((c) => { const q = O.lin(c); return [q.r, q.g, q.b]; }), CHAPE = (() => { const q = O.lin('#b5b0a5'); return [q.r, q.g, q.b]; })();
 
   /**
    * Tout ce que voirie.js a relevé dans la zone. Rend { g : groupes, poteaux : obstacles [x, z, rayon] }, ou null.
    * alt : hauteur du sol ; libre : hors bâtiment et hors de l'eau ; bati : vrai sous un bâtiment.
    */
-  const poser = (env, P, { alt = () => 0, libre = () => true, bati = () => false }) => {
+  const poser = (env, P, { alt = () => 0, libre = () => true, bati = () => false, site = null }) => {
     const V = env.voi, L = env.L, k = new Kit(), poteaux = [], g = [];
     if (!V?.jeux) return null;
     const ici = (x, y) => x >= L[0] && x < L[2] && y >= L[1] && y < L[3];
@@ -118,22 +128,47 @@ window.Parcs3D = (() => {
 
     // Murets : bas devant les maisons, plus hauts entre les jardins ; ceux de l'IGN sont déjà dessinés
     if (V.murs.length) {
-      const F = new OU.Faces(), ign = (env.lin || []).filter((l) => l.k === 'Mur'), C = 20, rues = new Set();
+      const F = new OU.Faces(), Fb = new OU.Faces(), Fu = new OU.Faces(), ton = (c) => { const q = O.lin(c); return [q.r, q.g, q.b]; }, ign = (env.lin || []).filter((l) => l.k === 'Mur'), C = 20, rues = new Set();
       for (const r of env.r || []) if (/^Route/.test(r.t)) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 4) || 1; for (let j = 0; j <= n; j++) rues.add(Math.floor((a[0] + ((b[0] - a[0]) * j) / n) / 7) * 100003 + Math.floor((a[1] + ((b[1] - a[1]) * j) / n) / 7)); }
       const presRue = (x, y) => { const i = Math.floor(x / 7), j = Math.floor(y / 7); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if (rues.has((i + a) * 100003 + j + b)) return true; return false; };
       for (const w of V.murs) for (let i = 1; i < w.p.length; i++) {
         const A = w.p[i - 1], B = w.p[i], l0 = Math.hypot(B[0] - A[0], B[1] - A[1]); if (l0 < 0.3) continue;
-        const n = Math.max(1, Math.ceil(l0 / 6)), u = [(B[0] - A[0]) / l0, (B[1] - A[1]) / l0], v = [-u[1] * 0.1, u[0] * 0.1], T = TONS[Math.abs(Math.round(w.p[0][0] * 3 + w.p[0][1])) % TONS.length];
-        for (let j = 0; j < n; j++) {
-          const a = [A[0] + (u[0] * l0 * j) / n, A[1] + (u[1] * l0 * j) / n], b = [A[0] + (u[0] * l0 * (j + 1)) / n, A[1] + (u[1] * l0 * (j + 1)) / n], x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2;
-          if (!ici(x, y) || bati(x, y) || !libre(x, y) || ign.some((q) => q.p.some((p) => Math.hypot(p[0] - x, p[1] - y) < 2.5))) continue;
-          const h = w.h || (presRue(x, y) ? 1 : 1.85), z = alt(x, y), at = (p, s, e) => P(p[0] + v[0] * s, p[1] + v[1] * s, z + e), l = l0 / n, uv = [[0, 0], [l / 1.3, 0], [l / 1.3, h / 1.3], [0, h / 1.3]];
-          F.q(at(a, 1, 0), at(b, 1, 0), at(b, 1, h), at(a, 1, h), T, uv); F.q(at(b, -1, 0), at(a, -1, 0), at(a, -1, h), at(b, -1, h), T, uv);
-          F.q(at(a, 1.4, h), at(b, 1.4, h), at(b, -1.4, h), at(a, -1.4, h), CHAPE, [[0, 0], [0, 0], [0, 0], [0, 0]]);
-          for (const [p, s] of [[a, 1], [b, -1]]) if ((p === a && !j) || (p === b && j === n - 1)) F.q(at(p, -s, 0), at(p, s, 0), at(p, s, h), at(p, -s, h), T);
-          for (let q = 0.3; q < l; q += 0.6) { const p = P(a[0] + u[0] * q, a[1] + u[1] * q, 0); poteaux.push([p[0], p[2], 0.2]); }
+        const u = [(B[0] - A[0]) / l0, (B[1] - A[1]) / l0], v = [-u[1] * 0.1, u[0] * 0.1], le = (x, y) => (x - A[0]) * u[0] + (y - A[1]) * u[1], ecart = (x, y) => Math.abs((x - A[0]) * u[1] - (y - A[1]) * u[0]);
+        // Fiche d'un mur relevé sur photo : hauteur, matière et portes vraies
+        const M = site && (window.MURS_RELEVES || []).find(([X, Y]) => { const x = X - site.x + 320, y = site.y + 240 - Y, s = le(x, y); return s > -0.5 && s < l0 + 0.5 && ecart(x, y) < 1.6; })?.[2];
+        const T = M ? ton(M.c) : TONS[Math.abs(Math.round(w.p[0][0] * 3 + w.p[0][1])) % TONS.length], G2 = M?.m === 'pierre' ? Fb : F, pu = M?.m === 'pierre' ? 2.7 : 1.3, pv = M?.m === 'pierre' ? 1.2 : 1.3;
+        const portes = [...(M?.portes || []).map(([X, Y, ...r]) => [X - site.x + 320, site.y + 240 - Y, ...r]), ...(M ? [] : w.portes || [])].filter(([x, y]) => ecart(x, y) < 1.6 && le(x, y) > -0.1 && le(x, y) < l0 + 0.1)
+          .map(([x, y, l, h, c]) => { const m = Math.max(l / 2, Math.min(l0 - l / 2, le(x, y))); return { s0: Math.max(0, m - l / 2), s1: Math.min(l0, m + l / 2), h, c }; }).sort((a, b) => a.s0 - b.s0);
+        // Pans pleins de six mètres au plus, entre les portes
+        const pans = []; let s0 = 0;
+        for (const q of [...portes, { s0: l0, s1: l0 }]) { const n = Math.ceil((q.s0 - s0) / 6); for (let j = 0; j < n; j++) pans.push([s0 + ((q.s0 - s0) * j) / n, s0 + ((q.s0 - s0) * (j + 1)) / n]); s0 = q.s1; }
+        const sur = (s) => [A[0] + u[0] * s, A[1] + u[1] * s], haut = (x, y) => M?.h || w.h || (presRue(x, y) ? 1 : 1.85);
+        for (const [sa, sb, q] of [...pans, ...portes.map((q) => [q.s0, q.s1, q])]) {
+          const a = sur(sa), b = sur(sb), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2;
+          if (!ici(x, y) || bati(x, y) || !libre(x, y) || (!M && ign.some((k) => k.p.some((p) => Math.hypot(p[0] - x, p[1] - y) < 2.5)))) continue;
+          const h = haut(x, y), z = alt(x, y), at = (p, s, e) => P(p[0] + v[0] * s, p[1] + v[1] * s, z + e), NUL = [[0, 0], [0, 0], [0, 0], [0, 0]];
+          const face = (e0, e1, s, c = T, Fa = G2) => { const uv = [[sa / pu, e0 / pv], [sb / pu, e0 / pv], [sb / pu, e1 / pv], [sa / pu, e1 / pv]]; Fa.q(at(a, s, e0), at(b, s, e0), at(b, s, e1), at(a, s, e1), c, uv); Fa.q(at(b, -s, e0), at(a, -s, e0), at(a, -s, e1), at(b, -s, e1), c, [uv[1], uv[0], uv[3], uv[2]]); };
+          const chape = (e, d) => { Fu.q(at(a, d, e), at(b, d, e), at(b, -d, e), at(a, -d, e), M ? T.map((k) => k * 0.8) : CHAPE, NUL); if (M) { Fu.q(at(a, d, e - 0.09), at(b, d, e - 0.09), at(b, d, e), at(a, d, e), T.map((k) => k * 0.75), NUL); Fu.q(at(b, -d, e - 0.09), at(a, -d, e - 0.09), at(a, -d, e), at(b, -d, e), T.map((k) => k * 0.75), NUL); } };
+          const bouts = (e0, e1) => { for (const [p, s] of [[a, 1], [b, -1]]) Fu.q(at(p, -s, e0), at(p, s, e0), at(p, s, e1), at(p, -s, e1), T.map((k) => k * 0.8), NUL); };
+          const bd = M?.bandeau ? h - M.bandeau : h;
+          if (q) {
+            // Porte pleine, ou portail à barreaux dans un muret : tableau, vantail en retrait, linteau au-dessus
+            const hp = q.h || Math.min(2.05, Math.max(h, 1.15)), c = ton(q.c || (sb - sa > 1.5 ? '#3c4a44' : '#55606a')), L1 = sb - sa, bat = (s, k) => { const p = sur(sa + L1 * s), r = sur(sa + L1 * k); return [p, r]; };
+            if (h > hp + 0.1) { if (bd > hp) face(hp, bd, 1); chape(h + 0.03, 1.5); Fu.q(at(a, 1, hp), at(b, 1, hp), at(b, -1, hp), at(a, -1, hp), T.map((k) => k * 0.6), NUL); }
+            if (M?.bandeau) face(Math.max(hp, bd), h, 1.25, T.map((k) => Math.min(1, k * 1.08)), Fu);
+            const pan = (s, k, e0, e1, o, cc) => { const [p, r] = bat(s, k); Fu.q(at(p, o, e0), at(r, o, e0), at(r, o, e1), at(p, o, e1), cc, NUL); Fu.q(at(r, -o, e0), at(p, -o, e0), at(p, -o, e1), at(r, -o, e1), cc, NUL); };
+            if (q.h || h > 1.4) { pan(0, 1, 0.04, hp, 0.35, c); const cb = c.map((k) => k * 0.72), e = 0.06 / L1; for (const [s, k] of [[0, e], [1 - e, 1]]) pan(s, k, 0, hp, 0.5, cb); pan(0, 1, hp - 0.06, hp, 0.5, cb); pan(0.06, 0.14, 0.98, 1.06, 0.55, [0.08, 0.08, 0.09]); }
+            else { const nb = Math.max(4, Math.round(L1 / 0.13)); for (let i = 0; i <= nb; i++) { const s = i / nb, d = 0.012 / L1; pan(s - d, s + d, 0.06, hp, 0.2, c); } for (const e of [0.12, hp - 0.12]) pan(0, 1, e, e + 0.05, 0.25, c); }
+          } else {
+            face(0, bd, 1);
+            if (M) { face(0, 0.2, 1.04, [T[0] * 0.62, T[1] * 0.63, T[2] * 0.52]); face(bd, h, 1.25, T.map((k) => Math.min(1, k * 1.08)), Fu); for (let s = Math.ceil(sa / 2.7) * 2.7; s < sb; s += 2.7) { const p = sur(s), r = sur(s + 0.02); for (const o of [1.29, -1.29]) Fu.q(at(p, o, bd), at(r, o, bd), at(r, o, h), at(p, o, h), T.map((k) => k * 0.55), NUL); } }
+            chape(h + (M ? 0.03 : 0), M ? 1.5 : 1.4);
+            bouts(0, h);
+          }
+          for (let k = 0.3; k < Math.max(0.31, sb - sa); k += 0.6) { const c = sur(sa + k), p = P(c[0], c[1], 0); poteaux.push([p[0], p[2], 0.2]); }
         }
       }
+      const eb = Fb.mesh((matBlocs ||= BLOCS())), eu = Fu.mesh(uniMur()); for (const e of [eb, eu]) if (e) g.push(e);
       const e = F.mesh((matMur ||= BRIQUE())); if (e) { e.material.side = X.DoubleSide; g.push(e); }
     }
     return { g, poteaux };

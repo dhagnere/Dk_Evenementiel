@@ -73,3 +73,10 @@
   [657635.6, 7106274.4, 348, { L: 6.4, P: 5.4, toit: '#5b6268', c: '#59616a', n: 'COMME VOUS VOULEZ', f: '#59616a', e: '#f1f1ee', h: 2.7 }],
   [657690.6, 7106282.4, 348, { L: 12, P: 3.8, c: '#8f9aa0', v: 0.95, bas: 0.05, ch: '#2c2f33', t: '#4a3a34' }], // Le Malouin
 ];
+/**
+ * Murs de clôture relevés sur photo, là où OpenStreetMap ne donne que le tracé : [X, Y (un point du mur, Lambert 93), { h hauteur,
+ * m matière (pierre : grands blocs), c teinte, bandeau hauteur de la bande lisse du haut, portes : [[X, Y, largeur, hauteur, couleur]] }].
+ */
+window.MURS_RELEVES = [
+  [657325.6, 7106208.4, { h: 3.35, m: 'pierre', c: '#a19e97', bandeau: 0.85, portes: [[657325.6, 7106208.4, 0.95, 2.08, '#eceeec']] }], // villa du 26, digue de Mer
+];

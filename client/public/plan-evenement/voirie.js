@@ -342,6 +342,8 @@
       if (s > 30 && (/^(park|garden|dog_park)$/.test(t.leisure || '') || /^(allotments|cemetery)$/.test(t.landuse || ''))) V.jardins.push({ k: t.leisure || t.landuse, n: t.name || '', p: L1.map((q) => [n2(q[0]), n2(q[1])]), s: Math.round(s) });
     }
     for (const o of R.l) if (/^(wall|retaining_wall)$/.test(o.t.barrier || '')) V.murs.push({ p: o.p.map((q) => [n2(q[0]), n2(q[1])]), h: Math.min(6, nombre(o.t.height, 0)) || (o.t.barrier === 'wall' ? 0 : 1), m: o.t.material || '' });
+    // Portes et portails percés dans ces murs
+    for (const o of R.n) if (/^(gate|swing_gate|entrance|door)$/.test(o.t.barrier || '')) { const [x, y] = o.p[0]; for (const w of V.murs) if (w.p.some((q) => Math.abs(q[0] - x) + Math.abs(q[1] - y) < 0.3)) { (w.portes ||= []).push([n2(x), n2(y), Math.min(6, nombre(o.t.width, o.t.motor_vehicle === 'yes' || /yes|private/.test(o.t.access || '') ? 2.6 : 1.1))]); break; } }
 
     // Haies et clôtures, hors des emprises de bâtiment
     for (const o of R.l) if (o.t.barrier) { const h = nombre(o.t.height, 0); if (o.t.barrier === 'hedge') V.haies.push({ p: o.p, h: h || 1.1 }); else if (/fence|guard_rail/.test(o.t.barrier)) V.clotures.push({ p: o.p, h: h || 1.2 }); }
