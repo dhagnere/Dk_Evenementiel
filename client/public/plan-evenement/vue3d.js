@@ -39,7 +39,7 @@ void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hz,zn,pow(y,.45))
 #include <encodings_fragment>
 }`});
 const open=async(a,x)=>{
- const{S,G,T,photo}=x,env0=x.env,L=env0.L,LW=L[2]-L[0],LD=L[3]-L[1],rel=x.relief||{d:await chargeRelief(x.base||''),x:0,y:0,l:1280,h:960},rl=rel.d,E=[rel.x,rel.y,rel.x+rel.l/2,rel.y+rel.h/2],B=[...G.b,...env0.b],RT=env0.r.length?env0.r:G.r,Z0={env:env0,RT,B};B.forEach((b,i)=>{b.id=i+(x.local?0:1e5);if(STYLE[b.id]&&!b.cor){delete b.teinte;delete b.st}});sd=11;
+ const jalon=n=>performance.mark('plan3d:'+n);jalon('debut');const{S,G,T,photo}=x,env0=x.env,L=env0.L,LW=L[2]-L[0],LD=L[3]-L[1],rel=x.relief||{d:await chargeRelief(x.base||''),x:0,y:0,l:1280,h:960},rl=rel.d,E=[rel.x,rel.y,rel.x+rel.l/2,rel.y+rel.h/2],B=[...G.b,...env0.b],RT=env0.r.length?env0.r:G.r,Z0={env:env0,RT,B};B.forEach((b,i)=>{b.id=i+(x.local?0:1e5);if(STYLE[b.id]&&!b.cor){delete b.teinte;delete b.st}});sd=11;
  const cxm=(a[0]+a[2])/2,cym=(a[1]+a[3])/2,aw=a[2]-a[0],ad=a[3]-a[1],MG=32;
  const box=[Math.max(E[0],a[0]-MG),Math.max(E[1],a[1]-MG),Math.min(E[2],a[2]+MG),Math.min(E[3],a[3]+MG)];
  // Passages sous immeubles : axe, largeur et hauteur libre
@@ -53,7 +53,7 @@ const open=async(a,x)=>{
  // Un immeuble qui sort du relief connu est dessiné comme les bâtiments lointains, avec son toit entier
  const near=B.filter(b=>b.x0>=E[0]&&b.y0>=E[1]&&b.x1<=E[2]&&b.y1<=E[3]&&(b.x1>box[0]&&b.x0<box[2]&&b.y1>box[1]&&b.y0<box[3]||PAS.some(q=>q.m[0]>a[0]-60&&q.m[0]<a[2]+60&&q.m[1]>a[1]-60&&q.m[1]<a[3]+60&&x.inside(q.m,b.p[0])))),nset=new Set(near);
  // Par tranches, avec des pauses : la page reste vivante pendant la construction de la vue
- await TO.poserParPas(near,rel);await pause();Edifices.mesurer(B,rel);
+ jalon('toits lus');await TO.poserParPas(near,rel);await pause();Edifices.mesurer(B,rel);
  const hAt=(px,py)=>{const i=Math.max(0,Math.min(rel.l-1,Math.floor((px-E[0])*2))),j=Math.max(0,Math.min(rel.h-1,Math.floor((py-E[1])*2))),k=(j*rel.l+i)*4;return(rl[k]*256+rl[k+1])/100};
  const plan=(c,k,o,bs)=>{c.setTransform(k,0,0,k,-o[0]*k,-o[1]*k);c.beginPath();for(const b of bs)for(const r of b.p){r.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.closePath()}};
  const BL2=rel.l*2,BH2=rel.h*2,bati=cv(BL2,BH2,(c)=>{c.fillStyle='#000';c.fillRect(0,0,BL2,BH2);plan(c,4,E,B);c.fillStyle='#fff';c.fill('evenodd')}).getContext('2d').getImageData(0,0,BL2,BH2).data;
@@ -67,7 +67,7 @@ const open=async(a,x)=>{
  // Le sol est à zéro partout, sauf sur une plage, qui descend vers l'eau. epouser : abaisse une forme, point par point, sur cette pente
  const mer=env0.mer,alt=(px,py)=>mer?mer.altitude(px,py):0,epouser=(g,x0=0,y0=0)=>{const p=g.attributes.position;for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)+alt(p.getX(i)+x0,p.getZ(i)+y0));p.needsUpdate=true};
  // Tunnels et dalles, et niveau du sol sur lequel un objet se pose
- await pause();env0.souterrain=Tunnels3D.creer(env0,P,{largeur:r=>Math.max(4,r.l||0)+3.7,bati:(u,v)=>B.some(b=>u>b.x0&&u<b.x1&&v>b.y0&&v<b.y1&&OU.dans(u,v,b.p[0])),garde:(u,v)=>u>=L[0]&&u<L[2]&&v>=L[1]&&v<L[3]});const pose0=(u,v)=>alt(u,v)+env0.souterrain.dalle(u,v);
+ jalon('relief');await pause();env0.souterrain=Tunnels3D.creer(env0,P,{largeur:r=>Math.max(4,r.l||0)+3.7,bati:(u,v)=>B.some(b=>u>b.x0&&u<b.x1&&v>b.y0&&v<b.y1&&OU.dans(u,v,b.p[0])),garde:(u,v)=>u>=L[0]&&u<L[2]&&v>=L[1]&&v<L[3]});const pose0=(u,v)=>alt(u,v)+env0.souterrain.dalle(u,v);
  // Sol
 const carross=r=>!r.parc&&!r.jardin&&(r.a&&r.t!=='Route empierrée'||/^(Bretelle|Rond|Type)/.test(r.t)),lg=r=>Math.max(4,r.l||0)+3.7;
   // genre : au lieu des couleurs, la nature du sol (rouge macadam, vert herbe, bleu gazon ras), pour le grain vu de près
@@ -113,16 +113,16 @@ const carross=r=>!r.parc&&!r.jardin&&(r.a&&r.t!=='Route empierrée'||/^(Bretelle
   // Sol des passages couverts, plus sombre que la rue
   for(const q of Z===Z0?PAS:traversees(env0))for(const st of[pose('dalle'),'rgba(28,26,24,.42)']){c.setTransform(k,0,0,k,-o[0]*k,-o[1]*k);c.beginPath();c.moveTo(...q.A);c.lineTo(...q.B);c.setTransform(1,0,0,1,0,0);c.lineCap='butt';c.lineWidth=q.w*k;c.strokeStyle=st;c.stroke()}});
  const sol=(Z,o,w,d,k,y,fin,kg=8)=>{const cote=Z.env.mer?.zone(Z.env.L),pas=cote&&cote.sec?Math.max(3,Math.min(8,w/40)):0,g=new X.PlaneGeometry(w,d,pas?Math.ceil(w/pas):1,pas?Math.ceil(d/pas):1);g.rotateX(-Math.PI/2);if(pas){epouser(g,o[0]+w/2,o[1]+d/2);g.computeVertexNormals()}const m=new X.Mesh(g,TR.matSol(tx(peintSol(Z,k,o,w,d,fin)),new X.CanvasTexture(peintSol(Z,Math.min(kg,2048/Math.max(w,d)),o,w,d,false,true))));m.material.userData.propre=true;m.position.set(o[0]+w/2-cxm,y,o[1]+d/2-cym);m.receiveShadow=true;return m};
- await pause();sc.add(sol(Z0,[L[0],L[1]],LW,LD,Math.min(2.5,rn.capabilities.maxTextureSize/LW),-.05,false));const fo=box.map(Math.round),fw=fo[2]-fo[0],fd=fo[3]-fo[1],mt=Math.min(4096,rn.capabilities.maxTextureSize);await pause();sc.add(sol(Z0,fo,fw,fd,Math.min(28,mt/Math.max(fw,fd)),0,true));
+ jalon('reperes');await pause();sc.add(sol(Z0,[L[0],L[1]],LW,LD,Math.min(2.5,rn.capabilities.maxTextureSize/LW),-.05,false));const fo=box.map(Math.round),fw=fo[2]-fo[0],fd=fo[3]-fo[1],mt=Math.min(4096,rn.capabilities.maxTextureSize);await pause();sc.add(sol(Z0,fo,fw,fd,Math.min(28,mt/Math.max(fw,fd)),0,true));
  // Obstacles du promeneur : décor d'un côté, éléments du plan de l'autre, qui changent avec lui
  const decor=Obstacles.couche(),poses=Obstacles.couche(),solide=o=>{decor.ajouter(o);return o};
  const enTout=(px,py)=>enB(px,py)||B.some(b=>px>b.x0&&px<b.x1&&py>b.y0&&py<b.y1&&x.inside([px,py],b.p[0]));
- await pause();const ouvrages0=OU.poser(env0,P,{largeur:lg,bati:enB});await pause();sc.add(ouvrages0,solide(ED.enceintes(env0,P,{RT,bati:enTout,largeur:lg,garde:(px,py)=>px>=L[0]&&px<L[2]&&py>=L[1]&&py<L[3]})));
+ jalon('sols');await pause();const ouvrages0=OU.poser(env0,P,{largeur:lg,bati:enB});await pause();sc.add(ouvrages0,solide(ED.enceintes(env0,P,{RT,bati:enTout,largeur:lg,garde:(px,py)=>px>=L[0]&&px<L[2]&&py>=L[1]&&py<L[3]})));
 
  // Feux, arrêts, bornes et haies d'OpenStreetMap ; voitures garées, éteintes au départ
  const garer=(env,bati,niveau)=>{const o={alt:niveau,libre:(u,v)=>!bati(u,v)&&!env.e.some(r=>OU.dans(u,v,r[0])&&!r.slice(1).some(t=>OU.dans(u,v,t)))},r=[];if(!env.voi)return r;const b=VR.mobilier(env.voi,P,o);if(b)r.push(solide(b.g));const p=PK.poser(env,P,{...o,bati});if(p){for(const g of p.g)r.push(g);if(p.poteaux.length)decor.poteaux(p.poteaux.map(e=>[e[0],e[1],e[2]]))}const a=VR.voitures(env.voi,P,o);if(a){a.visible=!!R?.autos;r.push(a)}return r};
- await pause();for(const g of garer(env0,enTout,pose0)){TR.eclairer(g);sc.add(g)}
- await pause();if(mer)sc.add(Mer3D.poser(mer,P));
+ jalon('ouvrages');await pause();for(const g of garer(env0,enTout,pose0)){TR.eclairer(g);sc.add(g)}
+ jalon('voirie');await pause();if(mer)sc.add(Mer3D.poser(mer,P));
  if(!env0.souterrain.vide){TR.eclairer(env0.souterrain.g);sc.add(env0.souterrain.g);if(env0.souterrain.obstacles)decor.ajouter(env0.souterrain.obstacles)}
  sc.add(solide(TR.buts(env0.sport,P)));const ruesL=RT.filter(carross),lampes=TR.eclairage(sc,P,lg),allumer=lampes.ajouter;lampes.ajouter=(c,l,r)=>{allumer(c,l,r);decor.poteaux(l.filter(e=>e.pied).map(e=>[e.pied[0]-cxm,e.pied[1]-cym,.14]))};lampes.ajouter('0',TR.lampadaires(ruesL,lg,B,(u,v)=>!enB(u,v)&&!env0.souterrain.lampeGenee(u,v),L,env0.voi?.lampes),ruesL);lampes.centrer(cxm,cym);
  // Matériaux des façades, communs à tous les quartiers
@@ -233,7 +233,7 @@ float vitreF=smoothstep(.25,.45,metalnessFactor);${nuit}`)};return q};
   const n=Math.max(1,Math.round(l/3.5)),k=new Kit,an=Math.atan2(-g.u[1],g.u[0]);for(let i=0;i<n;i++){const t=(a0+b0)/2+l*(i+.5)/n;k.box(1.3,.09,.16,mb,...P(g.A[0]+g.u[0]*t,g.A[1]+g.u[1]*t,g.h-.06),an)}det.g.add(k.g)}
   if(inn.p.length){const m=inn.mesh(new X.MeshStandardMaterial({vertexColors:true,roughness:.92,side:X.DoubleSide,envMapIntensity:.45}));GP.add(m)}}
  for(const[f,m,o]of[[grl,MT.grl,true],[mur,MT.mur,true],[crep,MT.crep,true],[vit,MT.vit,false],[lit,MT.lit,false],[vitr,MT.vitr,false],[cad,MT.cad,true],[bar,MT.bar,true],[rid,MT.rid,true]])if(f.p.length)GP.add(f.mesh(m,o));if(det.g.children.length)GP.add(solide(O.fusion(det.g)));return GP};
- await pause();let proches=[toiture(near,env0)];await pause();proches.push(await habiller(near,{hAt,enB,PAS,RT},undefined,tranches()));sc.add(...proches);
+ jalon('eclairage');await pause();let proches=[toiture(near,env0)];await pause();proches.push(await habiller(near,{hAt,enB,PAS,RT},undefined,tranches()));sc.add(...proches);jalon('facades');
  // Bâtiments lointains
  const lointains=(()=>{const fac=texture('loin',256,256,(g)=>{g.fillStyle='#fff';g.fillRect(0,0,256,256);for(let y=0;y<2;y++)for(let q=0;q<2;q++){g.fillStyle='#ece7dc';g.fillRect(q*128+34,y*128+24,60,76);const e=g.createLinearGradient(0,y*128+30,0,y*128+94);e.addColorStop(0,'#7f95a1');e.addColorStop(1,'#46565f');g.fillStyle=e;g.fillRect(q*128+40,y*128+30,48,64);g.fillStyle='#ddd';g.fillRect(q*128+62,y*128+30,4,64)}},1),MF=ms({map:fac,vertexColors:true,roughness:.9});MF.userData.lampe=true;MF.onBeforeCompile=s=>{TR.eclairable(s);Object.assign(s.uniforms,FEN);s.fragmentShader='uniform float partF,forceF;\n'+LUEUR+s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nvec2 cF=floor(vUv*2.),qF=fract(vUv*2.);float rF=fract(sin(dot(cF,vec2(12.9898,78.233)))*43758.5453);if(qF.x>.32&&qF.x<.69&&qF.y>.27&&qF.y<.76)totalEmissiveRadiance+=lueur(fract(rF*31.7))*step(rF,partF)*forceF;')};return(l,env0)=>{const w=new Faces,gm=[],G3=new X.Group,vol=new X.Group,L=env0.L,LW=L[2]-L[0],LD=L[3]-L[1],mt=env0.toit||=Object.assign(ms({roughness:.95,map:tx(cv(LW*1.4,LD*1.4,(c,cw,ch)=>{c.filter='saturate(.35) brightness(.72) contrast(.9)';c.drawImage(env0.photo,0,0,cw,ch)}))}),{userData:{propre:true}});
   l.forEach(b=>{if(b.mon){const v=Monuments3D.dessiner(b,{P,loin:true});if(v)vol.add(v);return}if(b.g||b.clo){const v=ED.volumes(b,{P,loin:true});if(v)vol.add(v);if(b.g==='tribune')return}const nu=ED.AVEUGLE.test(b.g||''),t=b.verre?col('#9db0b5'):b.teinte?col(b.teinte):b.g&&ED.murDe(b,.62)||col(TEINTES[b.id%TEINTES.length]),h=b.h;b.p.forEach((ring,ri)=>{let ar=0;ring.forEach((p,i)=>{const q=ring[(i+1)%ring.length];ar+=p[0]*q[1]-q[0]*p[1]});const pts=(ar>0)===(ri===0)?[...ring].reverse():ring;pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length],L=Math.hypot(q[0]-p[0],q[1]-p[1]);if(L<.1)return;const u=Math.max(1,Math.round(L/3))/2,v=Math.max(1,Math.round(h/3))/2,D=(b.id*13+i*7+ri*3)%400;/* décalage entier : même dessin, autres fenêtres allumées */w.q(P(...p,0),P(...q,0),P(...q,h),P(...p,h),t,nu?[[.01,.01],[.02,.01],[.02,.02],[.01,.02]]:[[D,0],[D+u,0],[D+u,v],[D,v]])})});
@@ -388,7 +388,7 @@ float vitreF=smoothstep(.25,.45,metalnessFactor);${nuit}`)};return q};
  // Sans quoi un appui réglerait aussi le curseur du panneau qui s'ouvre sous le doigt
  el.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
  el.onwheel=e=>{e.preventDefault();R.zoomer(Math.exp(borne(e.deltaY*(e.deltaMode?.04:.0012),-.5,.5)),e)};
- TR.eclairer(sc);R.lampes=lampes;lumiere();ville.suivre();R.pret=true;vue();return R};
+ TR.eclairer(sc);R.lampes=lampes;lumiere();ville.suivre();R.pret=true;vue();jalon('fin');return R};
 // Netteté réduite pendant le mouvement quand l'appareil peine, rétablie dès l'arrêt
 let rq=0,net=1,prec=0,moy=16,repos=0,suivi=false;const nettete=q=>{net=q;R.rn.setPixelRatio(Math.min(2,devicePixelRatio)*q)};
 const rendre=()=>{if(!R||R.cachee)return;const p=R.rn.domElement.parentNode,w=p?.clientWidth||innerWidth,h=p?.clientHeight||innerHeight,s=R.rn.getSize(new X.Vector2);if(s.x!==w||s.y!==h)R.rn.setSize(w,h);const c=R.cam;c.aspect=w/h;/* À pied, 74° d'un bord à l'autre de l'écran : au-delà, façades et objets s'étirent sur les côtés */c.fov=R.mode==='pied'?Math.max(38,Math.min(60,Math.atan(Math.tan(.6458)/c.aspect)*360/Math.PI)):w<h?55:42;c.near=R.mode==='pied'?.15:Math.max(.3,R.r*.02);{const v=R.mode==='pied'?0:R.r;R.sc.fog.near=v+200;R.sc.fog.far=v+850}c.updateProjectionMatrix();if(R.mode==='pied'){const y=R.p.y+R.alt(R.p.x,R.p.z)+R.niv;c.position.set(R.p.x,y,R.p.z);/* jamais à l'aplomb exact d'un angle du sol : la carte graphique ne saurait pas le dessiner */c.position.x+=.0137;c.position.z+=.0071;c.lookAt(R.p.x+Math.sin(R.ya)*Math.cos(R.pi),y+Math.sin(R.pi),R.p.z+Math.cos(R.ya)*Math.cos(R.pi))}else{const s=Math.sin(R.ph);c.position.set(R.c.x+R.r*s*Math.sin(R.th),R.c.y+R.r*Math.cos(R.ph),R.c.z+R.r*s*Math.cos(R.th));c.lookAt(R.c)}R.fondre(c);R.marques();R.taille();if(R.mer)Mer3D.avancer();const encore=R.ville.image();R.rn.render(R.sc,c);if(encore)vue()};

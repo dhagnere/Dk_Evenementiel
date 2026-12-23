@@ -70,6 +70,8 @@ window.Edifices = (() => {
     { k: 'kiosque-turenne', x: 657467.7, y: 7105927.2, ry: 0.3734, r: [-3, 3, -3, 3], s: 84, h: 6.2 },
     { k: 'kiosque-marine', x: 655929.3, y: 7104380.9, ry: 0, r: [-3, 3, -3, 3], s: 98, h: 7 },
     { k: 'centre-marine', x: 656030, y: 7104470, ry: 0, r: [-34, -10, -26, 1], s: 9436, h: 14 },
+    { k: 'flandres', x: 657240, y: 7104603, ry: 0.604, r: [-32, 18, -19, 11], s: 4475, h: 17.2 },
+    { k: 'flandres-bleue', x: 657240, y: 7104603, ry: 0.604, r: [-36, -24, -74, -61], s: 3035, h: 10.2 },
     { k: 'laac', x: 656603.2, y: 7105767.3, ry: 0.2321, r: [-8, 8, -8, 8], s: 2296, h: 10.7 },
     { k: 'pole-marine', x: 655775, y: 7104380, ry: -0.3886, r: [-60, 10, -50, 10], s: 11278, h: 14 },
   ];
@@ -146,6 +148,8 @@ window.Edifices = (() => {
       // Sous les arbres d'un parc, c'est de la pelouse et non la litière d'un bois
       if (parc) for (const s of env.bois || []) if (s[0].filter((p) => dans(p[0], p[1], l)).length > s[0].length * 0.6) s.parc = 1;
     }
+    // Stades de Flandres : parvis ouvert sur l'avenue, sans clôture devant l'accueil
+    if (site) for (const z of zones) if (/^(Complexe Sportif de Flandres|Stade Marcel Tribut)$/i.test(z.n || '')) z.entree = [657257.6 - site.x + 320, site.y + 240 - 7104577.5, 64];
     for (const z of zones) if (/^Batterie de/i.test(z.n || '')) z.ouvert = 1; // ruines dans la dune, sans enceinte
     return bats;
   };
