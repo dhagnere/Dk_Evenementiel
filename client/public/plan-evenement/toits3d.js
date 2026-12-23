@@ -643,6 +643,7 @@ self.Toits3D = (() => {
     for (const [k, s] of Object.entries(lots)) {
       const g = new X.BufferGeometry();
       for (const [n, v, i] of [['position', s.p, 3], ['normal', s.n, 3], ['uv', s.u, 2], ['color', s.c, 3]]) g.setAttribute(n, new X.Float32BufferAttribute(v, i));
+      window.Appareil?.alleger(g);
       const m = new X.Mesh(g, matiere[k]);
       m.castShadow = m.receiveShadow = true;
       G.add(m);

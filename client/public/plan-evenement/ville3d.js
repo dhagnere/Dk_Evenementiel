@@ -17,8 +17,8 @@ window.Ville3D = (() => {
   // Poste de bureau confortable : on voit plus loin, et les vraies façades commencent bien avant qu'on y soit
   const FORT = go >= 8 && (navigator.hardwareConcurrency || 4) >= 8 && !matchMedia('(pointer: coarse)').matches;
   /** Portée des façades détaillées à pied et vue d'en haut, portée des quartiers à pied, brume (début, fin) et nombre d'ateliers. */
-  const VUE = FORT ? { pied: 340, haut: 420, ville: 1000, brume: [330, 1250], ateliers: 3 } : go >= 8 ? { pied: 230, haut: 280, ville: 820, brume: [250, 1000], ateliers: 2 } : go >= 4 ? { pied: 160, haut: 200, ville: 720, brume: [200, 850], ateliers: 1 } : { pied: 130, haut: 150, ville: 720, brume: [200, 850], ateliers: 1 };
-  const GARDE = FORT ? { quartiers: 52, parcelles: 90, donnees: 48 } : go >= 8 ? { quartiers: 44, parcelles: 72, donnees: 40 } : go >= 4 ? { quartiers: 26, parcelles: 36, donnees: 24 } : { quartiers: 14, parcelles: 14, donnees: 8 };
+  const LEGER = Appareil.leger, VUE = Appareil.secours ? { pied: 0, haut: 0, ville: 300, brume: [120, 460], ateliers: 1 } : LEGER ? { pied: 90, haut: Appareil.telephone ? 90 : 130, ville: 460, brume: [150, 640], ateliers: 1 } : FORT ? { pied: 340, haut: 420, ville: 1000, brume: [330, 1250], ateliers: 3 } : go >= 8 ? { pied: 230, haut: 280, ville: 820, brume: [250, 1000], ateliers: 2 } : go >= 4 ? { pied: 160, haut: 200, ville: 720, brume: [200, 850], ateliers: 1 } : { pied: 130, haut: 150, ville: 720, brume: [200, 850], ateliers: 1 };
+  const GARDE = Appareil.secours ? { quartiers: 3, parcelles: 0, donnees: 1 } : LEGER ? (Appareil.telephone ? { quartiers: 6, parcelles: 8, donnees: 2, nets: 4 } : { quartiers: 9, parcelles: 14, donnees: 4, nets: 6 }) : FORT ? { quartiers: 52, parcelles: 90, donnees: 48 } : go >= 8 ? { quartiers: 44, parcelles: 72, donnees: 40 } : go >= 4 ? { quartiers: 26, parcelles: 36, donnees: 24 } : { quartiers: 14, parcelles: 14, donnees: 8 };
   const reserve = new Map();
   const ranger = (cle, d) => { reserve.delete(cle); reserve.set(cle, d); while (reserve.size > GARDE.donnees) reserve.delete(reserve.keys().next().value); };
 
@@ -51,9 +51,9 @@ window.Ville3D = (() => {
     const etendre = () => {
       if (centreFond && Math.hypot(foyer[0] - centreFond[0], foyer[1] - centreFond[1]) < 1100) return;
       const c = (centreFond = foyer.map((n) => Math.round(n / 100) * 100)), h = LOIN / 2;
-      L93.relance((bis) => new Promise((ok, ko) => { const m = new Image(); m.crossOrigin = 'anonymous'; m.onload = () => ok(m); m.onerror = ko; m.src = L93.vueLarge(site, [c[0] - h, c[1] - h, c[0] + h, c[1] + h], 0.25) + bis; })).then((m) => {
+      L93.relance((bis) => new Promise((ok, ko) => { const m = new Image(); m.crossOrigin = 'anonymous'; m.onload = () => ok(m); m.onerror = ko; m.src = L93.vueLarge(site, [c[0] - h, c[1] - h, c[0] + h, c[1] + h], Appareil.fond) + bis; })).then((m) => {
         if (ferme || centreFond !== c) return;
-        const t = new X.CanvasTexture(o.cv(m.naturalWidth, m.naturalHeight, (g) => { g.filter = 'saturate(1.2) brightness(.78)'; g.drawImage(m, 0, 0); })), mt = fond.material;
+        const t = Appareil.jeter(new X.CanvasTexture(o.cv(m.naturalWidth, m.naturalHeight, (g) => { g.filter = 'saturate(1.2) brightness(.78)'; g.drawImage(m, 0, 0); }))), mt = fond.material;
         t.encoding = X.sRGBEncoding;
         t.anisotropy = 16;
         mt.map?.dispose();
@@ -98,7 +98,7 @@ window.Ville3D = (() => {
     const lecteur = (r) => (px, py) => { const i = Math.max(0, Math.min(r.l - 1, Math.floor((px - r.x) * 2))), j = Math.max(0, Math.min(r.h - 1, Math.floor((py - r.y) * 2))), k = (j * r.l + i) * 4; return (r.d[k] * 256 + r.d[k + 1]) / 100; };
     const etendue = (l, m) => l.reduce((s, b) => [Math.min(s[0], b.x0 - m), Math.min(s[1], b.y0 - m), Math.max(s[2], b.x1 + m), Math.max(s[3], b.y1 + m)], [1e9, 1e9, -1e9, -1e9]).map((n, i) => (i < 2 ? Math.floor(n) : Math.ceil(n)));
     /** Sol à huit points par mètre, utile seulement sous les pas : à part, pour que les façades puissent venir de plus loin. */
-    const solNet = (c) => { const g = new X.Group(); if (!(c.r[0] >= box[0] && c.r[1] >= box[1] && c.r[2] <= box[2] && c.r[3] <= box[3])) g.add(o.sol(c.q.Z, [c.r[0], c.r[1]], PAS, PAS, 8, -0.02, false, 4)); TR.eclairer(g); return g; };
+    const solNet = (c) => { const g = new X.Group(); if (!(c.r[0] >= box[0] && c.r[1] >= box[1] && c.r[2] <= box[2] && c.r[3] <= box[3])) g.add(o.sol(c.q.Z, [c.r[0], c.r[1]], PAS, PAS, Appareil.parcelle, -0.02, false, LEGER ? 2 : 4)); TR.eclairer(g); return g; };
     /** Façades, toits du LiDAR, arbres et haies d'une parcelle. */
     /** Relevé LiDAR propre à une parcelle dont des bâtiments sortent de celui du quartier, demandé d'avance pour ne pas faire attendre la suivante. */
     const horsReleve = (c) => { const r = c.q.rel, C = r && [r.x, r.y, r.x + r.l / 2, r.y + r.h / 2]; return c.b.filter((b) => !(C && b.x0 >= C[0] && b.y0 >= C[1] && b.x1 <= C[2] && b.y1 <= C[3])); };
@@ -133,7 +133,7 @@ window.Ville3D = (() => {
         g.add(await o.habiller(l, { hAt, enB, PAS: o.traversees(Z.env).filter((p) => p.m[0] > e[0] && p.m[0] < e[2] && p.m[1] > e[1] && p.m[1] < e[3]), RT: Z.RT.filter((v) => { const X0 = v.p.map((p) => p[0]), Y0 = v.p.map((p) => p[1]); return Math.max(...X0) > e[0] - 15 && Math.min(...X0) < e[2] + 15 && Math.max(...Y0) > e[1] - 15 && Math.min(...Y0) < e[3] + 15; }) }, souffle));
         await souffle();
       }
-      o.planter(g, c.a, 2);
+      o.planter(g, c.a, LEGER ? 3 : 2);
       o.buissonner(g, c.h, 1);
       TR.eclairer(g);
       return g;
@@ -159,7 +159,7 @@ window.Ville3D = (() => {
       const couvert = (t) => !env.souterrain.ouvert(t[0], t[1]);
       if (!env.souterrain.vide) { d.a = d.a.filter(couvert); d.buissons = d.buissons.filter(couvert); ajout(env.souterrain.g); if (env.souterrain.obstacles) o.solide(env.souterrain.obstacles); }
       if (!d.vide) {
-        ajout(o.sol(Z, [L[0], L[1]], AUTRE.l, AUTRE.h, 2.5, -0.05, false, 2));
+        ajout(o.sol(Z, [L[0], L[1]], AUTRE.l, AUTRE.h, Appareil.quartier, -0.05, false, LEGER ? 1 : 2));
         R.redessine();
         await pause();
         if (!vif()) return;
@@ -194,7 +194,7 @@ window.Ville3D = (() => {
 
     // ————— Conduite : que charger, que détailler, que lâcher —————
     let encours = 0, pris = false, minuteur = 0;
-    const portee = () => (R.mode === 'pied' ? VUE.ville : Math.min(VUE.ville + 530, VUE.ville - 300 + R.r * 0.9));
+    const portee = () => (R.mode === 'pied' ? VUE.ville : Math.min(VUE.ville + (LEGER ? 140 : 530), VUE.ville - (LEGER ? 160 : 300) + R.r * (LEGER ? 0.4 : 0.9)));
     const priorite = (r) => { const cx = (r[0] + r[2]) / 2 - foyer[0], cy = (r[1] + r[3]) / 2 - foyer[1], d = Math.hypot(cx, cy) || 1; return ecart(r, ...foyer) - ((cx * cap[0] + cy * cap[1]) / d) * 120; };
     const charger = () => {
       const D = portee(), [fx, fy] = foyer, l = [];
@@ -215,11 +215,11 @@ window.Ville3D = (() => {
       const poses = [...quartiers.values()].filter((q) => q !== base && q.etat === 'pose'), t = performance.now();
       for (const q of poses) if (ecart(q.L, fx, fy) < D) q.vu = t;
       const trop = poses.length - GARDE.quartiers;
-      if (trop > 0) poses.filter((q) => ecart(q.L, fx, fy) > D + 450).sort((a, b) => a.vu - b.vu).slice(0, trop).forEach(oublier);
+      if (trop > 0) poses.filter((q) => ecart(q.L, fx, fy) > D + (LEGER ? 60 : 450)).sort((a, b) => a.vu - b.vu).slice(0, trop).forEach(oublier);
     };
     /** Portée des façades détaillées, et du sol net. Un appareil à la peine la réduit (alleger). */
     let aise = 1, peine = 0;
-    const detail = () => { if (aise < 1 && performance.now() - peine > 45000) aise = 1; return (R.mode === 'pied' ? VUE.pied : R.r < 900 ? Math.min(VUE.haut, 90 + R.r * 0.7) : 0) * aise; }, sousLesPas = () => (R.mode === 'pied' ? 130 : R.r < 260 ? 60 + R.r * 0.45 : 0);
+    const detail = () => { if (aise < 1 && performance.now() - peine > 45000) aise = 1; return (R.mode === 'pied' ? VUE.pied : R.r < 900 ? Math.min(VUE.haut, 90 + R.r * 0.7) : 0) * aise; }, sousLesPas = () => !Appareil.parcelle ? 0 : (LEGER ? 0.5 : 1) * (R.mode === 'pied' ? 130 : R.r < 260 ? 60 + R.r * 0.45 : 0);
     const enScene = (c, cle, g) => {
       c[cle] = g;
       c.vu = performance.now();
@@ -240,9 +240,10 @@ window.Ville3D = (() => {
           const D = detail(), toutes = [...quartiers.values()].flatMap((q) => q.cases || []);
           const finies = toutes.filter((c) => c.fin), t = performance.now(), trop = finies.length - GARDE.parcelles;
           for (const c of finies) if (ecart(c.r, ...foyer) < Math.max(D, 130)) c.vu = t;
-          if (trop > 0) for (const c of finies.filter((k) => !k.passe && ecart(k.r, ...foyer) > Math.max(D, 130) + 160).sort((a, b) => a.vu - b.vu).slice(0, trop)) simplifier(c);
+          if (trop > 0) for (const c of finies.filter((k) => !k.passe && ecart(k.r, ...foyer) > (LEGER ? D + 40 : Math.max(D, 130) + 160)).sort((a, b) => a.vu - b.vu).slice(0, trop)) simplifier(c);
           const S = sousLesPas(), nets = toutes.filter((c) => c.net);
-          if (nets.length > 26) for (const c of nets.filter((k) => ecart(k.r, ...foyer) > S + 120).sort((a, b) => ecart(b.r, ...foyer) - ecart(a.r, ...foyer)).slice(0, nets.length - 26)) { liberer(c.net); c.net = null; }
+          const NM = GARDE.nets || 26;
+          if (nets.length > NM) for (const c of nets.filter((k) => ecart(k.r, ...foyer) > S + (LEGER ? 40 : 120)).sort((a, b) => ecart(b.r, ...foyer) - ecart(a.r, ...foyer)).slice(0, nets.length - NM)) { liberer(c.net); c.net = null; }
           // Le sol sous les pas d'abord, puis les façades, de la plus proche à la plus lointaine
           const file = [...toutes.filter((k) => !k.net && k.loin && ecart(k.r, ...foyer) < S).map((c) => [c, 'net', priorite(c.r) - 60]), ...toutes.filter((k) => !k.fin && k.loin && ecart(k.r, ...foyer) < D).map((c) => [c, 'fin', priorite(c.r)])].sort((a, b) => a[2] - b[2]);
           if (!file.length) break;

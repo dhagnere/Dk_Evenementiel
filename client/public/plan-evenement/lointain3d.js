@@ -7,6 +7,8 @@ window.Lointain3D = (() => {
   const X = THREE, O = Objets, FC = Facades3D, OU = Ouvrages3D, ED = Edifices3D;
   /** Clarté moyenne des textures de mur proches (brique, crépi), pour que la même teinte se lise de près et de loin. */
   const BRIQUE = [0.74, 0.69, 0.65], CREPI = [0.83, 0.83, 0.82];
+  /** Points par mètre de la photo posée sur les toits lointains. */
+  const KT = Appareil.leger ? 0.7 : 1.4;
   const cote = (p, u, v) => p[0] * u + p[1] * v + p[2];
 
   /**
@@ -64,7 +66,7 @@ window.Lointain3D = (() => {
     const UNI = [[0.01, 0.01], [0.02, 0.01], [0.02, 0.02], [0.01, 0.02]], VITRE = col('#4a5a63');
     return (l, env) => {
       const w = new Faces(), toits = new Faces(), G = new X.Group(), vol = new X.Group(), L = env.L, LW = L[2] - L[0], LD = L[3] - L[1];
-      const mt = env.toit ||= Object.assign(ms({ roughness: 0.95, map: tx(cv(LW * 1.4, LD * 1.4, (c, cw, ch) => { c.filter = 'saturate(.95) brightness(.76) contrast(.95)'; c.drawImage(env.photo, 0, 0, cw, ch); })) }), { userData: { propre: true } });
+      const mt = env.toit ||= Object.assign(ms({ roughness: 0.95, map: Appareil.jeter(tx(cv(LW * KT, LD * KT, (c, cw, ch) => { c.filter = 'saturate(.95) brightness(.76) contrast(.95)'; c.drawImage(env.photo, 0, 0, cw, ch); }))) }), { userData: { propre: true } });
       const uvT = (p) => [(p[0] - L[0]) / LW, 1 - (p[1] - L[1]) / LD];
       for (const b of l) {
         if (b.mon) { const v = Monuments3D.dessiner(b, { P, loin: true }); if (v) vol.add(v); continue; }
