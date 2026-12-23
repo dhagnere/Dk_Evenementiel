@@ -75,6 +75,7 @@ window.Edifices = (() => {
     { k: 'compris', x: 655447, y: 7105778, ry: 0, r: [-6, 6, -9, 9], s: 92, h: 12.2 }, // portique du pont basculant Trystram, dessiné avec lui
     { k: 'laac', x: 656603.2, y: 7105767.3, ry: 0.2321, r: [-8, 8, -8, 8], s: 2296, h: 10.7 },
     { k: 'voiles-legende', x: 655600, y: 7104600, ry: 0, r: [-4, 4, -9, 0], s: 207, h: 9 },
+    { k: 'musee-portuaire', x: 655850.35, y: 7104856.8, ry: 0.9146, r: [-8, 8, -22, -8], s: 1490, h: 19 },
     { k: 'mrei', x: 655575, y: 7104620, ry: 0, r: [-11, 0, -13, -3], s: 1626, h: 7.8 },
     { k: 'pole-marine', x: 655775, y: 7104380, ry: -0.3886, r: [-60, 10, -50, 10], s: 11278, h: 14 },
   ];
@@ -128,6 +129,7 @@ window.Edifices = (() => {
       // Monuments dont la BD TOPO ne donne que le point
       for (const [k, n, X, Y, ry] of [['jean-bart', 'Statue de Jean Bart', 656238.7, 7104507.5, 0.222], ['allies', 'Mémorial des Alliés', 656487.7, 7106030.8, 1.35]]) for (const p of [...(env.pts || []), ...zones]) if (p.k === 'Monument' && Math.hypot(p.x - px(X), p.y - py(Y)) < 6) Object.assign(p, { mon: k, n, ry });
       if (env.pts) for (const [k, X, Y, ry] of OUVRAGES) env.pts.push({ k: 'Ouvrage', d: '', n: '', h: 0, x: px(X), y: py(Y), ry, mon: k });
+      if (env.pts) for (const [X, Y, d, t] of window.TERRASSES || []) env.pts.push({ k: 'Ouvrage', d: '', n: '', h: 0, x: px(X), y: py(Y), ry: Math.atan2(Math.sin((d * Math.PI) / 180), -Math.cos((d * Math.PI) / 180)), mon: 'terrasse', t });
       // Blockhaus : béton brut, sans fenêtres ni toit ; celui de la plage de Leffrinckoucke est couvert de miroirs
       for (const b of bats) if (!b.mon && /blockhaus/i.test(b.n || '') && b.s < 420) { const x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2; b.mon = { k: 'blockhaus', x, y, ry: 0, X: Math.round(x + site.x), Y: Math.round(site.y - y) }; if (Math.hypot(x - px(MIROIRS[0]), y - py(MIROIRS[1])) < 9) b.mon.m = 1; }
       env.sols = SOLS.map((o) => ({ ...o, p: o.p.map(([X, Y]) => [px(X), py(Y)]) }));

@@ -37,6 +37,15 @@
       const j = l.findIndex((o) => !o.c && Math.hypot(o.x - x, o.y - y) < 4), e = { x, y, n, g, c, ...(t ? { t } : {}) };
       if (j >= 0) l[j] = e; else l.push(e);
     }
+    for (const [X, Y, r, noms] of (typeof window === 'undefined' ? self : window).COMMERCES_RUES || []) {
+      if (Math.hypot(X - s.x, Y - s.y) > r + 1400) continue;
+      const m = new Map(noms.map((e) => [cleNom(e[0]), e]));
+      for (let i = 0; i < l.length; i++) {
+        if (l[i].c || Math.hypot(l[i].x + X0 - X, Y1 - l[i].y - Y) > r) continue;
+        const k = cleNom(l[i].n), e = m.get(k); if (!e) continue;
+        l[i] = { ...l[i], c: e[1].split(' ').map((h) => `#${h}`), ...(e[2] ? { t: `#${e[2]}` } : {}) };
+      }
+    }
     return l;
   };
 

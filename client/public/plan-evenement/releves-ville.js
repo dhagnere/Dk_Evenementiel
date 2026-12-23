@@ -8,9 +8,8 @@
   [655775.7, 7104764.3, { dir: 127, b: 'brique:#b0674a', p: '#e9e4d9', r: 'c44/bleu g14/bois a30', e: ['t28 f10 t28'], c: 'attique', n: [['AUX MABOULES', '#1f4aa0', '#9fd8ff', 4, 50], ['GRAZIE PASTA', '#e4ece4', '#2f8a4e', 68, 100]], store: '#1f4aa0' }],
   [655786.2, 7104778.8, { dir: 127, b: 'brique:#b0674a', p: '#e9e4d9', r: 'c28/rouge y2 c26/noir y2 c26/gris', e: ['t26 t26 t26'], c: 'attique', n: [['LE SWEET', '#3f4348', '#f0ede6', 0, 33], ['GRAZIE LA PIZZERIA', '#dfe9e0', '#2f8a4e', 35, 67]] }],
   [655789.7, 7104798.4, { dir: 127, b: 'brique:#b0674a', p: '#e9e4d9', r: 's28/blanc f9 p7/vert s26/brun', e: ['t34 t34'], c: 'plat' }],
-  [655800, 7104810.8, { dir: 127, plat: 10.6, b: 'brique:#b0674a', p: '#e9e4d9', r: 'p6/vert y2 c17/blanc y2 c17/blanc y2 c32/noir', e: ['t28 t28 t28'], c: 'attique', n: [['MAISON DE L’EUROPE', '#2456a6', '#ffd84a', 10, 52], ['LE PUZZLE', '#3c464d', '#f5f5f2', 60, 100]] }],
-  [655814.1, 7104828, { dir: 127, b: 'brique:#b0674a', p: '#e9e4d9', r: 'c92/noir', e: ['t70'], c: 'plat', n: ['PORT ROYAL', '#46545d', '#eef0ee'] }],
-  [655838.9, 7104866.1, { dir: 128, b: 'brique:#bfa679', p: '#a8614a', m: '#e9e6dd', r: 'a7 a7 A9 a7 A9 a7 A9 a7 a7', e: ['a6 a6 a6 a6 a6 a6 a6 a6 a6'], c: 'corniche', d: ['MUSÉE MARITIME ET PORTUAIRE', 1] }],
+  [655800, 7104810.8, { dir: 127, plat: 10.6, b: 'brique:#b0674a', p: '#e9e4d9', r: 'p6/vert y2 c17/blanc y2 c17/blanc y2 c32/noir', e: ['t28 t28 t28'], c: 'attique', n: ['MAISON DE L’EUROPE', '#2456a6', '#ffd84a', 10, 52] }],
+  [655814.1, 7104828, { dir: 127, b: 'brique:#b0674a', p: '#e9e4d9', r: 'c92/noir', e: ['t70'], c: 'plat' }],
   [655862.6, 7104898.3, { dir: 127, b: '#ddd4bd', p: '#efe8d6', so: '#a59c88', r: 's20/gris s20/gris s20/gris p5/gris', e: ['t24 t24 t24'], c: 'corniche' }],
   [655878.4, 7104922.7, { dir: 128, b: '#e6e3da', p: '#efede6', m: '#6a4a3a', so: '#a8a49a', r: 'f11 f11 p7/brun f11 f11', e: ['f11 f11 f11 f11 f11'], c: 'corniche', d: ['BALGUERIE', 1] }],
   [655894.4, 7104938.5, { dir: 128, b: 'brique:#9d4b38', p: '#ebe6d8', raies: 1, so: '#a39a86', r: '#cfc6b2|f10 f10 p8/bois f10 f10', e: ['f9 f9 f12 f9 f9'], c: 'corniche', d: ['WORMS & CIE', 1] }],
@@ -25,4 +24,48 @@
   [656011.8, 7105030.6, { dir: 148, b: 'brique:#9a4a3a', p: '#d5dade', m: '#7f95a6', r: '#e9e7e1|f18 p9/gris f18 f18', e: ['t28 t28 t28'], c: 'plat' }],
   [656024.6, 7105028.7, { dir: 148, b: 'brique:#8f4032', p: '#d9d8d3', r: 'f14 f14 g24/gris f14', e: ['l28/gris f12 f12 l28/gris'], c: 'attique' }],
   [656045.8, 7105045.4, { dir: 149, b: 'brique:#8f4032', p: '#d9d8d3', r: 'f8 f8 p6/noir f8 f8 g14/gris f8', e: ['l17/gris f7 f7 l17/gris f7 f7 l17/gris'], c: 'attique' }],
+];
+
+/**
+ * Terrasses et vérandas sur l'espace public : [X, Y du centre, direction regardée, dessin]. L largeur, P profondeur ; toit : véranda fermée
+ * (n enseigne, f fond, e lettres) ; v : hauteur des claustras vitrés, bas : partie pleine ; par : [nombre, côté, couleur, replié] ;
+ * c ossature, t plateaux, ch chaises, rond tables rondes, sol plancher, fl bacs fleuris, bande store. terrasses3d.js les dessine.
+ */
+(typeof window === 'undefined' ? self : window).TERRASSES = [
+  // Quai de la Citadelle (septembre 2025)
+  [655773.6, 7104751.4, 127, { L: 6, P: 2.6, ch: '#3a3430', t: '#5a3d2c' }], // L'Abordage
+  [655783.6, 7104763.5, 127, { L: 7.4, P: 4.4, c: '#5b6268', v: 1.15, bas: 0.55, ch: '#4a4f54', fl: '#b8323a' }], // Grazie
+  [655789.4, 7104770.6, 127, { L: 6, P: 4.6, c: '#2c3034', v: 1.75, bas: 0.1, ch: '#3c4044', t: '#6d7276', par: [2, 2.6, '#23262a', 1] }], // Le Sweet
+  [655794.6, 7104777.4, 127, { L: 7, P: 3.4, ch: '#c69a5a', t: '#c9b08a', rond: 1 }], // chaises de rotin
+  [655819.4, 7104813.6, 127, { L: 6.6, P: 4.8, toit: '#dfe1e0', c: '#3c464d', n: 'LE PUZZLE', f: '#3c464d', e: '#f5f5f2' }],
+  [655826.4, 7104822.6, 127, { L: 7.2, P: 4.8, toit: '#dfe1e0', c: '#46545d', n: 'PORT ROYAL', f: '#46545d', e: '#eef0ee' }],
+  [655934.5, 7104960, 126, { L: 7.6, P: 5.2, sol: 'platelage', c: '#232323', v: 2.1, bas: 1.15, ch: '#2b2b2b', t: '#3a3a3a' }], // La Marie Jane
+  // Place Jean-Bart
+  [656184.1, 7104556.6, 275, { L: 21, P: 4.6, c: '#4a5156', v: 1.75, bas: 0.5, ch: '#2f3236', t: '#8a6a4a', par: [5, 3.9, '#b3202c'], fl: '#c8303a' }], // Le Grand Morien
+  [656189.6, 7104545.4, 186, { L: 13, P: 4.2, c: '#4a5156', v: 1.75, bas: 0.5, ch: '#2f3236', t: '#8a6a4a', par: [3, 3.9, '#b3202c'], fl: '#c8303a' }],
+  [656237.6, 7104545.2, 183, { L: 10, P: 4.8, c: '#33383c', v: 1.35, bas: 0.4, ch: '#33383c', par: [2, 4, '#a8242e'] }], // Food Guys
+  [656257.6, 7104545.4, 183, { L: 10.4, P: 5, c: '#33383c', v: 1.3, bas: 0.35, ch: ['#e6e6e2', '#33383c'], t: '#4a3a30', par: [2, 4.4, '#7d4a3c'], fl: 1 }], // Jef'rais
+  [656255.8, 7104526.4, 183, { L: 7.4, P: 5, ch: ['#eeeeea', '#8fae3a'], t: '#d9d8d2', par: [3, 3, '#b3202c', 1] }], // Jef'rais, sur la place
+  [656278.2, 7104542.2, 200, { L: 9.5, P: 5.6, ch: '#2f3a34', t: '#4a4f52', par: [2, 4.4, '#b3202c'] }], // Le Milord
+  [656171.4, 7104541, 97, { L: 9, P: 5, ch: '#2f3236', t: '#b48a55' }], // Pitaya
+  [656170.6, 7104551.4, 97, { L: 9, P: 5.6, ch: '#34507a', t: '#34507a', rond: 1 }], // Maison Vaucamps
+  [656174.4, 7104527, 97, { L: 7.6, P: 5.4, ch: '#8a2a2e', t: '#4a4f52', par: [2, 3.7, '#b3303a'] }], // La Civette
+  [656222, 7104461.4, 168, { L: 7, P: 2.4, ch: '#8a2a2e', t: '#4a3a34' }], // L'Éclipse
+  [656274.4, 7104468.2, 357, { L: 8.5, P: 2.2, ch: '#2f3236', t: '#5a4636' }], // Au Palais Jean Bart
+  // Parc de la Marine, au pied du centre commercial
+  [655922.6, 7104511.2, 198, { L: 14, P: 4.6, c: '#33383c', v: 1.5, bas: 0.5, ch: '#5a5f62', t: '#6d5a48' }], // Bohébon
+  [655937.8, 7104506.6, 198, { L: 11, P: 4.4, c: '#2c3034', v: 1.5, bas: 0.5, ch: '#2f3236', t: '#8a6a4a' }], // Point B
+  [655961.4, 7104497.6, 198, { L: 15, P: 4.8, c: '#33383c', v: 1.3, bas: 0.5, ch: '#e6e6e2', t: '#6d5a48', par: [4, 3, '#b9bcbc', 1], fl: 1 }], // IT Trattoria
+  [655992, 7104485, 198, { L: 10, P: 4.2, ch: '#2f3236', t: '#8a6a4a' }], // Crêpe Touch
+  // Digue de Mer
+  [656927.4, 7106134, 346, { L: 12, P: 5.8, c: '#33383c', v: 1.35, bas: 0.1, ch: '#33302e', t: '#a07a52', par: [3, 3.8, '#efeee9'] }], // La Patatière
+  [657420.1, 7106233.7, 348, { L: 5.8, P: 2.4, c: '#5b6268', v: 1.3, bas: 0.2, ch: '#33383c' }], // Marie Galette
+  [657430.4, 7106233.4, 348, { L: 10, P: 5.2, c: '#4a3226', v: 1.15, bas: 0.45, ch: '#3a2f2a', t: '#c9c6bd' }], // Un pied dans l'eau
+  [657454.6, 7106240.4, 348, { L: 4.6, P: 2.4, c: '#8f9aa0', v: 1.2, bas: 0.15, ch: '#2447b8', t: '#d9d8d2' }], // Beyrouth
+  [657470.8, 7106244.1, 348, { L: 9, P: 2.8, c: '#8f9aa0', v: 1.2, bas: 0.15, ch: '#33383c', par: [2, 2.6, '#9a2a2e', 1] }], // Tchin Tchin et La Paillotte
+  [657614.9, 7106273.5, 348, { L: 7, P: 4, c: '#7e8f9b', v: 1.1, bas: 0.1, ch: '#8a5a3a', t: '#c9b08a', fl: 1 }], // La Cocotte
+  [657622.2, 7106275, 348, { L: 6, P: 4.4, sol: 'platelage', c: '#33383c', v: 1.5, bas: 0.2, ch: '#33383c' }], // Face à la Mer
+  [657627.8, 7106276.2, 348, { L: 5.6, P: 4.4, sol: 'platelage', c: '#5b6a72', v: 1.3, bas: 0.15, ch: '#b48a55', t: '#5a4636', fl: 1 }], // Brasserie de la Plage
+  [657635.6, 7106274.4, 348, { L: 6.4, P: 5.4, toit: '#5b6268', c: '#59616a', n: 'COMME VOUS VOULEZ', f: '#59616a', e: '#f1f1ee', h: 2.7 }],
+  [657690.6, 7106282.4, 348, { L: 12, P: 3.8, c: '#8f9aa0', v: 0.95, bas: 0.05, ch: '#2c2f33', t: '#4a3a34' }], // Le Malouin
 ];
