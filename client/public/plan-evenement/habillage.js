@@ -23,6 +23,23 @@
   /** Façade vue au point X, Y (Lambert 93), à deux mètres près : { teinte, mat, pied, raies, fer } ; undefined ailleurs. */
   const vue = (X, Y) => ((typeof window === 'undefined' ? self : window).FACADES_RELEVEES || []).find((f) => Math.abs(f[0] - X) < 2 && Math.abs(f[1] - Y) < 2)?.[2];
 
+  const cleNom = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  /**
+   * Commerces d'OpenStreetMap complétés par ceux relevés en façade (commerces-releves.js) : couleurs vues sur photo, commerces absents
+   * de la carte. Un relevé reprend la place de son homonyme voisin ; à moins de quatre mètres, il remplace un autre nom.
+   */
+  const releves = (com, s) => {
+    const l = [...com], X0 = s.x - W / 2, Y1 = s.y + H / 2;
+    for (const [X, Y, n, g, c, t] of (typeof window === 'undefined' ? self : window).COMMERCES_RELEVES || []) {
+      const x = X - X0, y = Y1 - Y; if (x < -900 || x > W + 900 || y < -900 || y > H + 900) continue;
+      const k = cleNom(n), i = l.findIndex((o) => cleNom(o.n) === k && Math.hypot(o.x - x, o.y - y) < 40);
+      if (i >= 0) { l[i] = { ...l[i], c, ...(t ? { t } : {}) }; continue; }
+      const j = l.findIndex((o) => !o.c && Math.hypot(o.x - x, o.y - y) < 4), e = { x, y, n, g, c, ...(t ? { t } : {}) };
+      if (j >= 0) l[j] = e; else l.push(e);
+    }
+    return l;
+  };
+
   /**
    * Donne à chaque bâtiment ordinaire sa matière (mat), sa teinte, son genre de façade (st) et ses commerces (com), rangés sur le mur
    * qui donne sur la rue. Les bâtiments typés, les lieux connus et la digue de Malo gardent leur propre dessin.
@@ -50,9 +67,10 @@
         : b.h > 9 && a >= 1945 && a < 1965 ? 'recon'
         : b.h < 6.2 && (!a || a >= 1950) && (!lg || lg < 3) ? 'pavillon' : 'ville';
     }
-    if (!voi?.com?.length) return bats;
+    const boutiques = releves(voi?.com || [], s);
+    if (!boutiques.length) return bats;
     // Chaque commerce va au mur sur rue le plus proche de son point
-    for (const c of voi.com) {
+    for (const c of boutiques) {
       let meilleur = null;
       for (const b of bats) {
         if (b.mon || c.x < b.x0 - 9 || c.x > b.x1 + 9 || c.y < b.y0 - 9 || c.y > b.y1 + 9 || b.h < 2.6) continue;
@@ -67,7 +85,7 @@
           if (!meilleur || cout < meilleur.cout) meilleur = { cout, b, m: [mx, my], s: pr };
         }
       }
-      if (meilleur && meilleur.cout < 40) (meilleur.b.com ||= []).push({ n: c.n, g: c.g, m: meilleur.m, s: meilleur.s, ...(c.s ? { a: c.s } : {}) });
+      if (meilleur && meilleur.cout < 40) (meilleur.b.com ||= []).push({ n: c.n, g: c.g, m: meilleur.m, s: meilleur.s, ...(c.s ? { a: c.s } : {}), ...(c.c ? { c: c.c } : {}), ...(c.t ? { t: c.t } : {}) });
     }
     return bats;
   };
@@ -92,10 +110,10 @@
     b.cle = cle; b.cor = d;
     for (const k of ['teinte', 'mat', 'et']) if (d[k]) b[k] = d[k];
     if (d.st && !b.g && !b.digue) b.st = d.st;
-    if (b.digue && d.digue !== undefined) { b.digue.st = d.digue; delete b.digue.e; }
+    if (b.digue && d.digue !== undefined) { b.digue.st = d.digue; delete b.digue.e; delete b.digue.f; }
     const v = {}; for (const k of ['pied', 'raies', 'fer']) if (d[k] !== undefined) v[k] = d[k];
     if (Object.keys(v).length) b.vu = { ...b.vu, ...v };
-    if (d.coms) b.com = d.coms.map((c) => { const q = mur(b, c.x - s.x + W / 2, s.y + H / 2 - c.y); return q && { n: c.n, g: c.g, m: q.m, s: q.s, ...(c.a ? { a: c.a } : {}) }; }).filter(Boolean);
+    if (d.coms) b.com = d.coms.map((c) => { const q = mur(b, c.x - s.x + W / 2, s.y + H / 2 - c.y); const v = b.origine.com?.find((o) => o.n === c.n); return q && { n: c.n, g: c.g, m: q.m, s: q.s, ...(c.a ? { a: c.a } : {}), ...(v?.c ? { c: v.c } : {}), ...(v?.t ? { t: v.t } : {}) }; }).filter(Boolean);
     return b;
   };
   /** Applique toutes les corrections connues à une liste de bâtiments de la carte s. */

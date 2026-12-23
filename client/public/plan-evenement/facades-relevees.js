@@ -4,6 +4,10 @@
  * Une ligne ici l'emporte sur ce que dit l'IGN (habillage.js). C'est là qu'une maison se corrige.
  */
 (typeof window === 'undefined' ? self : window).FACADES_RELEVEES = [
+  // Université, avenue Maurice-Schumann : lames de bois gris-brun
+  [655579.3, 7104561.1, { teinte: '#7f7164', mat: 'bois' }],
+  [655536.3, 7104581, { teinte: '#7f7164', mat: 'bois' }],
+  [655561.2, 7104578.2, { teinte: '#7f7164', mat: 'bois' }],
   // Place Turenne et avenue Kléber
   [657527, 7105936, { teinte: '#8a5443', mat: 'brique', pied: 1, raies: 1, fer: 1 }], // banque au coin de l'avenue
   [657516, 7105962, { teinte: '#a87a66', mat: 'brique', pied: 1, fer: 1 }],

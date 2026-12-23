@@ -74,11 +74,13 @@ window.Edifices = (() => {
     { k: 'flandres-bleue', x: 657240, y: 7104603, ry: 0.604, r: [-36, -24, -74, -61], s: 3035, h: 10.2 },
     { k: 'compris', x: 655447, y: 7105778, ry: 0, r: [-6, 6, -9, 9], s: 92, h: 12.2 }, // portique du pont basculant Trystram, dessiné avec lui
     { k: 'laac', x: 656603.2, y: 7105767.3, ry: 0.2321, r: [-8, 8, -8, 8], s: 2296, h: 10.7 },
+    { k: 'voiles-legende', x: 655600, y: 7104600, ry: 0, r: [-4, 4, -9, 0], s: 207, h: 9 },
+    { k: 'mrei', x: 655575, y: 7104620, ry: 0, r: [-11, 0, -13, -3], s: 1626, h: 7.8 },
     { k: 'pole-marine', x: 655775, y: 7104380, ry: -0.3886, r: [-60, 10, -50, 10], s: 11278, h: 14 },
   ];
   /** Ouvrages dessinés à part et posés en un point : modèle, Lambert 93, orientation. */
   const OUVRAGES = [['pont-rosendael', 656890, 7104492, 0], ['pont-carnot', 656858, 7105216, 0], ['pont-furnes', 656555, 7103948, 0], ['pont-ghesquiere', 654097, 7103347, 0], ['pont-mole2', 655560, 7105474, 0], ['pont-trystram', 655472, 7105779, 0], ['pont-samaritaine', 655362, 7104545, 0], ['pont-universite', 655655, 7104720, 0], ['pont-pertuis', 655760, 7104708, 0], ['pont-texel', 656130, 7105348, 0], ['pont-bains', 656775, 7105662, 0],
-    ['passerelle', 656279, 7105991, 0], ['portail-malo', 657253.3, 7105827.3, 2.746], ['camping-licorne', 659240, 7106440, 0]];
+    ['passerelle', 656279, 7105991, 0], ['portail-malo', 657253.3, 7105827.3, 2.746], ['camping-licorne', 659240, 7106440, 0], ['steles', 655948.3, 7104468.2, 0]];
   /** Garde-corps des ponts vus sur photo : Lambert 93, rayon, couleur ; 0 quand monuments3d-ponts.js dessine les poutres et les garde-corps ; -1 : pont à ne pas dessiner. Un 1 final garde le pont au niveau du sol. */
   const PONTS = [
     [655787, 7103986, 14, '#b9bcb8', 1], [655878, 7103994, 9, '#b9bcb8', 1], // quai de Mardyck, au niveau du pont de l'Europe
@@ -147,6 +149,16 @@ window.Edifices = (() => {
         b.teinte = VILLAS[b.digue.st];
       }
       for (const [X, Y, st, e] of MAISONS) { const b = bats.find((o) => o.digue && dans(px(X), py(Y), o.p[0])); if (b && st < 0) { delete b.digue; b.teinte = '#3a3738'; } else if (b) { Object.assign(b.digue, { st, e }); b.teinte = VILLAS[st]; } } // -1 : corps arrière du Merveilleux, sous sa toiture noire
+      // Maisons, commerces et vérandas relevés un à un (releves-digue.js)
+      if (digue.length) for (const [X, Y, f] of window.DIGUE_RELEVEE || []) {
+        const x = px(X), y = py(Y); if (x < -900 || x > 1600 || y < -900 || y > 1500) continue;
+        const b = bats.find((o) => !o.mon && Math.abs((o.x0 + o.x1) / 2 - x) < 0.8 && Math.abs((o.y0 + o.y1) / 2 - y) < 0.8) || bats.find((o) => !o.mon && dans(x, y, o.p[0]));
+        if (!b) continue;
+        if (!b.digue) { let d = 45, v = null; for (const r of digue) for (const p of b.p[0]) { const [e, q] = proche(p[0], p[1], r.p); if (e < d && e > 0.5) { d = e; v = [(q[0] - p[0]) / e, (q[1] - p[1]) / e]; } } if (!v) continue; b.digue = { v, st: 6, n: 1 }; }
+        delete b.digue.e; b.digue.f = f;
+        const m = /^(?:(brique|carreaux):)?(#\w+)$/.exec(f.b); b.teinte = m[2]; b.mat = m[1] === 'brique' ? 'brique' : 'enduit';
+        if (f.k) b.h = Math.max(b.h, 3.2);
+      }
     }
     // Stade Tribut : la tribune ouest est à ciel ouvert
     if (nommee(/^Stade Marcel Tribut$/)) for (const b of bats) if (b.g === 'tribune' && b.terrain) { const t = b.terrain, i = t.slice(1).map((p, k) => [(p[0] + t[k][0]) / 2, (p[1] + t[k][1]) / 2]).sort((p, q) => p[0] - q[0])[0]; b.nu = i; }

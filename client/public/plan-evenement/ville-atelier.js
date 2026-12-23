@@ -1,7 +1,7 @@
 // Prépare un quartier voisin à l'écart de la page, pour que la vue 3D reste fluide pendant le calcul.
 // Un quartier préparé est gardé sur le poste : trois secondes de calcul la première fois, une lecture ensuite.
 self.window = self;
-const FICHIERS = ['toits3d.js', 'edifices.js', 'tunnels.js', 'lieux.js', 'voirie.js', 'facades-relevees.js', 'habillage.js'];
+const FICHIERS = ['toits3d.js', 'edifices.js', 'tunnels.js', 'lieux.js', 'voirie.js', 'facades-relevees.js', 'releves-digue.js', 'commerces-releves.js', 'habillage.js'];
 importScripts(...FICHIERS);
 
 const JOUR = 86400000, MAX = 240;

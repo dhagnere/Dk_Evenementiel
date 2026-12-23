@@ -32,10 +32,10 @@ window.Facades3D = (() => {
   const MOTIF = { mode: 1, bouche: 2, table: 2, service: 3, pharmacie: 0, fleurs: 0, hotel: 3, bazar: 0, vide: 3 };
   /**
    * Devanture entre s0 et s1, au pied d'un mur : vitrine, porte, bandeau et enseigne. r0 : retrait sous une arcade.
-   * q : { n nom, g genre } ; sans genre, un local commercial dont on ne sait pas l'occupant.
+   * q : { n nom, g genre, c couleurs relevées [boiserie, enseigne, lettres], t toile du store } ; sans genre, un local commercial dont on ne sait pas l'occupant.
    */
   const devanture = (c, s0, s1, rez, q, n, { r0 = 0, marge = 0.12, t } = {}) => {
-    const { Q, V, F, at } = c, l = DEVANTURES[q.g] || DEVANTURES.service, [bois, fond, encre] = l[Math.floor(hasard(n, 3) * l.length)], B = rgb(bois), w0 = s0 + marge, w1 = s1 - marge, w = w1 - w0, o = r0 || 0.03, b0 = 0.42, b1 = Math.min(2.6, rez - 0.75);
+    const { Q, V, F, at } = c, l = DEVANTURES[q.g] || DEVANTURES.service, [bois, fond, encre] = q.c || l[Math.floor(hasard(n, 3) * l.length)], B = rgb(bois), w0 = s0 + marge, w1 = s1 - marge, w = w1 - w0, o = r0 || 0.03, b0 = 0.42, b1 = Math.min(2.6, rez - 0.75);
     if (!r0) Q(s0, s1, 0, rez, 0, F.pied, t);
     V(w0, w1, 0, rez - 0.05, o - 0.02, o, B);
     const porte = w > 2.6 ? (hasard(n, 5) < 0.5 ? w0 + 0.12 : w1 - 1.12) : null, pans = porte === null ? [[w0 + 0.1, w1 - 0.1]] : [[w0 + 0.12, porte - 0.08], [porte + 1.08, w1 - 0.12]].filter(([a, b]) => b - a > 0.4);
@@ -55,8 +55,8 @@ window.Facades3D = (() => {
       c.pose((w0 + w1) / 2, (k) => k.plane(lw, h, O.sign(q.n.toUpperCase(), fond, encre, px, 64), 0, (y0 + y1) / 2, o + 0.14));
     }
     if (q.g === 'pharmacie') c.pose(w1 - 0.1, (k) => { const v = O.m('#1f9a55', { emi: '#25c56b', emissiveIntensity: 1.1 }); k.box(0.06, 0.8, 0.26, v, 0, rez + 0.2, 0.62); k.box(0.06, 0.26, 0.8, v, 0, rez + 0.2, 0.62); });
-    else if (!r0 && /bouche|table|mode|fleurs/.test(q.g || '') && hasard(n, 7) < 0.34 && w > 2) {
-      const T = rgb([fond, '#7d1a1e', '#33564a', '#c9c2b2'][Math.floor(hasard(n, 8) * 4)]);
+    else if (!r0 && w > 2 && (q.c ? q.t : /bouche|table|mode|fleurs/.test(q.g || '') && hasard(n, 7) < 0.34)) {
+      const T = rgb(q.t || [fond, '#7d1a1e', '#33564a', '#c9c2b2'][Math.floor(hasard(n, 8) * 4)]);
       F.cad.q(at(w0, 2.35, 1.2), at(w1, 2.35, 1.2), at(w1, y0 + 0.06, 0.12), at(w0, y0 + 0.06, 0.12), T); V(w0, w1, 2.16, 2.36, 1.17, 1.2, T);
     }
   };
