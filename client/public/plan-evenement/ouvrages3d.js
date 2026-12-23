@@ -103,7 +103,7 @@ window.Ouvrages3D = (() => {
           // Entre la mer et un bassin à niveau constant, une porte d'écluse retient l'eau
           if (g && d && env.mer && !laisse && env.mer.ds(m[0] + no[0] * 10, m[1] + no[1] * 10) < 0 !== env.mer.ds(m[0] - no[0] * 10, m[1] - no[1] * 10) < 0) for (const z of [-0.4, 0.4]) { const at = (p, y) => P(p[0] + no[0] * z, p[1] + no[1] * z, y); F.q(at(a, env.mer.BASSE - 1.5), at(b, env.mer.BASSE - 1.5), at(b, 0.2), at(a, 0.2), SOMBRE); }
           if (g === d || (laisse && (vu.hydro(m[0] + no[0] * 1.2, m[1] + no[1] * 1.2) || vu.hydro(m[0] - no[0] * 1.2, m[1] - no[1] * 1.2)))) continue;
-          const libre = env.mer && Math.min(env.mer.ds(m[0] + no[0] * 7, m[1] + no[1] * 7), env.mer.ds(m[0] - no[0] * 7, m[1] - no[1] * 7)) < -1, bas = libre ? env.mer.BASSE - 1.5 : FOND, e = g ? 1 : -1, dec = (p, o, y) => P(p[0] + no[0] * e * o, p[1] + no[1] * e * o, y), quai = laisse || libre || vu.quai(...m), voie = vu.voie(...m);
+          const libre = env.mer && Math.min(env.mer.ds(m[0] + no[0] * 7, m[1] + no[1] * 7), env.mer.ds(m[0] - no[0] * 7, m[1] - no[1] * 7)) < -1, bas = libre ? env.mer.BASSE - 1.5 : FOND, e = g ? 1 : -1, dec = (p, o, y) => P(p[0] + no[0] * e * o, p[1] + no[1] * e * o, y), longe = (s) => [4, 8, 12, 16].some((o) => vu.quai(m[0] + u[0] * s * o, m[1] + u[1] * s * o)), quai = laisse || libre || vu.quai(...m) || (longe(1) && longe(-1)), voie = vu.voie(...m);
           if (quai || voie) {
             F.q(dec(a, 0, bas), dec(b, 0, bas), dec(b, 0, 0.02), dec(a, 0, 0.02), voie && !quai ? BETON : PIERRE);
             if (voie) continue;
