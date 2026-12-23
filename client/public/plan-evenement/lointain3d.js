@@ -85,7 +85,9 @@ window.Lointain3D = (() => {
             const d = [(q[0] - p[0]) / l0, (q[1] - p[1]) / l0], no = [-d[1], d[0]], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
             const mitoyen = voisins.length && [0.2, 0.5, 0.8].filter((k) => { const x = p[0] + d[0] * l0 * k + no[0] * 0.7, y = p[1] + d[1] * l0 * k + no[1] * 0.7; return voisins.some((o) => x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1 && OU.dans(x, y, o.p[0])); }).length > 1;
             const bas = Math.min(H(p), H(q)), n = etages(b, bas), u = Math.max(1, Math.round(l0 / travee(b))) / 2, D = (b.id * 13 + i * 7 + ri * 3) % 400; // décalage entier : même dessin, autres fenêtres allumées
-            if (nu || mitoyen || l0 < 1.7) w.q(P(...p, 0), P(...q, 0), P(...q, bas), P(...p, bas), t, UNI);
+            if (b.rel?.m && !b.cor?.teinte) { // couches relevées : mêmes hauteurs et mêmes teintes que de près
+              for (const [k, c, y0, y1] of ED.couches(b.rel)) { if (y0 >= bas) break; const z = Math.min(y1, bas); w.q(P(...p, y0), P(...q, y0), P(...q, z), P(...p, z), k === 'vitre' ? VITRE : ED.rgb(c.split(',')[0]).map((v, j) => v * (k === 'brique' ? BRIQUE : CREPI)[j]), UNI); }
+            } else if (nu || mitoyen || l0 < 1.7) w.q(P(...p, 0), P(...q, 0), P(...q, bas), P(...p, bas), t, UNI);
             else w.q(P(...p, 0), P(...q, 0), P(...q, bas), P(...p, bas), t, [[D, 0], [D + u, 0], [D + u, n / 2], [D, n / 2]]);
             // Pignon : le triangle au-dessus de l'égout, d'un bord au faîtage puis à l'autre bord
             if (r.n) {

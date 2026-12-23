@@ -13,8 +13,8 @@ window.Edifices3D = (() => {
   /** Couleur des murs, de près comme de loin. */
   const MURS = { eglise: '#b9a27e', chapelle: '#b7906f', culte: '#e6dfcf', beffroi: '#9a7a5a', tour: '#a5885f', chateau: '#cbb893', gymnase: '#c9ced1', piscine: '#dfe6e8', ecole: '#c98d6a', pompiers: '#d2cdc2', public: '#cbbb9a', service: '#c4b9a4', sante: '#d6d8d4', prison: '#bdb9ae', hangar: '#aab2b7', serre: '#cfe0dc', silo: '#c9ccc9', moulin: '#d8cbb0' };
   const ACCENT = ['#1d5fa0', '#b8321f', '#1f7a5a', '#d08a12', '#5a4a8f'];
-  const murDe = (b, k = 1) => (b.cor?.teinte ? rgb(b.cor.teinte).map((v) => v * k) : MURS[b.g] ? rgb(MURS[b.g]).map((v) => v * k) : null);
-  const accent = (b) => ACCENT[(b.site ?? Math.round(b.x0 * 3 + b.y0 * 7 + 1e4)) % ACCENT.length];
+  const murDe = (b, k = 1) => (b.cor?.teinte || b.rel?.t ? rgb(b.cor?.teinte || b.rel.t).map((v) => v * k) : MURS[b.g] ? rgb(MURS[b.g]).map((v) => v * k) : null);
+  const accent = (b) => b.rel?.po || ACCENT[(b.site ?? Math.round(b.x0 * 3 + b.y0 * 7 + 1e4)) % ACCENT.length];
   /** Sans rapport avec un logement : jamais de rangées de fenêtres au loin. */
   const AVEUGLE = /^(eglise|chapelle|culte|beffroi|tour|gymnase|hangar|serre|silo|moulin|piscine|prison)$/;
   const propre = (b) => b.g && b.g !== 'tribune' && b.g !== 'eglise' && !(b.g === 'tour' && /Tour/.test(b.n || '')) && !(b.g === 'hangar' && b.h > 0 && b.s < 60);
@@ -40,8 +40,60 @@ window.Edifices3D = (() => {
     return (b.entree = best);
   };
 
+  /** Couches d'un mur relevé (releves-equipements.js) : [matière, couleur, bas, haut], de bas en haut. */
+  const couches = (f) => f.couches || Object.defineProperty(f, 'couches', { value: (() => { let y = 0; return f.m.split('|').map((q) => { const [, k, c, h] = /^(\w+):(\S+)(?: ([\d.]+))?$/.exec(q), y0 = y; y += h ? +h : 99; return [k, c, y0, y]; }); })() }).couches;
+  const hasard = (n) => { const v = Math.sin(n * 127.1 + 11.7) * 43758.5453; return v - Math.floor(v); };
+  /** Mur relevé sur photo : couches de matières, fenêtres percées, poteaux et bandeau de toit. */
+  const relevee = (b, c) => {
+    const { L, at, profil, V, creux, verre, vois, F, Q } = c, f = b.rel, pr = profil(0, L), hm = Math.min(...pr.map((q) => q[1])), ux = 1 / 1.76, cache = vois(L / 2) && vois(L * 0.15) && vois(L * 0.85), SO = rgb(SOMBRE);
+    const FA = { brique: F.mur, crepi: F.crep || F.cad, beton: F.crep || F.cad, tole: F.bar }, l = couches(f);
+    /** Pan de y0 au toit, ou à y1 s'il s'arrête avant. */
+    const pan = (y0, y1, Fa, k) => { if (y1 <= hm) return Q(0, L, y0, y1, 0, Fa, k); for (let i = 1; i < pr.length; i++) { const [a, u] = pr[i - 1], [z, v] = pr[i], g = Math.min(y1, u), d = Math.min(y1, v); if (Math.max(g, d) > y0) Fa.q(at(a, y0), at(z, y0), at(z, Math.max(y0, d)), at(a, Math.max(y0, g)), k, [[a * ux, y0 * ux], [z * ux, y0 * ux], [z * ux, Math.max(y0, d) * ux], [a * ux, Math.max(y0, g) * ux]]); } };
+    let plein = l.find((q) => !/vitre|fresque/.test(q[0])) || l[0];
+    const jours = (y0, y1) => l.every((q) => q[2] >= y1 - 0.05 || q[3] <= y0 + 0.05 || !/vitre|fresque/.test(q[0]));
+    // Fenêtres percées : la place est réservée avant de monter les couches
+    const fe = [];
+    if (f.f && !cache && L > 2) { const [y, h, w, pas, k] = f.f.split(' '), n = Math.max(1, Math.floor((L + 0.4) / +pas)), e = L / n, W = Math.min(+w, e - 0.5); if (W > 0.4) for (let q = 0; q < 8; q++) { const a = +y + q * (f.et || 99); if (a + +h > hm - 0.25) break; if (jours(a, a + +h)) fe.push([a, a + +h, n, e, W, rgb(k)]); } }
+    const porte = b.entree && f.e && Math.hypot(c.mx - b.entree.x, c.my - b.entree.y) < 0.2;
+    for (const [k, coul, y0, y1] of l) {
+      if (y0 >= Math.max(...pr.map((q) => q[1])) - 0.02) break;
+      const h1 = Math.min(y1, 60), baie = k === 'vitre' && !cache && L > 1.6 && y1 < hm - 0.15;
+      if (k === 'fresque' && !cache && y1 < hm) {
+        const C = coul.split(',').map(rgb), n = Math.max(2, Math.round(L / 1.1)), g = Math.round(c.mx * 3 + c.my * 7);
+        pan(y0, y1, F.cad, C[0]);
+        for (let i = 0; i < n; i++) { const a = (L * i) / n, z = Math.min(L, a + (L / n) * (0.7 + hasard(g + i) * 0.9)), u = y0 + (y1 - y0) * hasard(g + i * 3) * 0.5, v = y0 + (y1 - y0) * (0.55 + hasard(g + i * 5) * 0.45), t = C[Math.floor(hasard(g + i * 11) * C.length)]; F.cad.q(at(a, u, 0.02), at(z, y0 + (v - y0) * hasard(g + i * 13) * 0.6, 0.02), at(z - (z - a) * 0.3 * hasard(g + i), v, 0.02), at(a + (z - a) * 0.25, v, 0.02), t); }
+        continue;
+      }
+      if (baie) { const t = rgb(coul), n = Math.max(1, Math.round(L / 1.6)); creux(0.1, L - 0.1, y0, y1, -0.12, t); Q(0, 0.1, y0, y1, 0, F.cad, t); Q(L - 0.1, L, y0, y1, 0, F.cad, t); verre(0.1, L - 0.1, y0, y1, -0.12); for (let i = 1; i < n; i++) { const s = 0.1 + ((L - 0.2) * i) / n; V(s - 0.04, s + 0.04, y0, y1, -0.12, -0.02, t); } if (y1 - y0 > 2) for (let y = y0 + 1.5; y < y1 - 0.4; y += 1.5) Q(0.1, L - 0.1, y - 0.03, y + 0.03, -0.06, F.cad, t); continue; }
+      const q = /vitre|fresque/.test(k) ? plein : [k, coul], t = rgb(q[1]), Fa = FA[q[0]] || F.cad; plein = q;
+      // Le mur, percé de ses fenêtres
+      const tr = fe.filter((w) => w[0] >= y0 - 0.02 && w[1] <= h1 + 0.02), au = (a, z) => pan(a, z, Fa, t);
+      if (tr.length) {
+        let y = y0;
+        for (const [a, z, n, e, W, ca] of tr) {
+          if (a > y) au(y, a);
+          for (let i = 0; i < n; i++) { const m0 = i * e + (e - W) / 2, m1 = m0 + W; if (vois(i * e + e / 2) || (porte && a < 3 && Math.abs(i * e + e / 2 - L / 2) < Math.min(6, L * 0.5) / 2 + W / 2)) { Q(i * e, (i + 1) * e, a, z, 0, Fa, t); continue; } Q(i * e, m0, a, z, 0, Fa, t); Q(m1, (i + 1) * e, a, z, 0, Fa, t); creux(m0, m1, a, z, -0.14, ca); verre(m0, m1, a, z, -0.14); const j = Math.max(1, Math.round(W / 1.1)); for (let u = 0; u <= j; u++) { const s = m0 + ((W - 0.07) * u) / j; Q(s, s + 0.07, a, z, -0.1, F.cad, ca); } Q(m0, m1, z - 0.07, z, -0.1, F.cad, ca); Q(m0, m1, a, a + 0.07, -0.1, F.cad, ca); if (z - a > 2.6) for (let v = a + 1.4; v < z - 0.5; v += 1.4) Q(m0, m1, v, v + 0.07, -0.1, F.cad, ca); }
+          y = z;
+        }
+        if (h1 > y) au(y, h1);
+      } else au(y0, h1);
+      if (cache || L < 1.2) continue;
+      const y2 = Math.min(h1, hm), S = t.map((v) => v * 0.62), H = t.map((v) => Math.min(1, v * 1.16));
+      const libre = (a, z) => !tr.some((w) => a < w[1] && z > w[0]);
+      if (q[0] === 'lames') for (let y = y0 + 0.4; y < y2 - 0.1; y += 0.4) { if (libre(y, y + 0.05)) Q(0, L, y, y + 0.045, 0.012, F.cad, S); }
+      if (q[0] === 'panneau' || q[0] === 'beton') { for (let y = y0 + 1.5; y < y2 - 0.3; y += 1.5) if (libre(y, y + 0.03)) Q(0, L, y, y + 0.03, 0.012, F.cad, S); if (q[0] === 'panneau' && !tr.length) for (let s = 3; s < L - 0.4; s += 3) Q(s, s + 0.03, y0, y2, 0.012, F.cad, S); }
+      if (q[0] === 'bois' && !tr.length) for (let s = 0.22; s < L - 0.1; s += 0.44) Q(s, s + 0.05, y0, y2, 0.012, F.cad, S);
+      if (q[0] === 'plis') { const n = Math.max(1, Math.round(L / 3)), e = L / n; for (let i = 0; i < n; i++) { const a = i * e; F.cad.q(at(a, y0, 0.03), at(a + e / 2, y0, 0.45), at(a + e / 2, y2, 0.45), at(a, y2, 0.03), H); F.cad.q(at(a + e / 2, y0, 0.45), at(a + e, y0, 0.03), at(a + e, y2, 0.03), at(a + e / 2, y2, 0.45), t.map((v) => v * 0.8)); } }
+    }
+    if (cache) return true;
+    if (f.pt && L > 2) { const [k, pas, w] = f.pt.split(' '), n = Math.max(1, Math.round(L / +pas)), t = rgb(k), W = +w / 2; for (let i = 0; i <= n; i++) { const s = Math.max(W, Math.min(L - W, (L * i) / n)); if (!vois(s) && !(porte && Math.abs(s - L / 2) < 3)) V(s - W, s + W, 0, Math.min(...profil(Math.max(0, s - W), Math.min(L, s + W)).map((q) => q[1])), 0, 0.1, t); } }
+    const t = rgb(f.co || '#8d8f8c'); for (let i = 1; i < pr.length; i++) { const [a, u] = pr[i - 1], [z, v] = pr[i]; if (Math.abs(v - u) > (z - a) * 4) continue; F.cad.q(at(a, u - 0.35, 0.14), at(z, v - 0.35, 0.14), at(z, v + 0.06, 0.14), at(a, u + 0.06, 0.14), t); F.cad.q(at(a, u + 0.06, 0.14), at(z, v + 0.06, 0.14), at(z, v + 0.06, -0.1), at(a, u + 0.06, -0.1), t); F.cad.q(at(a, u - 0.35, 0), at(z, v - 0.35, 0), at(z, v - 0.35, 0.14), at(a, u - 0.35, 0.14), SO); }
+    return true;
+  };
+
   /** Façade d'un bâtiment typé, un pan de mur à la fois. Rend vrai quand le mur est dessiné. */
   const facade = (b, c) => {
+    if (b.rel?.m && !b.cor?.teinte) return relevee(b, c);
     if (!propre(b) && !b.verre) return false;
     const { L, at, profil, V, creux, verre, vois, F, Q } = c, t = murDe(b) || rgb('#cccccc'), BL = rgb(BLANC), PR = rgb(PIERRE), ux = 1 / 1.76;
     const pr = profil(0, L), hm = Math.min(...pr.map((q) => q[1])), porte = b.entree && Math.hypot(c.mx - b.entree.x, c.my - b.entree.y) < 0.2;
@@ -190,7 +242,7 @@ window.Edifices3D = (() => {
   const drapeau = (k, x, y, c) => { k.cyl(0.035, 3.4, m('#d9dde0', { metalness: 0.6, roughness: 0.4 }), x, y + 1.5, 0.75, 'y').rotation.x = 0.45; c.forEach((q, i) => k.box(0.42, 0.85, 0.02, m(q), x + 0.24 + i * 0.42, y + 2.45, 1.32)); };
   /** Porche, porte, nom et drapeaux sur la façade d'entrée. Repère : z vers la rue, x le long du mur. */
   const porche = (k, b, haut) => {
-    const L = b.entree.L, g = b.g, n = (b.nom || ENSEIGNE[g] || '').toUpperCase();
+    const L = b.entree.L, g = b.g, rel = b.rel?.m && b.rel, n = rel ? rel.e?.[0] || '' : (b.nom || ENSEIGNE[g] || '').toUpperCase();
     const verre = m('#26343d', { roughness: 0.1, metalness: 0.5, emi: '#ffd9a0', emissiveIntensity: 1.2 }), pi = m(PIERRE, { roughness: 0.9 }), bl = m(BLANC, { roughness: 0.6 });
     const enseigne = (y, fond, c, w = Math.min(L * 0.8, 2 + n.length * 0.42), h = 0.62) => n && k.plane(w, h, sign(n, fond, c, Math.min(2048, Math.round((w / h) * 96)), 96), 0, y, 0.2);
     if (g === 'eglise' || g === 'chapelle' || g === 'culte') {
@@ -200,7 +252,7 @@ window.Edifices3D = (() => {
       if (g === 'eglise' && haut > h + 5) { const r = Math.min(2.1, L * 0.16, (haut - h) * 0.26), y = h + 1.6 + r; k.add(new X.CircleGeometry(r, 28), vitrail(), 0, y, 0.14); k.add(new X.TorusGeometry(r, 0.18, 6, 28), pi, 0, y, 0.14); k.add(new X.TorusGeometry(r * 0.4, 0.08, 5, 20), pi, 0, y, 0.16); for (let i = 0; i < 6; i++) k.box(0.09, r * 2, 0.08, pi, 0, y, 0.16, 0, 0, (i * PI) / 6); }
       return;
     }
-    if (g === 'gymnase' || g === 'piscine' || g === 'hangar') { if (g === 'hangar') return; const w = Math.min(6, L * 0.5), c = m(accent(b), { roughness: 0.5 }); k.box(w, 2.5, 0.12, verre, 0, 1.25, 0.06); for (let i = 0; i <= 4; i++) k.box(0.08, 2.5, 0.1, bl, -w / 2 + (w * i) / 4, 1.25, 0.12); k.box(w + 1.2, 0.3, 2.4, c, 0, 2.85, 1.2); for (const v of [-1, 1]) k.cyl(0.08, 2.7, bl, v * (w / 2 + 0.3), 1.35, 2.2); if (haut > 4.4) enseigne(Math.min(haut - 0.8, 3.75), accent(b), '#fff'); return; }
+    if (g === 'gymnase' || g === 'piscine' || g === 'hangar') { if (g === 'hangar') return; const w = Math.min(6, L * 0.5), c = m(accent(b), { roughness: 0.5 }); k.box(w, 2.5, 0.12, verre, 0, 1.25, 0.06); for (let i = 0; i <= 4; i++) k.box(0.08, 2.5, 0.1, bl, -w / 2 + (w * i) / 4, 1.25, 0.12); k.box(w + 1.2, 0.3, 2.4, c, 0, 2.85, 1.2); for (const v of [-1, 1]) k.cyl(0.08, 2.7, bl, v * (w / 2 + 0.3), 1.35, 2.2); if (rel?.e && haut > 3.6) enseigne(Math.min(haut - 0.75, 3.75), rel.e[1], rel.e[2]); else if (!rel && haut > 4.4) enseigne(Math.min(haut - 0.8, 3.75), accent(b), '#fff'); if (/^Mairie/.test(b.k || '') && haut > 5.4) { drapeau(k, -w / 2 - 1.4, Math.min(haut - 2.6, 3.6), ['#1d4f9c', '#ffffff', '#d3151c']); drapeau(k, w / 2 + 1.2, Math.min(haut - 2.6, 3.6), ['#1d3f9c', '#1d3f9c', '#1d3f9c']); } return; }
     if (g === 'beffroi' || g === 'tour' || g === 'prison') { k.box(2, 3, 0.2, pi, 0, 1.5, 0.05); k.box(1.4, 2.5, 0.2, m('#4a3020'), 0, 1.25, 0.12); return; }
     if (g === 'serre' || g === 'silo' || g === 'moulin') return;
     const pub = g === 'public' || g === 'chateau', w = pub ? 2.4 : 3.2, h = Math.min(3, haut - 0.8);
@@ -311,5 +363,5 @@ window.Edifices3D = (() => {
 
   /** Tôle nervurée, multipliée par la couleur du mur. */
   const bardage = () => texture('bardage', 128, 32, (g) => { for (let i = 0; i < 8; i++) { const q = g.createLinearGradient(i * 16, 0, i * 16 + 16, 0); q.addColorStop(0, '#c9c9c9'); q.addColorStop(0.2, '#ffffff'); q.addColorStop(0.75, '#efefef'); q.addColorStop(1, '#a8a8a8'); g.fillStyle = q; g.fillRect(i * 16, 0, 16, 32); } }, 1);
-  return { facade, volumes, enceintes, entree, murDe, bardage, AVEUGLE };
+  return { facade, volumes, enceintes, entree, murDe, bardage, couches, rgb, AVEUGLE };
 })();
