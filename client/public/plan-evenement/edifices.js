@@ -149,12 +149,13 @@ window.Edifices = (() => {
         b.teinte = VILLAS[b.digue.st];
       }
       for (const [X, Y, st, e] of MAISONS) { const b = bats.find((o) => o.digue && dans(px(X), py(Y), o.p[0])); if (b && st < 0) { delete b.digue; b.teinte = '#3a3738'; } else if (b) { Object.assign(b.digue, { st, e }); b.teinte = VILLAS[st]; } } // -1 : corps arrière du Merveilleux, sous sa toiture noire
-      // Maisons, commerces et vérandas relevés un à un (releves-digue.js)
-      if (digue.length) for (const [X, Y, f] of window.DIGUE_RELEVEE || []) {
+      // Maisons, commerces et vérandas relevés un à un (releves-digue.js, releves-ville.js)
+      for (const [X, Y, f] of [...(digue.length ? window.DIGUE_RELEVEE || [] : []), ...(window.FACADES_VILLE || [])]) {
         const x = px(X), y = py(Y); if (x < -900 || x > 1600 || y < -900 || y > 1500) continue;
         const b = bats.find((o) => !o.mon && Math.abs((o.x0 + o.x1) / 2 - x) < 0.8 && Math.abs((o.y0 + o.y1) / 2 - y) < 0.8) || bats.find((o) => !o.mon && dans(x, y, o.p[0]));
         if (!b) continue;
-        if (!b.digue) { let d = 45, v = null; for (const r of digue) for (const p of b.p[0]) { const [e, q] = proche(p[0], p[1], r.p); if (e < d && e > 0.5) { d = e; v = [(q[0] - p[0]) / e, (q[1] - p[1]) / e]; } } if (!v) continue; b.digue = { v, st: 6, n: 1 }; }
+        if (f.dir !== undefined) b.digue = { v: [Math.sin((f.dir * Math.PI) / 180), -Math.cos((f.dir * Math.PI) / 180)], st: 6, n: 1 };
+        else if (!b.digue) { let d = 45, v = null; for (const r of digue) for (const p of b.p[0]) { const [e, q] = proche(p[0], p[1], r.p); if (e < d && e > 0.5) { d = e; v = [(q[0] - p[0]) / e, (q[1] - p[1]) / e]; } } if (!v) continue; b.digue = { v, st: 6, n: 1 }; }
         delete b.digue.e; b.digue.f = f;
         const m = /^(?:(brique|carreaux):)?(#\w+)$/.exec(f.b); b.teinte = m[2]; b.mat = m[1] === 'brique' ? 'brique' : 'enduit';
         if (f.k) b.h = Math.max(3.2, Math.min(b.h, 4)); else if (f.plat > 1) b.h = f.plat;
