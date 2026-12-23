@@ -179,9 +179,11 @@ window.LieuxIGN = (() => {
           if (t < 0 || t > 1 || s < 0 || s > 1) continue;
           const x = A[0] + u[0] * t, y = A[1] + u[1] * t, zh = A[2] > -90 && B[2] > -90 ? A[2] + (B[2] - A[2]) * t : NaN, zb = C[2] > -90 && E[2] > -90 ? C[2] + (E[2] - C[2]) * s : NaN;
           if (Math.min(Math.hypot(x - p[0][0], y - p[0][1]), Math.hypot(x - p[p.length - 1][0], y - p[p.length - 1][1])) < 0.6 || zh - zb < 2.5) continue;
+          // Sol des environs : altitude des rues entre 40 et 130 m, connue partout ; à défaut, celle du LiDAR
           const autour = [];
-          for (let a = 0; a < 16; a++) for (const R of [45, 80]) { const q = [x + Math.cos((a * Math.PI) / 8) * R, y + Math.sin((a * Math.PI) / 8) * R], z = alt(...q); if (z > -90 && !mouille(...q)) autour.push(z); }
-          const sol = autour.length > 9 ? autour.sort((q, w) => q - w)[autour.length >> 1] : NaN, monte = zh - sol, creux = sol - (Number.isNaN(zb) ? alt(x, y) : zb);
+          for (const r of dessous) { if (r === d || r.b[0] > x + 130 || r.b[2] < x - 130 || r.b[1] > y + 130 || r.b[3] < y - 130) continue; for (const q of r.p) { const e = Math.hypot(q[0] - x, q[1] - y); if (e > 40 && e < 130 && q[2] > -90) autour.push(q[2]); } }
+          if (autour.length < 6) for (let a = 0; a < 16; a++) for (const R of [45, 80]) { const q = [x + Math.cos((a * Math.PI) / 8) * R, y + Math.sin((a * Math.PI) / 8) * R], z = alt(...q); if (z > -90 && !mouille(...q)) autour.push(z); }
+          const sol = autour.length > 5 ? autour.sort((q, w) => q - w)[autour.length >> 1] : NaN, monte = zh - sol, creux = sol - (Number.isNaN(zb) ? alt(x, y) : zb);
           if (!fer && !petit && creux > 2.2 && creux > monte) plonge.push({ x, y, e: (Math.hypot(...u) * Math.hypot(...v)) / Math.abs(k), l: f.properties.largeur_de_chaussee || 4, f });
           else f.properties.haut = 1;
         }
@@ -304,6 +306,7 @@ window.LieuxIGN = (() => {
     const voi = await window.Voirie?.relever(s, L, q, LARGEUR);
     window.Habillage?.vetir(q.b, voi, q, s);
     window.Habillage?.jardins(q, voi, s);
+    q.descentes = window.Tunnels?.descentes(s.x - W / 2, s.y + H / 2, L) || []; // au-delà du cadre détaillé aussi
     if (window.Habillage) { await window.Habillage.lireCorrections(); window.Habillage.corrigerTous(q.b, s); }
     // Les bâtiments de la carte reçoivent la nature et le nom trouvés dans les couches détaillées
     for (const r of G.b) { const o = q.b.find((e) => meme(r, e)); if (o) for (const c of ['n', 'u', 'g', 's', 'k', 'kd', 'nom', 'tour', 'vers', 'site', 'mon', 'terrain', 'nu', 'teinte', 'digue', 'et', 'lg', 'mm', 'mt', 'an', 'mat', 'st', 'com', 'vu', 'cor', 'cle', 'origine']) if (o[c] !== undefined) r[c] ??= o[c]; if (o?.mon) r.h = o.h; }
