@@ -285,4 +285,41 @@
 
   Object.assign(MODELES, { casino, 'poste-secours': poste, 'mairie-malo': mairieMalo, 'sacre-coeur': eglise, 'kiosque-turenne': kiosqueTurenne });
   Object.assign(STATUES, { passerelle, 'portail-malo': portailMalo });
+
+  // ————— LAAC, Lieu d'Art et Action Contemporaine (Jean Willerval, 1982) : huit pavillons de céramique blanche autour d'un carré —————
+  MAT.ceramique = () => m('#eceeec', { ...deux, roughness: 0.35, map: texture('ceramique-laac', 256, 256, (g) => { g.fillStyle = '#b9bdbd'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { const v = 240 + ((x * 37 + y * 53) % 15); g.fillStyle = `rgb(${v},${v},${v - 1})`; g.fillRect(x * 32 + 1, y * 32 + 1, 30, 30); } }, 1) });
+  const laac = (loin) => {
+    const D = new Dessin(), W = 'ceramique';
+    /** Quadrilatère de céramique ; les carreaux gardent leur taille d'une face à l'autre. */
+    const face = (a, b, c, d, mat = W) => { const l = Math.hypot(b[0] - a[0], b[2] - a[2]), h = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]), t = (l - Math.hypot(c[0] - d[0], c[2] - d[2])) / 2; D.face(mat, a, b, c, d, [[0, 0], [l, 0], [l - t, h], [t, h]]); };
+    /** Volume à arêtes rabattues : murs de y0 à y1, puis pans inclinés de e mètres jusqu'au toit plat à y2. */
+    const volume = (x0, x1, z0, z1, y0, y1, y2, e) => {
+      const A = [[x0, z1], [x1, z1], [x1, z0], [x0, z0]], B = [[x0 + e, z1 - e], [x1 - e, z1 - e], [x1 - e, z0 + e], [x0 + e, z0 + e]];
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, [a, b, c, d] = [A[i], A[j], B[j], B[i]]; face([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]); face([a[0], y1, a[1]], [b[0], y1, b[1]], [c[0], y2, c[1]], [d[0], y2, d[1]]); }
+      face([B[0][0], y2, B[0][1]], [B[1][0], y2, B[1][1]], [B[2][0], y2, B[2][1]], [B[3][0], y2, B[3][1]]);
+    };
+    // Carré central et son toit
+    volume(-17.6, 18.8, -17.8, 17.9, 0, 8.9, 10.7, 3);
+    for (const [x0, x1, z0, z1] of [[3.5, 16.9, 17.5, 27.5], [-15.5, -2.7, 17.5, 27.6], [-16.1, -3.2, -27.3, -17.5], [2.9, 16.4, -27.5, -17.5], [18.5, 27.8, 2.4, 15.1], [18.5, 27.7, -15.7, -3.7], [-27.4, -17.3, 2.9, 15.7], [-27.5, -17.3, -14.8, -3.5]]) {
+      // Pavillon : coque blanche portée par ses angles au-dessus d'un socle vitré en retrait
+      volume(x0, x1, z0, z1, 3, 7, 8.4, 1.4);
+      face([x0, 3, z0], [x1, 3, z0], [x1, 3, z1], [x0, 3, z1]);
+      D.boite('verre', x1 - x0 - 1.6, 3, z1 - z0 - 1.6, (x0 + x1) / 2, 0, (z0 + z1) / 2);
+      for (const x of [x0 + 0.45, x1 - 0.45]) for (const z of [z0 + 0.45, z1 - 0.45]) D.boite(W, 0.9, 3, 0.9, x, 0, z);
+      if (!loin) { D.boite('grisSombre', 1.9, 0.3, 1.9, (x0 + x1) / 2 + (Math.abs(z0 + z1) > 30 ? 0 : -Math.sign(x0) * 2.4), 8.4, (z0 + z1) / 2 - (Math.abs(z0 + z1) > 30 ? Math.sign(z0 + z1) * 2.6 : 0)); }
+    }
+    // Entre deux pavillons, un pli de verre en pointe
+    for (const [cx, cz, r] of [[0.4, 17.9, 0], [18.8, -0.7, PI / 2], [-0.2, -17.8, PI], [-17.5, -0.3, -PI / 2]]) { const E = D.sous(cx, cz, r); E.face('verre', [-3, 0, 0], [0, 0, 2.6], [0, 6.2, 2.6], [-3, 8.6, 0]); E.face('verre', [0, 0, 2.6], [3, 0, 0], [3, 8.6, 0], [0, 6.2, 2.6]); if (!loin) for (const y of [2.6, 4.6]) for (const s of [-1, 1]) E.k.bar([s * 3, y, 0.05], [0, y, 2.66], 0.05, MAT.grisSombre()); }
+    // Lucarnes sombres en biais aux quatre angles du carré
+    for (const [x, z, a] of [[17.2, 16.4, PI / 4], [17, -16.6, -PI / 4], [-16.2, -16, PI / 4], [-15.8, 16.6, -PI / 4]]) { D.boite('grisSombre', 2.3, 3.2, 6.2, x, 6.6, z, a); D.boite('verre', 1.9, 3.25, 5.8, x, 6.65, z, a); }
+    // Verrière pliée au sommet : deux pans de verre, une lame blanche dressée
+    const S = [2.6, 14.6, 0.4];
+    for (const [a, b, mat] of [[[-2.6, 10.6, 5.6], [7.6, 10.6, 3.6], 'verre'], [[7.6, 10.6, 3.6], [5.4, 10.6, -4.4], W], [[5.4, 10.6, -4.4], [-1.6, 10.6, -6.4], 'verre'], [[-1.6, 10.6, -6.4], [-2.6, 10.6, 5.6], 'verre']]) D.face(mat, a, b, S, S, [[0, 0], [8, 0], [4, 5], [4, 5]]);
+    D.face(W, [-2.2, 10.6, -0.8], [7.9, 10.6, 3.7], [3.2, 14.9, 1], [2.2, 14.9, 0.4], [[0, 0], [11, 0], [6, 4.4], [5, 4.4]]);
+    // Passerelle d'entrée au-dessus du bassin, garde-corps à main courante de bois
+    D.boite('socle', 3.2, 0.3, 19.5, 0.4, 0.05, 29.6); D.boite('grisSombre', 1.8, 2.3, 0.1, 0.4, 0.3, 20.1);
+    if (!loin) for (const s of [-1.45, 1.45]) { D.k.bar([0.4 + s, 1.35, 20.4], [0.4 + s, 1.35, 39.2], 0.07, MAT.bois(), 6); for (let i = 0; i <= 12; i++) D.boite('noir' in MAT ? 'noir' : 'grisSombre', 0.08, 1, 0.12, 0.4 + s, 0.35, 20.4 + i * 1.56); }
+    return O.fusion(D.fin());
+  };
+  MODELES.laac = laac;
 })();
