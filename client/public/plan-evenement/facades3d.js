@@ -29,13 +29,15 @@ window.Facades3D = (() => {
     pharmacie: [['#dfe5df', '#f1f5f0', '#1c7a45']], fleurs: [['#4f6b3c', '#4f6b3c', '#f7f1dc']], hotel: [['#3a3f45', '#23272c', '#e8d29a']],
     bazar: [['#4b5054', '#4b5054', '#f4f4f1'], ['#8d6a2f', '#8d6a2f', '#fff4d8'], ['#345a6b', '#345a6b', '#ffffff'], ['#6a4b5a', '#6a4b5a', '#fbeee9']], vide: [['#9a978f', '#9a978f', '']],
   };
+  /** Couleurs d'une devanture : relevées sur photo, sinon tirées de son genre. */
+  const palette = (q, n) => { const l = DEVANTURES[q.g] || DEVANTURES.service; return q.c || l[Math.floor(hasard(n, 3) * l.length)]; };
   const MOTIF = { mode: 1, bouche: 2, table: 2, service: 3, pharmacie: 0, fleurs: 0, hotel: 3, bazar: 0, vide: 3 };
   /**
    * Devanture entre s0 et s1, au pied d'un mur : vitrine, porte, bandeau et enseigne. r0 : retrait sous une arcade.
    * q : { n nom, g genre, c couleurs relevées [boiserie, enseigne, lettres], t toile du store } ; sans genre, un local commercial dont on ne sait pas l'occupant.
    */
   const devanture = (c, s0, s1, rez, q, n, { r0 = 0, marge = 0.12, t } = {}) => {
-    const { Q, V, F, at } = c, l = DEVANTURES[q.g] || DEVANTURES.service, [bois, fond, encre] = q.c || l[Math.floor(hasard(n, 3) * l.length)], B = rgb(bois), w0 = s0 + marge, w1 = s1 - marge, w = w1 - w0, o = r0 || 0.03, b0 = 0.42, b1 = Math.min(2.6, rez - 0.75);
+    const { Q, V, F, at } = c, [bois, fond, encre] = palette(q, n), B = rgb(bois), w0 = s0 + marge, w1 = s1 - marge, w = w1 - w0, o = r0 || 0.03, b0 = 0.42, b1 = Math.min(2.6, rez - 0.75);
     if (!r0) Q(s0, s1, 0, rez, 0, F.pied, t);
     V(w0, w1, 0, rez - 0.05, o - 0.02, o, B);
     const porte = w > 2.6 ? (hasard(n, 5) < 0.5 ? w0 + 0.12 : w1 - 1.12) : null, pans = porte === null ? [[w0 + 0.1, w1 - 0.1]] : [[w0 + 0.12, porte - 0.08], [porte + 1.08, w1 - 0.12]].filter(([a, b]) => b - a > 0.4);
@@ -214,5 +216,5 @@ window.Facades3D = (() => {
     comble(rez + (et - 1) * hf, et > 3 ? A : T, et > 3 ? F.crep : M); egout(SO, 0.08, 0.3);
     return true;
   };
-  return { facade, devanture, commercesDe, crepi, rgb };
+  return { facade, devanture, palette, commercesDe, crepi, rgb };
 })();

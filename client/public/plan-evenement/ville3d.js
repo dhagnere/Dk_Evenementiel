@@ -14,7 +14,11 @@ window.Ville3D = (() => {
    */
   // Safari ne dit rien de sa mémoire : on compte peu sur un téléphone, un peu plus sur une tablette
   const cote = Math.min(innerWidth, innerHeight), go = navigator.deviceMemory || (matchMedia('(pointer: coarse)').matches ? (cote < 600 ? 2 : 4) : cote < 700 ? 4 : 8);
-  const GARDE = go >= 8 ? { quartiers: 44, parcelles: 72, donnees: 40 } : go >= 4 ? { quartiers: 26, parcelles: 36, donnees: 24 } : { quartiers: 14, parcelles: 14, donnees: 8 };
+  // Poste de bureau confortable : on voit plus loin, et les vraies façades commencent bien avant qu'on y soit
+  const FORT = go >= 8 && (navigator.hardwareConcurrency || 4) >= 8 && !matchMedia('(pointer: coarse)').matches;
+  /** Portée des façades détaillées à pied et vue d'en haut, portée des quartiers à pied, brume (début, fin) et nombre d'ateliers. */
+  const VUE = FORT ? { pied: 340, haut: 420, ville: 1000, brume: [330, 1250], ateliers: 3 } : go >= 8 ? { pied: 230, haut: 280, ville: 820, brume: [250, 1000], ateliers: 2 } : go >= 4 ? { pied: 160, haut: 200, ville: 720, brume: [200, 850], ateliers: 1 } : { pied: 130, haut: 150, ville: 720, brume: [200, 850], ateliers: 1 };
+  const GARDE = FORT ? { quartiers: 52, parcelles: 90, donnees: 48 } : go >= 8 ? { quartiers: 44, parcelles: 72, donnees: 40 } : go >= 4 ? { quartiers: 26, parcelles: 36, donnees: 24 } : { quartiers: 14, parcelles: 14, donnees: 8 };
   const reserve = new Map();
   const ranger = (cle, d) => { reserve.delete(cle); reserve.set(cle, d); while (reserve.size > GARDE.donnees) reserve.delete(reserve.keys().next().value); };
 
@@ -24,15 +28,18 @@ window.Ville3D = (() => {
     let ferme = false, foyer = [v.cxm, v.cym], cap = [0, 0];
 
     // ————— Atelier : un fil à part calcule, la page ne fait que poser —————
-    let atelier = null, num = 0;
+    let ateliers = [], num = 0;
     const attente = new Map();
-    try { atelier = typeof OffscreenCanvas === 'undefined' ? null : new Worker(x.base + 'ville-atelier.js'); } catch { /* navigateur sans atelier : le calcul se fait dans la page */ }
-    if (atelier) {
-      atelier.onmessage = ({ data: { n, q, erreur } }) => { const a = attente.get(n); attente.delete(n); if (q) a?.ok(q); else a?.ko(new Error(erreur)); };
-      atelier.onerror = () => { atelier = null; for (const a of attente.values()) a.ko(new Error('Atelier indisponible')); attente.clear(); };
-    }
+    const ouvrir = () => {
+      const w = new Worker(x.base + 'ville-atelier.js');
+      w.charge = 0;
+      w.onmessage = ({ data: { n, q, erreur } }) => { const a = attente.get(n); attente.delete(n); w.charge--; if (q) a?.ok(q); else a?.ko(new Error(erreur)); };
+      w.onerror = () => { ateliers = ateliers.filter((o) => o !== w); for (const [n, a] of attente) if (a.w === w) { attente.delete(n); a.ko(new Error('Atelier indisponible')); } };
+      return w;
+    };
+    try { if (typeof OffscreenCanvas !== 'undefined') ateliers = Array.from({ length: VUE.ateliers }, ouvrir); } catch { /* navigateur sans atelier : le calcul se fait dans la page */ }
     const nomDe = (i, j) => [site.x, site.y, i, j].join();
-    const demander = (i, j) => reserve.has(nomDe(i, j)) ? Promise.resolve(reserve.get(nomDe(i, j))) : atelier ? new Promise((ok, ko) => { const n = ++num; attente.set(n, { ok, ko }); atelier.postMessage({ n, site: { x: site.x, y: site.y }, i, j }); }) : L93.voisin(site, i, j);
+    const demander = (i, j) => reserve.has(nomDe(i, j)) ? Promise.resolve(reserve.get(nomDe(i, j))) : ateliers.length ? new Promise((ok, ko) => { const n = ++num, w = ateliers.reduce((a, b) => (b.charge < a.charge ? b : a)); w.charge++; attente.set(n, { ok, ko, w }); w.postMessage({ n, site: { x: site.x, y: site.y }, i, j }); }) : L93.voisin(site, i, j);
 
     // ————— Fond : photo de plusieurs kilomètres sous la ville, pour que le sol ne soit jamais vide —————
     const fond = new X.Mesh(new X.PlaneGeometry(LOIN, LOIN).rotateX(-Math.PI / 2), new X.MeshStandardMaterial({ color: '#76736a', roughness: 1, envMapIntensity: 0.6, depthWrite: false, depthTest: false }));
@@ -48,7 +55,7 @@ window.Ville3D = (() => {
         if (ferme || centreFond !== c) return;
         const t = new X.CanvasTexture(o.cv(m.naturalWidth, m.naturalHeight, (g) => { g.filter = 'saturate(1.2) brightness(.78)'; g.drawImage(m, 0, 0); })), mt = fond.material;
         t.encoding = X.sRGBEncoding;
-        t.anisotropy = 8;
+        t.anisotropy = 16;
         mt.map?.dispose();
         mt.map = t;
         mt.color.set('#ffffff');
@@ -63,7 +70,7 @@ window.Ville3D = (() => {
     const parceller = (q, bats, arbres, buissons) => {
       const m = new Map(), L = q.Z.env.L, de = (px, py) => {
         const i = Math.floor((Math.max(L[0], Math.min(L[2] - 1, px)) - L[0]) / PAS), j = Math.floor((Math.max(L[1], Math.min(L[3] - 1, py)) - L[1]) / PAS), k = i * 100 + j;
-        if (!m.has(k)) m.set(k, { q, r: [L[0] + i * PAS, L[1] + j * PAS, L[0] + (i + 1) * PAS, L[1] + (j + 1) * PAS], b: [], a: [], h: [], haut: 12, loin: null, fin: null });
+        if (!m.has(k)) m.set(k, { q, r: [L[0] + i * PAS, L[1] + j * PAS, L[0] + (i + 1) * PAS, L[1] + (j + 1) * PAS], b: [], a: [], h: [], haut: 12, loin: null, fin: null, net: null });
         return m.get(k);
       };
       for (const b of bats) { const c = de((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2); c.b.push(b); c.haut = Math.max(c.haut, b.h); }
@@ -90,7 +97,9 @@ window.Ville3D = (() => {
     };
     const lecteur = (r) => (px, py) => { const i = Math.max(0, Math.min(r.l - 1, Math.floor((px - r.x) * 2))), j = Math.max(0, Math.min(r.h - 1, Math.floor((py - r.y) * 2))), k = (j * r.l + i) * 4; return (r.d[k] * 256 + r.d[k + 1]) / 100; };
     const etendue = (l, m) => l.reduce((s, b) => [Math.min(s[0], b.x0 - m), Math.min(s[1], b.y0 - m), Math.max(s[2], b.x1 + m), Math.max(s[3], b.y1 + m)], [1e9, 1e9, -1e9, -1e9]).map((n, i) => (i < 2 ? Math.floor(n) : Math.ceil(n)));
-    /** Façades, toits du LiDAR, sol net, arbres et haies d'une parcelle proche. */
+    /** Sol à huit points par mètre, utile seulement sous les pas : à part, pour que les façades puissent venir de plus loin. */
+    const solNet = (c) => { const g = new X.Group(); if (!(c.r[0] >= box[0] && c.r[1] >= box[1] && c.r[2] <= box[2] && c.r[3] <= box[3])) g.add(o.sol(c.q.Z, [c.r[0], c.r[1]], PAS, PAS, 8, -0.02, false, 4)); TR.eclairer(g); return g; };
+    /** Façades, toits du LiDAR, arbres et haies d'une parcelle. */
     const detailler = async (c) => {
       let t = performance.now();
       const souffle = async () => { if (performance.now() - t > 9) { await pause(); t = performance.now(); } };
@@ -114,7 +123,6 @@ window.Ville3D = (() => {
         g.add(await o.habiller(l, { hAt, enB, PAS: o.traversees(Z.env).filter((p) => p.m[0] > e[0] && p.m[0] < e[2] && p.m[1] > e[1] && p.m[1] < e[3]), RT: Z.RT.filter((v) => { const X0 = v.p.map((p) => p[0]), Y0 = v.p.map((p) => p[1]); return Math.max(...X0) > e[0] - 15 && Math.min(...X0) < e[2] + 15 && Math.max(...Y0) > e[1] - 15 && Math.min(...Y0) < e[3] + 15; }) }, souffle));
         await souffle();
       }
-      if (!(c.r[0] >= box[0] && c.r[1] >= box[1] && c.r[2] <= box[2] && c.r[3] <= box[3])) { g.add(o.sol(Z, [c.r[0], c.r[1]], PAS, PAS, 8, -0.02, false, 4)); await souffle(); }
       o.planter(g, c.a, 2);
       o.buissonner(g, c.h, 1);
       TR.eclairer(g);
@@ -127,7 +135,7 @@ window.Ville3D = (() => {
     base.cases.forEach(simple);
     quartiers.set('0', base);
 
-    const pousses = []; // immeubles qui sortent de terre à l'arrivée d'un quartier
+    const fondu = Lointain3D.fondus(rn);
     const poser = async (q, d) => {
       q.donnees = d;
       const env = d.env;
@@ -155,7 +163,7 @@ window.Ville3D = (() => {
       }
       q.cases = [];
       const miens = env.b.filter((b) => b.m), cases = parceller(q, miens, d.a, d.buissons), t0 = performance.now();
-      for (const c of cases) { const g = simple(c); g.scale.y = 0.02; pousses.push({ g, t: performance.now() }); q.cases.push(c); if (performance.now() - t0 > 12) await pause(); if (!vif()) return; }
+      for (const c of cases) { fondu.lancer(simple(c), null); q.cases.push(c); if (performance.now() - t0 > 12) await pause(); if (!vif()) return; }
       const rues = env.r.filter(o.carross);
       lampes.ajouter(q.cle, TR.lampadaires(rues, o.lg, env.b, (px, py) => !env.souterrain.lampeGenee(px, py) && !env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), L, env.voi?.lampes), rues);
       textes.ajouter(q.cle, { ...env, r: env.r }, env.b);
@@ -165,7 +173,7 @@ window.Ville3D = (() => {
     const oublier = (q) => {
       quartiers.delete(q.cle);
       for (const g of q.groupes || []) liberer(g);
-      for (const c of q.cases || []) { if (c.loin) liberer(c.loin); if (c.fin) liberer(c.fin); }
+      for (const c of q.cases || []) { if (c.loin) liberer(c.loin); if (c.fin) liberer(c.fin); if (c.net) liberer(c.net); }
       q.Z?.env.toit?.map.dispose();
       q.Z?.env.toit?.dispose();
       if (q.Z) delete q.Z.env.toit;
@@ -176,7 +184,7 @@ window.Ville3D = (() => {
 
     // ————— Conduite : que charger, que détailler, que lâcher —————
     let encours = 0, pris = false, minuteur = 0;
-    const portee = () => (R.mode === 'pied' ? 720 : Math.min(1250, 420 + R.r * 0.9));
+    const portee = () => (R.mode === 'pied' ? VUE.ville : Math.min(VUE.ville + 530, VUE.ville - 300 + R.r * 0.9));
     const priorite = (r) => { const cx = (r[0] + r[2]) / 2 - foyer[0], cy = (r[1] + r[3]) / 2 - foyer[1], d = Math.hypot(cx, cy) || 1; return ecart(r, ...foyer) - ((cx * cap[0] + cy * cap[1]) / d) * 120; };
     const charger = () => {
       const D = portee(), [fx, fy] = foyer, l = [];
@@ -187,7 +195,7 @@ window.Ville3D = (() => {
       }
       l.sort((a, b) => priorite(a.L) - priorite(b.L));
       for (const q of l) {
-        if (encours >= 3) break;
+        if (encours >= VUE.ateliers + 2) break;
         encours++;
         quartiers.set(q.cle, q);
         q.etat = 'charge';
@@ -199,7 +207,19 @@ window.Ville3D = (() => {
       const trop = poses.length - GARDE.quartiers;
       if (trop > 0) poses.filter((q) => ecart(q.L, fx, fy) > D + 450).sort((a, b) => a.vu - b.vu).slice(0, trop).forEach(oublier);
     };
-    const detail = () => (R.mode === 'pied' ? 130 : R.r < 260 ? 60 + R.r * 0.45 : 0);
+    /** Portée des façades détaillées, et du sol net. Un appareil à la peine la réduit (alleger). */
+    let aise = 1;
+    const detail = () => (R.mode === 'pied' ? VUE.pied : R.r < 900 ? Math.min(VUE.haut, 90 + R.r * 0.7) : 0) * aise, sousLesPas = () => (R.mode === 'pied' ? 130 : R.r < 260 ? 60 + R.r * 0.45 : 0);
+    const enScene = (c, cle, g) => {
+      c[cle] = g;
+      c.vu = performance.now();
+      sc.add(g);
+      if (cle === 'fin') { c.passe = true; fondu.lancer(g, c.loin, () => { c.passe = false; }); } else fondu.lancer(g, null);
+      if (ecart(c.r, ...foyer) < sz) rn.shadowMap.needsUpdate = true;
+      R.redessine();
+    };
+    /** Rend la parcelle à son dessin simple, en fondu, puis libère le détail. */
+    const simplifier = (c) => { const g = c.fin, n = c.net; c.fin = c.net = null; if (n) liberer(n); if (c.loin) c.loin.visible = g.visible; if (!g.visible) return liberer(g); fondu.lancer(c.loin, g, () => liberer(g)); };
     const preciser = async () => {
       if (pris || ferme) return;
       pris = true;
@@ -210,17 +230,15 @@ window.Ville3D = (() => {
           const D = detail(), toutes = [...quartiers.values()].flatMap((q) => q.cases || []);
           const finies = toutes.filter((c) => c.fin), t = performance.now(), trop = finies.length - GARDE.parcelles;
           for (const c of finies) if (ecart(c.r, ...foyer) < Math.max(D, 130)) c.vu = t;
-          if (trop > 0) for (const c of finies.filter((k) => ecart(k.r, ...foyer) > Math.max(D, 130) + 160).sort((a, b) => a.vu - b.vu).slice(0, trop)) { liberer(c.fin); c.fin = null; }
-          const c = toutes.filter((k) => !k.fin && k.loin && ecart(k.r, ...foyer) < D).sort((a, b) => priorite(a.r) - priorite(b.r))[0];
-          if (!c) break;
-          const g = await detailler(c);
+          if (trop > 0) for (const c of finies.filter((k) => !k.passe && ecart(k.r, ...foyer) > Math.max(D, 130) + 160).sort((a, b) => a.vu - b.vu).slice(0, trop)) simplifier(c);
+          const S = sousLesPas(), nets = toutes.filter((c) => c.net);
+          if (nets.length > 26) for (const c of nets.filter((k) => ecart(k.r, ...foyer) > S + 120).sort((a, b) => ecart(b.r, ...foyer) - ecart(a.r, ...foyer)).slice(0, nets.length - 26)) { liberer(c.net); c.net = null; }
+          // Le sol sous les pas d'abord, puis les façades, de la plus proche à la plus lointaine
+          const file = [...toutes.filter((k) => !k.net && k.loin && ecart(k.r, ...foyer) < S).map((c) => [c, 'net', priorite(c.r) - 60]), ...toutes.filter((k) => !k.fin && k.loin && ecart(k.r, ...foyer) < D).map((c) => [c, 'fin', priorite(c.r)])].sort((a, b) => a[2] - b[2])[0];
+          if (!file) break;
+          const [c, cle] = file, g = cle === 'net' ? solNet(c) : await detailler(c);
           if (ferme || !quartiers.has(c.q.cle)) { liberer(g); if (ferme) return; continue; }
-          c.fin = g;
-          c.vu = performance.now();
-          sc.add(g);
-          c.loin.visible = false;
-          if (ecart(c.r, ...foyer) < sz) rn.shadowMap.needsUpdate = true;
-          R.redessine();
+          enScene(c, cle, g);
           await pause();
         }
       } finally { pris = false; }
@@ -233,6 +251,7 @@ window.Ville3D = (() => {
       const f = R.mode === 'pied' ? [R.p.x + v.cxm, R.p.z + v.cym] : [R.c.x + v.cxm, R.c.z + v.cym], d = Math.hypot(f[0] - foyer[0], f[1] - foyer[1]);
       if (d > 4) cap = [(f[0] - foyer[0]) / d, (f[1] - foyer[1]) / d];
       foyer = f;
+      if (R.mode === 'pied') cap = [Math.sin(R.ya), Math.cos(R.ya)]; // à pied, ce qu'on regarde passe avant ce vers quoi on glisse
       x.eloigne?.(Math.hypot(f[0] - v.cxm, f[1] - v.cym));
       etendre();
       charger();
@@ -255,19 +274,20 @@ window.Ville3D = (() => {
         boule.center.set(...P(cx, cy, c.haut / 2));
         boule.radius = 150 + c.haut / 2;
         const vu = ecart(c.r, ...foyer) < sz + 60 || (boule.center.distanceTo(cam.position) < loin + 150 && pyr.intersectsSphere(boule));
-        if (c.loin) c.loin.visible = vu && !c.fin;
+        if (c.loin) c.loin.visible = vu && (!c.fin || c.passe);
+        if (c.net) c.net.visible = vu;
         if (c.fin) c.fin.visible = vu;
       }
-      const t = performance.now();
-      for (let i = pousses.length - 1; i >= 0; i--) { const k = Math.min(1, (t - pousses[i].t) / 700); pousses[i].g.scale.y = Math.max(0.02, 1 - (1 - k) ** 3); if (k === 1) { pousses.splice(i, 1); if (!pousses.length) rn.shadowMap.needsUpdate = true; } }
-      return pousses.length > 0;
+      return fondu.avancer();
     };
     const proches = (px, py) => [...quartiers.values()].filter((q) => q !== base && q.Z && ecart(q.L, px, py) < 60).flatMap((q) => q.Z.B);
     return {
-      suivre, image,
+      suivre, image, brume: VUE.brume,
+      /** L'affichage peine : le détail se resserre autour du point regardé, jusqu'à la moitié de sa portée. */
+      alleger: () => { aise = Math.max(0.45, aise * 0.8); for (const q of quartiers.values()) for (const c of q.cases || []) if (c.fin && !c.passe && ecart(c.r, ...foyer) > detail() + 80) simplifier(c); },
       /** Redessine la parcelle d'un bâtiment dont la façade vient d'être corrigée. */
       refaire: (b) => {
-        for (const q of quartiers.values()) for (const c of q.cases || []) if (c.b.includes(b)) { if (c.loin) liberer(c.loin); simple(c); if (c.fin) { liberer(c.fin); c.fin = null; } }
+        for (const q of quartiers.values()) for (const c of q.cases || []) if (c.b.includes(b)) { if (c.loin) liberer(c.loin); simple(c); if (c.fin) { liberer(c.fin); c.fin = null; c.passe = false; } }
         preciser();
         R.redessine();
       },
@@ -276,7 +296,7 @@ window.Ville3D = (() => {
       souterrain: (px, py) => { for (const q of quartiers.values()) { const L = q.Z?.env.L; if (q.cle !== '0' && L && q.Z.env.souterrain && px >= L[0] && px < L[2] && py >= L[1] && py < L[3]) return q.Z.env.souterrain; } return null; },
       dedans: (px, py) => { for (const q of quartiers.values()) if (q.Z) for (const p of (q.passages ||= o.traversees(q.Z.env))) { const a = px - p.A[0], b = py - p.A[1], t = a * p.u[0] + b * p.u[1]; if (t > -0.5 && t < p.L + 0.5 && Math.abs(a * p.n[0] + b * p.n[1]) < p.w / 2 - 0.12) return false; } const E0 = px > E[0] && py > E[1] && px < E[2] && py < E[3]; return !E0 && [...B, ...proches(px, py)].some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])); },
       get etat() { const q = [...quartiers.values()]; return { quartiers: q.length, poses: q.filter((n) => n.etat === 'pose').length, detail: q.flatMap((n) => n.cases || []).filter((c) => c.fin).length, encours, pris, foyer }; },
-      fermer: () => { ferme = true; clearTimeout(minuteur); atelier?.terminate(); for (const a of attente.values()) a.ko(new Error('Fermé')); attente.clear(); },
+      fermer: () => { ferme = true; clearTimeout(minuteur); for (const w of ateliers) w.terminate(); for (const a of attente.values()) a.ko(new Error('Fermé')); attente.clear(); },
     };
   };
   return { creer };

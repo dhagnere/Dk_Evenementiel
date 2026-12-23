@@ -531,6 +531,11 @@ window.LieuxIGN = (() => {
   };
 
 
+  /** Alignements taillés, moins hauts sur les photos de rue que dans le relevé LiDAR : X, Y (Lambert 93), rayon, hauteur la plus grande, en mètres. */
+  const TAILLES = [[656238.7, 7104507.5, 58, 13.4]]; // place Jean-Bart : la statue, socle compris, mesure 9,8 m
+  /** Hauteur à donner à un arbre [x, y, hauteur, rayon] de la carte. */
+  const hauteurArbre = (s, t) => { for (const [X, Y, r, h] of TAILLES) if (t[2] > h && Math.hypot(t[0] - X + s.x - W / 2, t[1] + Y - s.y - H / 2) < r) return h - 0.9 * Math.abs(Math.sin(t[0] * 3 + t[1])); return t[2]; };
+
   /**
    * Quartier voisin, chargé quand on s'en approche : mêmes données que les environs, avec ses toits et ses arbres du LiDAR.
    * b garde tous les bâtiments qui touchent la zone (pour les murs mitoyens) ; m marque ceux que ce quartier doit dessiner.
@@ -553,5 +558,5 @@ window.LieuxIGN = (() => {
     return { env, relief: rel, a: veg.a, buissons: veg.b, vide: !q.b.length && !q.r.length && !q.e.length && !large, entier: !q.manque && !!large && !!m?.complet };
   };
 
-  return { relance, carreaux, eclaircir, vegetation, W, H, CENTRE, estCentre, versLambert, siteDe, chercher, fonds, quartier, emprises, environs, lidar, relief, voisin, vueLarge, AUTRE, AUTOUR };
+  return { relance, carreaux, eclaircir, vegetation, W, H, CENTRE, estCentre, versLambert, siteDe, chercher, fonds, quartier, emprises, environs, lidar, relief, voisin, vueLarge, hauteurArbre, AUTRE, AUTOUR };
 })();
