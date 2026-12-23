@@ -152,7 +152,7 @@ float vitreF=smoothstep(.25,.45,metalnessFactor);${nuit}`)};return q};
  const rues=RT.filter(r=>r.n&&r.t.startsWith('Route'));const surRue=(px,py)=>rues.some(r=>x.dLine([px,py],r.p)<13);
  /** Façade relevée de la digue (digue3d.js) : hauteur du mur lue sur le toit, et recul du corps principal s'il se dresse derrière une terrasse. */
  const relevee=(b,{d,no,L,creux,a})=>{const f=b.digue.f,z=(s,o)=>{const x=a[0]+d[0]*s-no[0]*o,y=a[1]+d[1]*s-no[1]*o;return OU.dans(x,y,b.p[0])?TO.hauteur(b.toit,x,y):null},med=l=>l.sort((u,v)=>u-v)[l.length>>1],U=[.1,.2,.3,.4,.5,.6,.7,.8,.9];let h=med(U.map(u=>{for(let o=.25;o<4;o+=.3){const v=z(L*u,o);if(v!==null)return v}return b.h})),rec=null;
-  if(f.rec||(!f.k&&h<5)){const de=[],hs=[];for(const u of U){for(let o=.6;o<22;o+=.2){const v=z(L*u,o);if(v!==null&&v>h+2.6){de.push(o);hs.push(z(L*u,o+.8)??v);break}}}if(de.length>4&&f.e)rec=[med(de)-.1,med(hs)]}
+  if(!f.k&&h<(f.rec?5.8:5)){const de=[],hs=[];for(const u of U){for(let o=.6;o<22;o+=.2){const v=z(L*u,o);if(v!==null&&v>h+2.6){de.push(o);hs.push(z(L*u,o+.8)??v);break}}}if(de.length>4&&f.e)rec=[med(de)-.1,med(hs)]}
   if(!f.k&&f.e&&!rec&&h<5&&b.h>6)h=b.h;
   Digue3D.dessiner(f,{F:{mur,crep,cad,lit,vit,grl,vitr},L,h,creux,rec,noms:b.cor?.coms?(b.com||[]).map(c=>c.n):null,pt:(x,y,o)=>P(a[0]+d[0]*(x+L/2)+no[0]*o,a[1]+d[1]*(x+L/2)+no[1]*o,y),pose:(x,o,g)=>{const k=new Kit;g(k);k.g.position.set(...P(a[0]+d[0]*(x+L/2)+no[0]*o,a[1]+d[1]*(x+L/2)+no[1]*o,0));k.g.rotation.y=Math.atan2(no[0],no[1]);det.g.add(k.g)}})};
  const facade=b=>{const bi=b.id,sty=b.cor?undefined:STYLE[bi],eg=/Eglise/.test(b.n||''),tour=/Tour/.test(b.n||''),st0=sty||(b.h>10.5?'recon':'d'),F=b.mat&&!/brique/.test(b.mat)&&!sty?crep:mur,ux=1/1.76,t=teinteMur(b);

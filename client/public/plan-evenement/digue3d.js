@@ -94,7 +94,7 @@ window.Digue3D = (() => {
       if (k === 'y') { V(x - 0.24, x + 0.24, y0, y1, 0, 0.3, PC); for (const d of [-0.12, 0.12]) pan(x + d - 0.02, x + d + 0.02, y0, y1, 0.305, mele(PC, [0, 0, 0], 0.25)); return V(x - 0.32, x + 0.32, y1 - 0.3, y1, 0, 0.42, PC); }
       if (k === 'p') { const c = ton(o, '#3a4a5c'), yh = Math.min(y1 - 0.35, y0 + 2.6); V(x0 - 0.1, x1 + 0.1, y0, yh + 0.1, 0, 0.05, PC); pan(x0, x1, y0 + 0.06, yh - 0.45, 0.06, c); vitre(x0 + 0.05, x1 - 0.05, yh - 0.38, yh, 0.06); vitre(x0 + l * 0.28, x1 - l * 0.28, y0 + 1.05, yh - 0.7, 0.07); return V(x0 - 0.05, x1 + 0.05, y0, y0 + 0.1, 0, 0.3, '#a9a59b'); }
       if (k === 'g' || k === 's') { const c = ton(o, BL), yh = Math.min(y1 - 0.35, y0 + 2.45); V(x0 - 0.1, x1 + 0.1, y0, yh + 0.1, 0, 0.05, PC); pan(x0, x1, y0, yh, 0.055, c); for (let y = y0 + (k === 'g' ? 0.5 : 0.15); y < yh; y += k === 'g' ? 0.5 : 0.16) pan(x0, x1, y, y + 0.022, 0.06, mele(c, [0.05, 0.05, 0.05], 0.3)); return; }
-      if (k === 'c') { const c = ton(o, f.m || SOMBRE), yh = Math.min(y1 - (f.n || noms ? 0.95 : 0.4), y0 + 2.7); V(x0, x1, y0, yh + 0.08, 0, 0.05, c); const n = Math.max(1, Math.round(l / 1.5)); for (let i = 0; i < n; i++) { const u = x0 + (l * i) / n, v = x0 + (l * (i + 1)) / n; pan(u + 0.07, v - 0.07, y0 + (i === n >> 1 ? 0.12 : 0.45), yh, 0.06, [1, 1, 1], F.vitr, [[0.5, 0], [0.75, 0], [0.75, 1], [0.5, 1]]); } }
+      if (k === 'c') { const c = ton(o, f.m || SOMBRE), yh = Math.min(y1 - (f.n || noms ? 0.95 : 0.4), y0 + 2.7); V(x0, x1, y0, yh + 0.08, 0, 0.05, c); const n = Math.max(1, Math.round(l / 1.5)); for (let i = 0; i < n; i++) { const u = x0 + (l * i) / n, v = x0 + (l * (i + 1)) / n; pan(u + 0.07, v - 0.07, y0 + (i === n >> 1 ? 0.12 : 0.45), yh, 0.06, [1, 1, 1], F.vit); } }
     };
     /** Enseignes au-dessus d'un rez-de-chaussée, le bas en y. */
     const enseignes = (y, z, haut = 0.62) => {
@@ -113,7 +113,7 @@ window.Digue3D = (() => {
       for (let i = 0; i < n; i++) {
         const a = -w + (L * i) / n + 0.06, b = -w + (L * (i + 1)) / n - 0.06, porte = i === (cx >= 0 ? cx : n >> 1), bas = porte ? 0.1 : f.plein ? 1 : 0.6;
         if (!porte) { pan(a, b, 0.05, bas, 0.05, c2); if (f.plein) for (let y = 0.15; y < bas; y += 0.16) pan(a, b, y, y + 0.015, 0.055, mele(c2, [0, 0, 0], 0.3)); }
-        if (f.ferme && !porte) { pan(a, b, bas, y1, 0.05, rgb('#dcdfe0')); for (let y = bas + 0.12; y < y1; y += 0.14) pan(a, b, y, y + 0.015, 0.055, rgb('#aeb3b5')); } else if (f.vitre) pan(a, b, bas, y1, 0.05, rgb(f.vitre)); else pan(a, b, bas, y1, 0.05, [1, 1, 1], F.vitr, [[0.5, 0], [0.75, 0], [0.75, 1], [0.5, 1]]);
+        if (f.ferme && !porte) { pan(a, b, bas, y1, 0.05, rgb('#dcdfe0')); for (let y = bas + 0.12; y < y1; y += 0.14) pan(a, b, y, y + 0.015, 0.055, rgb('#aeb3b5')); } else if (f.vitre) pan(a, b, bas, y1, 0.05, rgb(f.vitre)); else pan(a, b, bas, y1, 0.05, [1, 1, 1], F.vit);
       }
       for (let i = 0; i <= n; i++) { const u = -w + (L * i) / n; V(Math.max(-w, u - 0.06), Math.min(w, u + 0.06), 0, h, 0, 0.1, c); }
       V(-w, w, h - 0.12, h + 0.06, 0, 0.16, c);
@@ -188,7 +188,7 @@ window.Digue3D = (() => {
     const v = b.digue.v; let G = null; const l = [];
     for (let i = 0; i < pts.length; i++) { const p = pts[i], q = pts[(i + 1) % pts.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 0.4) continue; const d = [(q[0] - p[0]) / L, (q[1] - p[1]) / L], no = [-d[1], d[0]]; if (no[0] * v[0] + no[1] * v[1] < 0.7) continue; l.push({ p, q, L, d, no }); if (!G || L > G.L) G = { L, d, no }; }
     if (!G) return null;
-    const o = (p) => p[0] * G.no[0] + p[1] * G.no[1], s = (p) => p[0] * G.d[0] + p[1] * G.d[1], av = Math.max(...l.map((e) => Math.min(o(e.p), o(e.q)))), pr = l.filter((e) => av - Math.min(o(e.p), o(e.q)) < 3.2);
+    const o = (p) => p[0] * G.no[0] + p[1] * G.no[1], s = (p) => p[0] * G.d[0] + p[1] * G.d[1], av = Math.max(...l.filter((e) => e.L > 1.4 || e.L === G.L).map((e) => Math.max(o(e.p), o(e.q)))), pr = l.filter((e) => av - Math.min(o(e.p), o(e.q)) < 3.2);
     const s0 = Math.min(...pr.flatMap((e) => [s(e.p), s(e.q)])), s1 = Math.max(...pr.flatMap((e) => [s(e.p), s(e.q)])), z0 = Math.min(...pr.flatMap((e) => [o(e.p), o(e.q)])), O0 = av + 0.03;
     return { d: G.d, no: G.no, L: s1 - s0, creux: O0 - z0, a: [G.d[0] * s0 + G.no[0] * O0, G.d[1] * s0 + G.no[1] * O0], est: (e) => pr.some((r) => r.p === e) };
   };

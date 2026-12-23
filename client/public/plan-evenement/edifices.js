@@ -157,7 +157,7 @@ window.Edifices = (() => {
         if (!b.digue) { let d = 45, v = null; for (const r of digue) for (const p of b.p[0]) { const [e, q] = proche(p[0], p[1], r.p); if (e < d && e > 0.5) { d = e; v = [(q[0] - p[0]) / e, (q[1] - p[1]) / e]; } } if (!v) continue; b.digue = { v, st: 6, n: 1 }; }
         delete b.digue.e; b.digue.f = f;
         const m = /^(?:(brique|carreaux):)?(#\w+)$/.exec(f.b); b.teinte = m[2]; b.mat = m[1] === 'brique' ? 'brique' : 'enduit';
-        if (f.k) b.h = Math.max(b.h, 3.2);
+        if (f.k) b.h = Math.max(3.2, Math.min(b.h, 4)); else if (f.plat > 1) b.h = f.plat;
       }
     }
     // Stade Tribut : la tribune ouest est à ciel ouvert

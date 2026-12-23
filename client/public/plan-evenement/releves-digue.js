@@ -6,6 +6,7 @@
  * b : mur, couleur, « brique:#… » ou « carreaux:#… »   p : encadrements   m : menuiseries   so : soubassement   bd : bandes entre étages
  * r : rez-de-chaussée, e : étages du bas vers le haut (le dernier dessin se répète si la maison est plus haute), c : couronnement
  * n : enseignes [nom, fond, lettres, de %, à %]   k : véranda ou kiosque   d : nom peint sur la façade [nom, étage]
+ * plat : hauteur en mètres d'un toit plat, quand le LiDAR est plus ancien que le bâtiment ou le lit mal
  * nv : nombre d'étages au-dessus du rez-de-chaussée quand la hauteur mesurée ne suffit pas à le deviner
  *
  * Un étage se lit de gauche à droite, vu de la mer : un signe, une largeur en % de la façade, une couleur après « / ». « #couleur| » en
@@ -53,7 +54,7 @@
   [657257.7, 7106186, { b: 'brique:#a24c3a', p: '#7d766b', r: '#857e73|p20/blanc _6 g44/bois', e: ['X62', 'q40', 'f34'], c: 'pierre' }],
   [657269.8, 7106192.5, { b: 'brique:#a24c3a', p: '#cfc4a8', raies: 1, r: '#8d8678|c90', e: ['y3 a16/q y3 a16/q y3 a16/q y3', 'y3 q14 y3 q14 y3 q14 y3', 'f14 f14 f14'], c: 'mansarde:#4b4f55' }],
   [657266.2, 7106200.5, { k: 1, b: '#8b979f', n: ['LE BISTROT DE LA PLAGE', '#8fa1ac', '#7c1d2a'], arc: 1, verriere: 1 }],
-  [657295.1, 7106194.2, { b: 'brique:#e4dfd3', p: '#d8d3c8', m: '#33393f', r: 'c17/orange c13/orange c22/orange c8/noir _4 c20/noir', e: ['l26/verre f4 _2 f4 l26/verre f4 _2 f4 l18/verre'], c: 'attique', n: [['AU CORNET D’AMOUR', '#2d3742', '#e6a23c', 0, 31], ['MAÎTRE GLACIER', '#2d3742', '#d98b3d', 33, 56], ['LA ROYALE GLACE', '#e9e7e2', '#2f6fae', 68, 98]] }],
+  [657295.1, 7106194.2, { plat: 16.4, b: 'brique:#e4dfd3', p: '#d8d3c8', m: '#33393f', r: 'c17/orange c13/orange c22/orange c8/noir _4 c20/noir', e: ['l26/verre f4 _2 f4 l26/verre f4 _2 f4 l18/verre'], c: 'attique', n: [['AU CORNET D’AMOUR', '#2d3742', '#e6a23c', 0, 31], ['MAÎTRE GLACIER', '#2d3742', '#d98b3d', 33, 56], ['LA ROYALE GLACE', '#e9e7e2', '#2f6fae', 68, 98]] }],
   // ————— De la rue Belle-Rade au Volcano —————
   [657342.1, 7106214.4, { k: 1, b: '#d5d9da', n: [['CORNET D’AMOUR', '#aaa6a1', '#ee6a22', 0, 72], ['MAÎTRE GLACIER', '#aaa6a1', '#3a3a3a', 72, 100]], ferme: 1 }],
   [657327.6, 7106191, { b: '#d9cfb8', p: '#ebe4d2', r: 'f16 f16 f16', e: ['P34 f16 f16', 'P34 f16 f16'], c: 'flamand' }],
@@ -62,7 +63,7 @@
   [657368.7, 7106219.8, { k: 1, b: '#383c40', n: ['BURGER BEACH', '#f1f1ef', '#d63d58'] }],
   [657375.8, 7106221.2, { k: 1, b: '#c6c1b7', store: '#8a848b', n: ['L’ESPADRILLE', '#dcd7ca', '#bf4358'] }],
   [657368.1, 7106207.3, { b: 'brique:#bb7d4e', p: '#e8e7e3', bd: '#e8e7e3', r: 'c80', e: ['f26 f26 B28', 'l90/verre'], c: 'plat' }],
-  [657377.5, 7106212.9, { b: '#e5e2d8', p: '#f1efe7', r: 'c80', e: ['a17 _4 A46 _4 a17', 'q40'], c: 'pagode:#9a3b2c' }],
+  [657377.5, 7106212.9, { plat: 9.2, b: '#e5e2d8', p: '#f1efe7', r: 'c80', e: ['a17 _4 A46 _4 a17', 'q40'], c: 'pagode:#9a3b2c' }],
   [657397.7, 7106225.8, { k: 1, b: '#8f9aa3', n: ['LA CAPANNA', '#5b6873', '#e8c36a'], vitre: '#d9b45e' }],
   [657405.7, 7106227.4, { k: 1, b: '#c9d0d3', n: ['CACTUS CAFÉ', '#3a3734', '#f2f0ea'] }],
   [657410, 7106228.3, { k: 1, b: '#49515b', n: ['RED ROCK', '#4c545e', '#e5382f'] }],

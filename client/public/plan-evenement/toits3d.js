@@ -408,7 +408,7 @@ self.Toits3D = (() => {
     const suite = bats.filter((b) => !b.toit && b.x0 >= rel.x && b.y0 >= rel.y && b.x1 <= rel.x + l / 2 && b.y1 <= rel.y + h / 2);
     for (const b of suite) {
       if (!rel.brut) { rel.brut = new Float32Array(l * h); for (let k = 0; k < l * h; k++) rel.brut[k] = (d[k * 4] * 256 + d[k * 4 + 1]) / 100; }
-      const t = (b.toit = b.digue?.f?.k ? plat(b) : modeler(b, lire)); // une véranda relevée est plate et opaque : le LiDAR traverse ses vitres
+      const t = (b.toit = b.digue?.f?.k || b.digue?.f?.plat ? plat(b) : modeler(b, lire)); // une véranda relevée est plate et opaque : le LiDAR traverse ses vitres
       if (t.trouble > TROUBLE && b.u !== 'Résidentiel') b.verre = true;
       yield;
     }
