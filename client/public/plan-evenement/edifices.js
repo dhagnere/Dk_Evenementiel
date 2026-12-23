@@ -181,5 +181,5 @@ window.Edifices = (() => {
     return bats;
   };
 
-  return { typer, mesurer, dans, aire, proche, cadre };
+  return { typer, mesurer, dans, aire, proche, cadre, noms: NOMS.map(([nom, nature, x, y]) => ({ nom, nature, x, y })) };
 })();

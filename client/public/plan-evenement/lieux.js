@@ -34,7 +34,7 @@ window.LieuxIGN = (() => {
     return features.map((f) => {
       const q = f.properties, premier = (v) => String((Array.isArray(v) ? v[0] : v) ?? ''), [lon, lat] = f.geometry.coordinates;
       const nom = q.label || [premier(q.name) || premier(q.toponym), [premier(q.postcode), premier(q.city)].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-      return { nom, site: siteDe(versLambert(lat, lon)) };
+      return { nom, lat, lon, site: siteDe(versLambert(lat, lon)) };
     });
   };
 

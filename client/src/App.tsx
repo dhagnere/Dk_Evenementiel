@@ -39,6 +39,7 @@ import Referentiel from './pages/projets/Referentiel';
 import FormationPilotes from './pages/projets/FormationPilotes';
 import FicheEvenementUnique from './pages/FicheEvenementUnique';
 import PlanEvenement from './pages/PlanEvenement';
+import CarteVille from './pages/CarteVille';
 
 export default function App() {
   return (
@@ -49,6 +50,7 @@ export default function App() {
         <Route path="/" element={<Accueil />} />
         <Route path="/evenement/:id" element={<FicheEvenementUnique />} />
         <Route path="/evenement/:id/plan" element={<PlanEvenement />} />
+        <Route path="/carte-ville" element={<CarteVille />} />
 
         <Route element={<RequireModule module="calendrier" niveau="lecture" />}>
           <Route path="/calendrier" element={<Calendrier />} />

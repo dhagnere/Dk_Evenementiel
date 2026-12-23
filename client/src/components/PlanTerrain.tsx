@@ -56,7 +56,7 @@ const script = (fichier: string) =>
     document.head.append(s);
   });
 /** L'éditeur ne se charge qu'à l'ouverture d'un premier plan ; un échec peut être retenté. */
-const chargerEditeur = () =>
+export const chargerEditeur = () =>
   (chargement ??= Promise.all(['edifices.js', 'tunnels.js', 'lieux.js', 'voirie.js', 'littoral.js', 'catalogue.js', 'icones-materiel.js'].map(script))
     .then(() => script('plan.js'))
     .catch((err) => {
@@ -231,6 +231,70 @@ export function CartePlanEvenement({ evenementId }: { evenementId: string }) {
         </Empty>
       )}
     </Card>
+  );
+}
+
+/** Vue 3D de la ville à un point donné, en plein écran, sans événement : rien n'est modifiable ni enregistré. */
+export function VueVille3D({ lat, lon, titre, fermer }: { lat: number; lon: number; titre: string; fermer: () => void }) {
+  const conteneur = useRef<HTMLDivElement>(null);
+  const [erreur, setErreur] = useState(false);
+
+  useEffect(() => {
+    const hote = document.createElement('div');
+    hote.style.height = '100%';
+    conteneur.current?.replaceChildren(hote);
+    let vue: Editeur | null = null;
+    let demonte = false;
+    chargerEditeur()
+      .then(async () => {
+        if (demonte) return;
+        const { PlanTerrain } = window as unknown as { PlanTerrain: { mount(hote: HTMLElement, ctx: object): Promise<Editeur> } };
+        const monte = await PlanTerrain.mount(hote, {
+          base: BASE,
+          mode: 'lecture',
+          carte: true,
+          stock: STOCK,
+          today: aujourdhui(),
+          fmtD: formatLong,
+          jalon: () => '',
+          point: { lat, lon },
+          getEvent: () => ({ titre, date: aujourdhui(), lieu: '', jauge: 0, materiel: [] }),
+          articles: () => [],
+          sansStock: '',
+          applyQuantities: async () => false,
+          garde: async () => {},
+          versions: [],
+          figer: async () => [],
+          version: async () => '',
+          downloads: { save: telecharger },
+          toast: (texte: string) => message.info(texte),
+          fermer,
+        });
+        if (demonte) monte.demonter();
+        else vue = monte;
+      })
+      .catch((err) => {
+        console.error(err);
+        if (!demonte) setErreur(true);
+      });
+    return () => {
+      demonte = true;
+      vue?.demonter();
+    };
+    // La vue est montée une fois par point choisi.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lat, lon]);
+
+  return (
+    <div role="dialog" aria-modal="true" aria-label="Carte en 3D" style={{ position: 'fixed', inset: 0, zIndex: 900, background: '#fff' }}>
+      {erreur ? (
+        <Empty style={{ paddingTop: 48 }} description="La vue 3D n'a pas pu s'ouvrir. Rechargez la page.">
+          <Button onClick={fermer}>Retour à la carte</Button>
+        </Empty>
+      ) : (
+        <div ref={conteneur} style={{ height: '100%' }} />
+      )}
+    </div>
   );
 }
 

@@ -21,6 +21,7 @@ import {
   EnvironmentOutlined,
   FileTextOutlined,
   GiftOutlined,
+  GlobalOutlined,
   ProjectOutlined,
   SafetyCertificateOutlined,
   SettingOutlined,
@@ -49,6 +50,8 @@ export interface SectionNavigation {
   icone: ReactNode;
   racine: string;
   pages: PageNavigation[];
+  /** Ouverte à tout compte connecté : ne dépend d'aucun module. */
+  libre?: boolean;
 }
 
 /** Pages de chaque module livré. Un module sans pages ici apparaît « bientôt disponible ». */
@@ -104,6 +107,14 @@ export const SECTIONS: SectionNavigation[] = [
       { chemin: '/projets/formation', libelle: 'Formation des pilotes', icone: <SolutionOutlined />, niveau: 'validation' },
       { chemin: '/projets/referentiel', libelle: 'Référentiel', icone: <ProfileOutlined />, niveau: 'administration' },
     ],
+  },
+  {
+    code: 'carte',
+    libelle: 'Carte',
+    icone: <GlobalOutlined />,
+    racine: '/carte-ville',
+    libre: true,
+    pages: [{ chemin: '/carte-ville', libelle: 'Carte de la ville', icone: <GlobalOutlined /> }],
   },
   {
     code: 'admin',

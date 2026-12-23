@@ -22,6 +22,7 @@ const GABARIT=`<div class="pt">
 </div>`;
 /* ctx : base (adresse du dossier), stock (élément du plan -> code d'article), vauban (longueur d'une barrière), mode (edit, lecture, apercu),
    today, fmtD, jalon, getEvent, articles, sansStock (message si la réservation est impossible), applyQuantities, downloads, toast, fermer,
+   carte (consultation libre : la 3D s'ouvre d'elle-même au point donné, et la quitter ferme l'éditeur),
    initial (plan enregistré, JSON), point (latitude et longitude de l'évènement), garde(json), versions, figer(nom, json), version(id) */
 const mount=async(hote,ctx)=>{
 const BASE=ctx.base??'plan/',STOCK=ctx.stock??STOCK_DEFAUT;
@@ -319,7 +320,7 @@ const heure=h=>`${Math.floor(h)} h ${String(Math.round(h%1*60)).padStart(2,'0')}
 const open3d=async a=>{if(!G)return say('Les bâtiments ne sont pas encore chargés');hint('Construction de la vue 3D, quelques secondes…');$('hd').hidden=true;await new Promise(r=>setTimeout(r,60));
  try{if(!window.Vue3D){const autre=window.THREE;try{await script(BASE+'three-r128.min.js');await script(BASE+'objets.js');await script(BASE+'materiel3d.js');await script(BASE+'bateaux3d.js');await script(BASE+'terrain3d.js');await script(BASE+'mer3d.js');await script(BASE+'ouvrages3d.js');await script(BASE+'tunnels3d.js');await script(BASE+'toits3d.js');await script(BASE+'reperes3d.js');await script(BASE+'edifices3d.js');await script(BASE+'monuments3d.js');await script(BASE+'obstacles.js');await script(BASE+'voirie3d.js');await script(BASE+'ville3d.js');await script(BASE+'vue3d.js')}finally{window.THREE=autre}}const A3=await alentours(),V3=A3.veg;if(fini)return;await document.fonts?.load?.('700 20px "Barlow Condensed"').catch(()=>{});
   sel=null;pane();$('d3').hidden=false;const R=await Vue3D.open(a,{main:edit?main3:null,S,G:{...G,a:V3.a},buissons:V3.b,env:A3.env,ete:!/-(11|12|01|02|03)-/.test(String(ctx.getEvent().date??'').slice(0,8)),T,photo:img.photo?.origine??img.photo,hote:$('d3'),dLine,along,area2,inside,loc,inEau,nomsRues,reperes,memoire:edit?S.reperes:S.reperes.map(r=>({...r})),garder:()=>edit&&save(),eloigne:d=>{$('d3c').hidden=d<250},replier,perdu:()=>{if(fini||$('d3').hidden)return;close3d();ctx.toast('L’appareil a interrompu la vue 3D. Rouvrez-la depuis le plan.')},base:BASE,local:local(),relief:A3.relief,carnaval:/carnaval|bande des/i.test(ctx.getEvent().titre)});$('d3s').hidden=false;$('d3s').innerHTML=local()?credit3d:'Sol et bâtiments : BD TOPO IGN. '+(A3.lidar?'Toits, arbres et haies : LiDAR HD IGN.':'Toits simplifiés, arbres estimés dans les bois de la BD TOPO.')+' Façades et lampadaires imaginés. Soleil de Dunkerque, le 15 février ou le 21 juin en « Été ».';$('d3f').disabled=!R.foule.userData.n;$('d3f').setAttribute('aria-pressed',true);$('d3e').setAttribute('aria-pressed',R.ete);$('d3n').setAttribute('aria-pressed',S.noms!==false);$('d3l').setAttribute('aria-pressed',true);$('d3v2').setAttribute('aria-pressed',false);$('d3v2').disabled=!A3.env.voi?.baies.length;if(A3.env.voi)$('d3s').innerHTML+=' Voirie, feux et stationnements : © les contributeurs d’<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>, ODbL.';$('d3h').value=R.h;$('d3t').textContent=heure(R.h);$('d3ml').hidden=!R.cote;$('d3mr').value=Math.round(R.maree*100);$('d3mt').textContent=maree(Math.round(R.maree*100));mode3('orbite');$('d3x').focus({focusVisible:false})}
- catch(e){console.error(e);close3d();window.Vue3D?.close();$('hd').hidden=false;return say('La vue 3D n’a pas pu s’afficher sur cet appareil')}$('hd').hidden=false;hint('')};
+ catch(e){console.error(e);if(ctx.carte)ctx.toast('La vue 3D n’a pas pu s’afficher. Réessayez dans un instant.');close3d();window.Vue3D?.close();$('hd').hidden=false;return say('La vue 3D n’a pas pu s’afficher sur cet appareil')}$('hd').hidden=false;hint('')};
 const credit3d=$('d3s').innerHTML;
 // Environs, toits et végétation du lieu, préparés une fois par carte ; demandés dès le choix de la zone 3D pour gagner du temps.
 let alen=null;const alentours=()=>{const s=S.site,k=s.x+','+s.y,g=G,pre=local();if(!g)return Promise.resolve(null);if(alen?.k!==k)alen={k,p:(async()=>{const lid=pre?null:L93.lidar(s);const nette=Promise.race([fond('photo'),new Promise(r=>setTimeout(r,15000))]).then(()=>img.photo?.origine??img.photo),env=await L93.environs(s,g,nette),m=await lid;env.mer=await Promise.race([Littoral.charger(s),new Promise(r=>setTimeout(r,15000,null))]);if(!pre&&!m?.complet)alen=null;const veg=L93.vegetation(g,env,m,pre);if(env.mer)for(const k of['a','b'])veg[k]=veg[k].filter(t=>!env.mer.nu(t[0],t[1]));return{env,lidar:!!m,relief:pre?null:L93.relief([...g.b,...env.b],m),veg}})().catch(e=>{alen=null;throw e})};return alen.p};
@@ -380,7 +381,7 @@ const main3={
  actif:()=>!!get(sel),pose:()=>!!tool3,
  touche(e){if(tool3)return planter3(e);const i=Vue3D.R.viser(e);if((i?.id??null)!==sel)choisir3(i)}};
 const view=()=>window.Vue3D?.R&&Vue3D.vue();
-const close3d=()=>{replier();poser3(null);window.Vue3D?.cacher();$('d3').hidden=true;$('d3o').hidden=true;area=null;pane();draw()};
+const close3d=()=>{replier();poser3(null);window.Vue3D?.cacher();$('d3').hidden=true;$('d3o').hidden=true;area=null;if(ctx.carte)return ctx.fermer?.();pane();draw()};
 // Poser un élément sans quitter la vue 3D : une famille, un élément, puis le sol
 let tool3=null,points3=null,trace3=null;
 const lib3=()=>{$('list3').innerHTML=menu($('q3').value,tool3,true)};
@@ -430,16 +431,17 @@ const carte=async()=>{const s=S.site;charges={};img.photo=img.ign=null;if(S.base
  try{const d=await L93.quartier(s,BASE);if(S.site!==s&&(S.site.x!==s.x||S.site.y!==s.y)||fini)return;G=d;et2=null;L93.emprises(G.b);Littoral.charger(s).then(m=>{if(m&&G===d&&!fini){d.mer=m;check();if(tab==='chk')pane();draw()}});
   pB=path(G.b.flatMap(b=>b.p));pE=path(G.e.flat());pV=path(G.v.flat());pR={};
   for(const r of G.r){const w=r.t.startsWith('Route')?Math.max(5,r.l+2):2,q=pR[w]||=new Path2D;r.p.forEach((p,i)=>i?q.lineTo(...p):q.moveTo(...p))}
-  check();if(tab!=='lieu')pane();draw()}catch(e){console.error(e);say('Les bâtiments n’ont pas pu se charger. Rouvrez le plan pour réessayer.')}};
+  check();if(tab!=='lieu')pane();draw();if(ctx.carte){const p=L93.versLambert(ctx.point.lat,ctx.point.lon),x=p.x-s.x+W/2,y=s.y+H/2-p.y;open3d([x-60,y-45,x+60,y+45])}}catch(e){console.error(e);say(ctx.carte?'La carte de l’IGN ne répond pas. Fermez et réessayez.':'Les bâtiments n’ont pas pu se charger. Rouvrez le plan pour réessayer.')}};
 // Un décalage garde la place réelle des éléments ; un autre lieu emporte la disposition telle quelle.
 const deplacer=n=>{const a=S.site,dx=n.x-a.x,dy=n.y-a.y;if(!dx&&!dy)return say('La carte est déjà centrée ici');const pres=Math.hypot(dx,dy)<600,av=local();S.site=n;lieuConnu=true;
  S.reperes=pres?S.reperes.map(r=>({...r,x:r.x-dx,y:r.y+dy})):[];if(pres)for(const i of S.items){if(i.p)i.p=i.p.map(p=>[p[0]-dx,p[1]+dy]);else{i.x-=dx;i.y+=dy}}else if(av)S.items=S.items.filter(i=>i.t!=='pas');
  if(local()&&!S.items.some(i=>i.t==='pas'))S.items.push(...passages());undo=[];redo=[];sel=null;carte();refresh();V={...V,x:W/2,y:H/2};const poses=S.items.some(i=>i.t!=='pas');if(!pres)V.z=Math.max(1.2,Math.min(cw/W,ch/H));draw();say(pres?'Carte recentrée':poses?'Carte déplacée. Les éléments ont suivi : vérifiez leur position.':'Carte prête. Posez vos éléments.')};
 $('lieu').onclick=()=>{tab='lieu';if(!rech.q)rech.q=ctx.getEvent().lieu||'';pane();if(petit())dock('lieu')};if(!edit)$('lieu').hidden=true;
 let ro;const start=()=>{lib();bases();carte();refresh();ro=new ResizeObserver(size);ro.observe($('map'));document.fonts?.ready.then(draw)};
-const titre=()=>{const e=ctx.getEvent();$('ti').textContent=e.titre||'Évènement';$('st').textContent=[ctx.fmtD(e.date),e.lieu,edit?'':'lecture seule'].filter(Boolean).join(' · ')};
+const titre=()=>{const e=ctx.getEvent();$('ti').textContent=e.titre||'Évènement';$('st').textContent=[ctx.carte?'':ctx.fmtD(e.date),e.lieu,edit||ctx.carte?'':'lecture seule'].filter(Boolean).join(' · ')};
 if(ctx.initial)try{load(JSON.parse(ctx.initial))}catch{ctx.toast('Plan enregistré illisible')}
 dernier=ser();if(edit&&!lieuConnu){tab='lieu';rech.q=ctx.getEvent().lieu||''}titre();start();if(edit&&!lieuConnu&&petit())dock('lieu');
 $('fin').onclick=()=>ctx.fermer?.();
+if(ctx.carte){$('d3x').innerHTML='<span class="lg">Retour à la carte</span><span class="ct">← Carte</span>';$('d3c').textContent='Revenir au départ';$('d3f').hidden=true;$('go3').hidden=true}
 const api={get S(){return S},get A(){return A},scr,open3d,setTool,focus:()=>$('fin').focus({focusVisible:false}),demonter:async()=>{if(fini)return;fini=true;removeEventListener('keydown',clavier);removeEventListener('keyup',lacher);removeEventListener('blur',lacher);vv?.removeEventListener('resize',saisie);ro?.disconnect();window.Vue3D?.close();if(dirty)await flush()},enregistrer:async()=>{if(dirty)await flush();return!dirty},get modifie(){return dirty}};return api};
 return{mount}})();

@@ -308,5 +308,5 @@
       return R && preparer(R, q, L, largeur);
     } catch (e) { console.warn('Voirie', e); return null; }
   };
-  return { relever, charger, preparer, jalons, connus, lireTuile };
+  return { relever, charger, preparer, jalons, connus, lireTuile, versDegres };
 })();

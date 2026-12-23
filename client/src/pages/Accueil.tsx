@@ -5,7 +5,7 @@ import { Alert, Card, Progress, Table, Tag, Typography } from 'antd';
 import { api } from '../api';
 import type { SyntheseAccueil } from '../types';
 import { formatLong } from '../lib/projets';
-import { SettingOutlined } from '@ant-design/icons';
+import { GlobalOutlined, SettingOutlined } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext';
 import { ICONES_MODULES, ICONE_MODULE_PAR_DEFAUT, entreeDuModule } from '../lib/navigation';
 import { LIBELLES_NIVEAUX } from '../lib/droits';
@@ -120,6 +120,13 @@ export default function Accueil() {
             />
           );
         })}
+        <Tuile
+          icone={<GlobalOutlined />}
+          titre="Carte"
+          description="La ville vue du ciel et en 3D, à consulter librement, sans passer par un événement."
+          etiquette={null}
+          onClick={() => navigate('/carte-ville')}
+        />
         {estSuperAdmin && (
           <Tuile
             icone={<SettingOutlined />}
