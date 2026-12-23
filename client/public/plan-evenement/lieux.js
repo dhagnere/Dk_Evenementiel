@@ -337,7 +337,7 @@ window.LieuxIGN = (() => {
    * Sur la carte et son bord, les hauteurs viennent du LiDAR HD, hors bâtiments ; la photo écarte ce qui n'est pas vert
    * (grues, mâts, bateaux, camions). Plus loin, ou sans LiDAR, des arbres types occupent les bois et haies de la BD TOPO.
    */
-  const vegetation = (G, env, mesures, prepare, C = CADRE) => {
+  const relever = (G, env, mesures, prepare, C = CADRE) => {
     const w = (C[2] - C[0]) * 2, h = (C[3] - C[1]) * 2, n = w * h, L = env.L, LL = L[2] - L[0], LH = L[3] - L[1];
     const [, pc] = toileDe(LL, LH);
     pc.imageSmoothingQuality = 'high';
@@ -426,6 +426,18 @@ window.LieuxIGN = (() => {
       if (haut > 2.5 && r > 1) a.push([p.x / 2 + C[0], p.y / 2 + C[1], haut, Math.min(r, 6.5)]);
     }
     return { a: [...a, ...semis(C, 1500)], b: buissons, releve: true };
+  };
+
+  /** Vrai pour un point hors de l'eau : bassins, canaux et plans d'eau de la BD TOPO, îles comprises comme terre ferme. */
+  const horsEau = (eaux) => {
+    const dans = (x, y, l) => { let k = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > y !== l[j][1] > y && x < ((l[j][0] - l[i][0]) * (y - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) k = !k; return k; };
+    const cadres = eaux.map((q) => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of q[0]) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return { q, x0, y0, x1, y1 }; });
+    return ([x, y]) => !cadres.some((c) => x > c.x0 && x < c.x1 && y > c.y0 && y < c.y1 && dans(x, y, c.q[0]) && !c.q.slice(1).some((t) => dans(x, y, t)));
+  };
+  /** Rien ne pousse dans l'eau : un bateau ou un ponton verdâtre passait pour une haie. La mer est écartée à part (littoral.js). */
+  const vegetation = (G, env, ...suite) => {
+    const r = relever(G, env, ...suite), sec = horsEau([...(env.e ?? []), ...(G.e ?? [])]);
+    return { ...r, a: r.a.filter(sec), b: r.b.filter(sec) };
   };
 
 
