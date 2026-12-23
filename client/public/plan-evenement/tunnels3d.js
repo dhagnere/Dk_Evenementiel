@@ -28,6 +28,77 @@ window.Tunnels3D = (() => {
     /** Garde-corps entre deux points du plan, au niveau y. */
     const gardeCorps = (a, b, y) => { for (const h of [1.1, 0.62]) F.barre(P(...a, y + h), P(...b, y + h), h > 1 ? 0.05 : 0.025, ACIER); const n = Math.max(1, Math.round(dist(a, b) / 1.8)); for (let k = 0; k < n; k++) { const p = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]; F.barre(P(...p, y), P(...p, y + 1.1), 0.035, ACIER); } };
 
+    /**
+     * Accès d'une dalle : rampes piétonnes qui y montent, descentes de voitures qui passent dessous. Rend de quoi situer un point :
+     * niveau(x, y) sur une rampe ou dans une descente (null ailleurs), et bord(x, y), vrai sur un côté de la dalle laissé ouvert.
+     */
+    const acceder = (A, h, ep) => {
+      const pt = (u, v) => [A.o[0] + A.U[0] * u + A.V[0] * v, A.o[1] + A.U[1] * u + A.V[1] * v], uv = (x, y) => [(x - A.o[0]) * A.U[0] + (y - A.o[1]) * A.U[1], (x - A.o[0]) * A.V[0] + (y - A.o[1]) * A.V[1]];
+      const Q = (u, v, y) => P(...pt(u, v), y), rampe = (a, b, y0, y1) => { for (const k of [1.05, 0.6]) F.barre(Q(a[0], a[1], y0 + k), Q(b[0], b[1], y1 + k), k > 1 ? 0.05 : 0.025, ACIER); };
+      const DALLE = teinte('#c9bfab'), JOINT = teinte('#9d9484');
+      for (const r of A.rampes) {
+        const L = r.u1 - r.u0, n = Math.round(Math.abs(L) / 1.5), y = (k) => (h * k) / n, u = (k) => r.u0 + (L * k) / n;
+        for (let k = 0; k < n; k++) {
+          const f = 0.96 + 0.05 * (k % 2), a = u(k), b = u(k + 1);
+          F.q(Q(a, r.v0, y(k)), Q(b, r.v0, y(k + 1)), Q(b, r.v1, y(k + 1)), Q(a, r.v1, y(k)), DALLE.map((v) => v * f));
+          if (k % 3 === 0) F.q(Q(a, r.v0, y(k) + 0.012), Q(a + Math.sign(L) * 0.07, r.v0, y(k) + 0.02), Q(a + Math.sign(L) * 0.07, r.v1, y(k) + 0.02), Q(a, r.v1, y(k) + 0.012), JOINT);
+          for (const v of [r.v0, r.v1]) { // mur sous la rampe, muret et garde-corps
+            F.q(Q(a, v, 0), Q(b, v, 0), Q(b, v, y(k + 1) + 0.15), Q(a, v, y(k) + 0.15), CLAIR);
+            if (y(k + 1) > 0.35) { rampe([a, v], [b, v], y(k), y(k + 1)); F.barre(Q(a, v, y(k)), Q(a, v, y(k) + 1.05), 0.035, ACIER); }
+          }
+        }
+      }
+      for (const t of A.tremies) {
+        const L = t.u1 - t.u0, sens = Math.sign(L), n = Math.round(Math.abs(L) / 1.5), y = (k) => -t.fond * Math.min(1, k / n), u = (k) => t.u0 + (L * k) / n, haut = 1.15, prof = 9;
+        for (let k = 0; k < n; k++) {
+          const a = u(k), b = u(k + 1);
+          C.q(Q(a, t.v0, y(k)), Q(b, t.v0, y(k + 1)), Q(b, t.v1, y(k + 1)), Q(a, t.v1, y(k)), [1, 1, 1], [[a / 12, t.v0 / 12], [b / 12, t.v0 / 12], [b / 12, t.v1 / 12], [a / 12, t.v1 / 12]]);
+          for (const v of [t.v0, t.v1]) {
+            F.q(Q(a, v, y(k)), Q(b, v, y(k + 1)), Q(b, v, 0.2), Q(a, v, 0.2), BETON);
+            F.q(Q(a, v, 0.2), Q(b, v, 0.2), Q(b, v + (v === t.v0 ? -0.25 : 0.2), 0.2), Q(a, v + (v === t.v0 ? -0.25 : 0.2), 0.2), CLAIR);
+          }
+          if (-y(k + 1) > 0.35) { rampe([a, t.v0 - 0.12], [b, t.v0 - 0.12], 0.2, 0.2); F.barre(Q(a, t.v0 - 0.12, 0.2), Q(a, t.v0 - 0.12, 1.25), 0.035, ACIER); }
+          trous.push([pt(a, t.v0 - 0.02), pt(b, t.v0 - 0.02), pt(b, t.v1 + 0.02), pt(a, t.v1 + 0.02)]);
+        }
+        // Porte : linteau sous la dalle, puis les premiers mètres du parking, éclairés
+        const a = t.u1, b = t.u1 + sens * prof, f = -t.fond, ends = [[0, t.v0], [t.v1, 5.9]];
+        F.q(Q(a, 0, haut), Q(a, 5.9, haut), Q(a, 5.9, h + 0.12), Q(a, 0, h + 0.12), CLAIR);
+        for (const [v0, v1] of ends) F.q(Q(a, v0, 0), Q(a, v1, 0), Q(a, v1, haut), Q(a, v0, haut), CLAIR);
+        gardeCorps(pt(a, 0.15), pt(a, 5.9), h + 0.12);
+        F.q(Q(a - sens * 0.03, t.v0, haut), Q(a - sens * 0.03, t.v1, haut), Q(a - sens * 0.03, t.v1, haut + 0.22), Q(a - sens * 0.03, t.v0, haut + 0.22), teinte('#e2b21b')); // gabarit de hauteur
+        trous.push([pt(a, t.v0), pt(b, t.v0), pt(b, t.v1), pt(a, t.v1)]);
+        S.q(Q(a, t.v0, f), Q(b, t.v0, f), Q(b, t.v1, f), Q(a, t.v1, f), [0.4, 0.38, 0.33], [[0, 0], [0.7, 0], [0.7, 0.4], [0, 0.4]]);
+        for (const v of [t.v0, t.v1]) D.q(Q(a, v, f), Q(b, v, f), Q(b, v, haut), Q(a, v, haut), CLAIR.map((q) => q * 0.36));
+        D.q(Q(a, t.v0, haut), Q(b, t.v0, haut), Q(b, t.v1, haut), Q(a, t.v1, haut), SOMBRE.map((q) => q * 0.6));
+        D.q(Q(b, t.v0, f), Q(b, t.v1, f), Q(b, t.v1, haut), Q(b, t.v0, haut), [0.02, 0.02, 0.025]);
+        for (const k of [2.5, 6]) D.q(Q(a + sens * k, 2.6, haut - 0.03), Q(a + sens * (k + 1.4), 2.6, haut - 0.03), Q(a + sens * (k + 1.4), 3, haut - 0.03), Q(a + sens * k, 3, haut - 0.03), [2.2, 2, 1.55]);
+        if (t.p) { // panneau de parking, tourné vers la rue
+          const c = document.createElement('canvas'), x = c.getContext('2d');
+          c.width = c.height = 128;
+          x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#1450a3'; x.fillRect(6, 6, 116, 116); x.fillStyle = '#fff'; x.font = 'bold 104px "Barlow Condensed",Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('P', 64, 70);
+          const map = new X.CanvasTexture(c), w = P(...pt(t.u0 + sens * 0.6, t.v0 - 0.6), 2.55);
+          map.encoding = X.sRGBEncoding;
+          const mt = new X.MeshStandardMaterial({ map, roughness: 0.6, side: X.DoubleSide }), m = new X.Mesh(new X.PlaneGeometry(0.8, 0.8), mt), o = pt(t.u0 - sens * 10, t.v0 - 0.6), q = P(...o, 2.55);
+          mt.userData.propre = true;
+          m.position.set(...w);
+          m.lookAt(...q);
+          m.castShadow = true;
+          g.add(m);
+          F.barre(P(...pt(t.u0 + sens * 0.65, t.v0 - 0.6), 0), P(...pt(t.u0 + sens * 0.65, t.v0 - 0.6), 2.95), 0.03, ACIER);
+        }
+      }
+      const part = (r, u) => (u - r.u0) / (r.u1 - r.u0);
+      return {
+        niveau: (x, y) => {
+          const [u, v] = uv(x, y);
+          for (const r of A.rampes) { const k = part(r, u); if (k >= 0 && k <= 1 && v > r.v0 && v < r.v1) return h * k; }
+          for (const t of A.tremies) { const k = part(t, u); if (k >= 0 && k * Math.abs(t.u1 - t.u0) < Math.abs(t.u1 - t.u0) + 5 && v > t.v0 && v < t.v1) return -t.fond * Math.min(1, k); }
+          return null;
+        },
+        bord: (x, y) => { const [u, v] = uv(x, y); return A.rampes.some((r) => Math.abs(u - r.u1) < 0.2 && v > r.v0 && v < r.v1) || A.tremies.some((t) => Math.abs(u - t.u1) < 0.2 && v > t.v0 && v < t.v1); },
+      };
+    };
+
     // ————— Rues couvertes —————
     for (const d of env.dalles || []) {
       const m = d.l[d.l.length >> 1];
@@ -60,9 +131,10 @@ window.Tunnels3D = (() => {
       g.add(dessus);
       // Pourtour : mur plein, ouvert là où passe la rue, garde-corps au bord du vide
       const libre = (u, w) => pres(axe, u, w).e < e;
+      const K = d.acces && acceder(d.acces, h, ep);
       d.c.forEach((a, i) => {
         const z = d.c[(i + 1) % d.c.length], l = dist(a, z);
-        if (l < 0.05) return;
+        if (l < 0.05 || K?.bord((a[0] + z[0]) / 2, (a[1] + z[1]) / 2)) return; // une rampe ou une porte s'ouvre ici
         const m2 = Math.max(1, Math.round(l / 0.5)), pt = (r) => [a[0] + (z[0] - a[0]) * r, a[1] + (z[1] - a[1]) * r];
         for (let j = 0; j < m2; j++) { const u = pt(j / m2), w = pt((j + 1) / m2), v = libre((u[0] + w[0]) / 2, (u[1] + w[1]) / 2); F.q(P(...u, v ? h - ep : 0), P(...w, v ? h - ep : 0), P(...w, h + 0.12), P(...u, h + 0.12), v ? CLAIR : BETON); }
         const mi = pt(0.5), no = [(-(z[1] - a[1]) / l) * 1.6, ((z[0] - a[0]) / l) * 1.6];
@@ -76,7 +148,7 @@ window.Tunnels3D = (() => {
         D.q(at(p, -e, h - ep), at(p, e, h - ep), at(q, e, h - ep), at(q, -e, h - ep), lueur(BETON, p.s, 0.3));
         if (Math.floor(q.s / 6) !== Math.floor(p.s / 6)) lampe(p, h - ep - 0.03, e);
       }
-      dalles.push({ c: d.c, h, axe, e, b });
+      dalles.push({ c: d.c, h, axe, e, b, K });
     }
 
     // ————— Voies souterraines —————
@@ -154,16 +226,28 @@ window.Tunnels3D = (() => {
 
     const surDalle = (x, y) => dalles.find((d) => x > d.b[0] && x < d.b[2] && y > d.b[1] && y < d.b[3] && OU.dans(x, y, d.c));
     const lieu = (x, y) => { let r = null; for (const v of voies) { const q = pres(v.s, x, y); if (q.e < v.e && (!r || q.e < r.e)) { const a = v.s[q.i], b = v.s[q.i + 1]; r = { e: q.e, y: a.f + (b.f - a.f) * q.t, couvert: b.couvert, bord: v.e - q.e }; } } return r; };
+    const montees = dalles.filter((d) => d.K), rampe = (x, y) => { for (const d of montees) if (Math.abs(x - (d.b[0] + d.b[2]) / 2) < 70 && Math.abs(y - (d.b[1] + d.b[3]) / 2) < 70) { const n = d.K.niveau(x, y); if (n !== null) return n; } return null; };
+    /** Sol sous les pieds, pour qui vient du niveau avant : rampe, descente, dessus de la dalle, sinon la rue. Une descente file sous la dalle. */
+    const sol = (x, y, avant) => { const n = rampe(x, y), d = surDalle(x, y); if (d?.K && avant > d.h / 2) return d.h; return n ?? 0; };
+    const CORPS = Array.from({ length: 8 }, (_, k) => [Math.cos((k * Math.PI) / 4) * 0.32, Math.sin((k * Math.PI) / 4) * 0.32]);
     return {
       g, trous, voies, dalles, obstacles: mU,
-      /** Niveau du dessus de la dalle, pour les objets posés dessus. */
-      dalle: (x, y) => surDalle(x, y)?.h || 0,
+      /** Niveau du dessus de la dalle ou d'une rampe, pour les objets posés dessus. */
+      dalle: (x, y) => surDalle(x, y)?.h || (montees.length && rampe(x, y)) || 0,
+      /** Vrai si le promeneur, au niveau donné, marche sur une dalle ou une rampe : ce qui est posé dans la rue ne l'arrête plus. */
+      perche: (x, y, niv) => montees.length > 0 && Math.abs(niv) > 0.02 && niv > -1.5 && (!!surDalle(x, y)?.K || rampe(x, y) !== null),
+      /** Niveau de départ : le dessus, quand la dalle a un accès à pied. */
+      depart: (x, y) => (surDalle(x, y)?.K ? surDalle(x, y).h : 0),
       /** Niveau du promeneur : celui de la galerie s'il y est descendu, sinon la rue. */
-      niveau: (x, y, avant) => { const q = voies.length ? lieu(x, y) : null; return !q || (q.couvert && avant > -1.5) ? 0 : q.y; },
+      niveau: (x, y, avant) => { if (montees.length) { const n = sol(x, y, avant); if (n) return n; } const q = voies.length ? lieu(x, y) : null; return !q || (q.couvert && avant > -1.5) ? 0 : q.y; },
       /** Vrai si le promeneur, au niveau donné, toucherait une paroi de tunnel ou entrerait dans la masse d'une dalle. */
-      bloque: (x, y, niv) => { if (niv < -1.5) return !((lieu(x, y)?.bord ?? 0) > 0.4); const d = dalles.length && surDalle(x, y); return !!d && pres(d.axe, x, y).e > d.e - 0.35; },
+      bloque: (x, y, niv) => { if (niv < -1.5) return !((lieu(x, y)?.bord ?? 0) > 0.4); const d = dalles.length && surDalle(x, y), n = montees.length ? rampe(x, y) : null;
+        // Près d'une dalle où l'on monte, on ne franchit ni mur ni vide : le sol doit rester à hauteur de pas tout autour des pieds
+        if (montees.length && (n !== null || d?.K || CORPS.some(([a, b]) => rampe(x + a, y + b) !== null)) && [[0, 0], ...CORPS].some(([a, b]) => Math.abs(sol(x + a, y + b, niv) - niv) > 0.4)) return true;
+        if (d?.K && (niv > d.h / 2 || n !== null)) return false;
+        return !!d && pres(d.axe, x, y).e > d.e - 0.35; },
       /** Ni arbre ni buisson au-dessus d'une rampe ouverte ou sur une dalle. */
-      ouvert: (x, y) => { if (surDalle(x, y)) return true; const q = voies.length && lieu(x, y); return !!q && !q.couvert; },
+      ouvert: (x, y) => { if (surDalle(x, y) || (montees.length && rampe(x, y) !== null)) return true; const q = voies.length && lieu(x, y); return !!q && !q.couvert; },
       /** Rue raccourcie là où elle entre dans un tunnel, pour que son bout arrondi ne déborde pas de l'entrée. */
       rogner: (r) => {
         if (!bouts.size || r.p.length < 2) return r;
@@ -174,7 +258,7 @@ window.Tunnels3D = (() => {
         return debut || fin ? { ...r, p } : r;
       },
       /** Pas de lampadaire dans une trémie ni sous une dalle. */
-      lampeGenee: (x, y) => !!surDalle(x, y) || !!(voies.length && lieu(x, y)),
+      lampeGenee: (x, y) => !!surDalle(x, y) || (montees.length > 0 && rampe(x, y) !== null) || !!(voies.length && lieu(x, y)),
       vide: !voies.length && !dalles.length,
     };
   };

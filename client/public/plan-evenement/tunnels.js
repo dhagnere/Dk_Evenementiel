@@ -75,5 +75,27 @@ window.Tunnels = (() => {
     }
     return r;
   };
-  return { couvertures };
+
+  /**
+   * Accès relevés à la main sur la photo aérienne et le LiDAR, là où la BD TOPO ne les donne pas. Repère : o en Lambert 93, u le long
+   * de l'immeuble, v vers la rue, en mètres. rampes : montée piétonne du pied (u0) au dessus de la dalle (u1). tremies : descente de
+   * voitures de la rue (u0) à la porte sous la dalle (u1), fond mètres plus bas ; p : panneau de parking.
+   */
+  const CONNUS = [{
+    // Parvis de la Communauté urbaine, au-dessus de la rue du Pertuis de la Marine
+    o: [655809.4, 7104675.2], u: [0.72443, -0.68935], v: [-0.68935, -0.72443],
+    contour: [[0.8, 0], [47.5, 0], [47.5, 5.9], [49, 5.9], [49, 9.9], [47, 9.9], [47, 20.9], [1.4, 20.9], [1.4, 9.9], [-1, 9.9], [-1, 5.9], [0.8, 5.9]],
+    rampes: [{ u0: -19, u1: -1, v0: 5.9, v1: 9.9 }, { u0: 68, u1: 49, v0: 5.9, v1: 9.9 }],
+    tremies: [{ u0: -19, u1: 0.8, v0: 1, v1: 5.7, fond: 1.45 }, { u0: 67, u1: 47.5, v0: 1, v1: 5.7, fond: 1.45, p: true }],
+  }];
+  /** Donne à une dalle connue son contour net et ses accès. x0, y1 : coin nord-ouest de la carte en Lambert 93. */
+  const amenager = (dalles, x0, y1) => {
+    for (const k of CONNUS) {
+      const o = [k.o[0] - x0, y1 - k.o[1]], U = [k.u[0], -k.u[1]], V = [k.v[0], -k.v[1]], pt = (u, v) => [o[0] + U[0] * u + V[0] * v, o[1] + U[1] * u + V[1] * v], m = pt(24, 11);
+      const d = dalles.find((q) => q.l.some((a) => dist(a, m) < 12));
+      if (d) { d.c = k.contour.map((q) => pt(...q)); d.acces = { o, U, V, rampes: k.rampes, tremies: k.tremies }; }
+    }
+    return dalles;
+  };
+  return { couvertures, amenager };
 })();
