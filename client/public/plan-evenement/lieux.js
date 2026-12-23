@@ -188,7 +188,7 @@ window.LieuxIGN = (() => {
     q.tunnels = [...T.lignes(rou.filter(enBas), route), ...T.lignes(fer.filter(enBas), () => ({ n: '', l: 0, t: 'Voie ferrée', a: 0, d: 0 }))];
     const M = window.Tunnels && (await sol);
     q.dalles = M ? window.Tunnels.couvertures(rou.filter(auSol).flatMap((f) => T.hautes(f).map((p) => ({ p, r: route(f.properties) }))), M, Z, (x, y) => q.b.some((b) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && dansContour(x, y, b.p[0]))) : [];
-    window.Tunnels?.amenager(q.dalles, s.x - W / 2, s.y + H / 2);
+    window.Tunnels?.amenager(q.dalles, s.x - W / 2, s.y + H / 2, Z);
     window.Edifices?.typer(q.b, q, s);
     return q;
   };

@@ -101,8 +101,12 @@ window.Tunnels3D = (() => {
 
     // ————— Rues couvertes —————
     for (const d of env.dalles || []) {
-      const m = d.l[d.l.length >> 1];
-      if (!garde(...m)) continue;
+      const m = [(d.l[0][0] + d.l[d.l.length - 1][0]) / 2, (d.l[0][1] + d.l[d.l.length - 1][1]) / 2];
+      if (!garde(...m)) { // dessinée par le quartier voisin : ici, seul le sol s'ouvre sur les descentes
+        const A = d.acces;
+        if (A) for (const t of A.tremies) { const z = t.u1 + Math.sign(t.u1 - t.u0) * 9; trous.push([[t.u0, t.v0], [z, t.v0], [z, t.v1], [t.u0, t.v1]].map(([u, v]) => [A.o[0] + A.U[0] * u + A.V[0] * v, A.o[1] + A.U[1] * u + A.V[1] * v])); }
+        continue;
+      }
       const s = OU.suivre(d.l, 1.5), n = s.length, e = larg(d.r) / 2, h = d.h, p0 = s[0], p1 = s[n - 1];
       const axe = [{ x: p0.x - p0.u * 5, y: p0.y - p0.v * 5 }, ...s, { x: p1.x + p1.u * 5, y: p1.y + p1.v * 5 }], ep = Math.min(0.5, h * 0.16);
       const x = d.c.map((q) => q[0]), y = d.c.map((q) => q[1]), b = [Math.min(...x), Math.min(...y), Math.max(...x), Math.max(...y)], k = 8;

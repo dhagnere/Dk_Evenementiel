@@ -146,7 +146,7 @@ window.Ville3D = (() => {
         if (!vif()) return;
         ajout(OU.poser(env, P, { largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] }));
         ajout(TR.buts(env.sport, P));
-        for (const g of o.garer(env, (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), (px, py) => (env.mer ? env.mer.altitude(px, py) : 0))) ajout(g);
+        for (const g of o.garer(env, (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), (px, py) => (env.mer ? env.mer.altitude(px, py) : 0) + env.souterrain.dalle(px, py))) ajout(g);
         ajout(o.solide(Edifices3D.enceintes(env, P, { RT: env.r, largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] })));
         await pause();
         if (!vif()) return;

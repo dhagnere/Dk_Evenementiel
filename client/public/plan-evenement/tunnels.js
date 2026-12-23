@@ -84,16 +84,21 @@ window.Tunnels = (() => {
   const CONNUS = [{
     // Parvis de la Communauté urbaine, au-dessus de la rue du Pertuis de la Marine
     o: [655809.4, 7104675.2], u: [0.72443, -0.68935], v: [-0.68935, -0.72443],
+    axe: [[1.9, 15.2], [45.5, 15.2]], haut: 2.97, rue: { n: 'Rue du Pertuis de la Marine', l: 4, t: 'Route à 1 chaussée', a: 1, d: 1 },
     contour: [[0.8, 0], [47.5, 0], [47.5, 5.9], [49, 5.9], [49, 9.9], [47, 9.9], [47, 20.9], [1.4, 20.9], [1.4, 9.9], [-1, 9.9], [-1, 5.9], [0.8, 5.9]],
     rampes: [{ u0: -19, u1: -1, v0: 5.9, v1: 9.9 }, { u0: 68, u1: 49, v0: 5.9, v1: 9.9 }],
     tremies: [{ u0: -19, u1: 0.8, v0: 1, v1: 5.7, fond: 1.45 }, { u0: 67, u1: 47.5, v0: 1, v1: 5.7, fond: 1.45, p: true }],
   }];
-  /** Donne à une dalle connue son contour net et ses accès. x0, y1 : coin nord-ouest de la carte en Lambert 93. */
-  const amenager = (dalles, x0, y1) => {
+  /**
+   * Pose les dalles connues, avec leur contour net et leurs accès, que le relief les ait montrées ou non : au bord d'un quartier, ou
+   * quand l'IGN tarde à répondre, il ne les montre pas. x0, y1 : coin nord-ouest de la carte en Lambert 93 ; Z : zone relevée.
+   */
+  const amenager = (dalles, x0, y1, Z) => {
     for (const k of CONNUS) {
       const o = [k.o[0] - x0, y1 - k.o[1]], U = [k.u[0], -k.u[1]], V = [k.v[0], -k.v[1]], pt = (u, v) => [o[0] + U[0] * u + V[0] * v, o[1] + U[1] * u + V[1] * v], m = pt(24, 11);
-      const d = dalles.find((q) => q.l.some((a) => dist(a, m) < 12));
-      if (d) { d.c = k.contour.map((q) => pt(...q)); d.acces = { o, U, V, rampes: k.rampes, tremies: k.tremies }; }
+      if (m[0] < Z[0] - 60 || m[0] > Z[2] + 60 || m[1] < Z[1] - 60 || m[1] > Z[3] + 60) continue;
+      for (let i = dalles.length - 1; i >= 0; i--) if (dalles[i].l.some((a) => dist(a, m) < 25)) dalles.splice(i, 1);
+      dalles.push({ l: k.axe.map((q) => pt(...q)), h: k.haut, r: k.rue, c: k.contour.map((q) => pt(...q)), acces: { o, U, V, rampes: k.rampes, tremies: k.tremies } });
     }
     return dalles;
   };
