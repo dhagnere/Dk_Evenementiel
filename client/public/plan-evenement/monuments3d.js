@@ -522,9 +522,10 @@ window.Monuments3D = (() => {
     return O.fusion(D.fin());
   };
 
+  MAT.paves = () => m('#6f665b', { ...deux, roughness: 0.95, map: briques() });
   /** Mémorial des Alliés, sur la digue : mur de pavés de Dunkerque et drapeaux des armées. */
   const allies = () => {
-    const D = new Dessin(); D.boite('socle', 15, 0.25, 6, 0, 0, 0); D.boite('socle', 13, 0.25, 4, 0, 0.25, 0); D.boite('briqueJaune', 10.5, 3.9, 1.5, 0, 0.5, 0); D.boite('socle', 10.7, 0.15, 1.7, 0, 4.4, 0);
+    const D = new Dessin(); D.boite('socle', 15, 0.25, 6, 0, 0, 0); D.boite('socle', 13, 0.25, 4, 0, 0.25, 0); D.boite('paves', 10.5, 3.9, 1.5, 0, 0.5, 0); D.boite('socle', 10.7, 0.15, 1.7, 0, 4.4, 0);
     D.k.plane(5.6, 1.9, O.sign('À LA GLORIEUSE MÉMOIRE', '#6d665a', '#d8d2c4', 1024, 340), 0.9, 2.9, 0.77); D.boite('rouge', 1.1, 1.3, 0.1, -3.6, 2.4, 0.76);
     [FR, ['#c4161c', '#1d3f94', '#c4161c'], ['#1b1a1c', '#f0c419', '#c4161c'], ['#c4161c', '#ffffff', '#c4161c'], ['#ffffff', '#c4161c', '#ffffff'], DK].forEach((c, i) => drapeau(D, -7 + i * 2.8, 0, -3.4, 7, c));
     return O.fusion(D.fin());
