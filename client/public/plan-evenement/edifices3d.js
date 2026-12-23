@@ -48,12 +48,13 @@ window.Edifices3D = (() => {
     const { L, at, profil, V, creux, verre, vois, F, Q } = c, f = b.rel, pr = profil(0, L), hm = Math.min(...pr.map((q) => q[1])), ux = 1 / 1.76, cache = vois(L / 2) && vois(L * 0.15) && vois(L * 0.85), SO = rgb(SOMBRE);
     const FA = { brique: F.mur, crepi: F.crep || F.cad, beton: F.crep || F.cad, tole: F.bar }, l = couches(f);
     /** Pan de y0 au toit, ou à y1 s'il s'arrête avant. */
-    const pan = (y0, y1, Fa, k) => { if (y1 <= hm) return Q(0, L, y0, y1, 0, Fa, k); for (let i = 1; i < pr.length; i++) { const [a, u] = pr[i - 1], [z, v] = pr[i], g = Math.min(y1, u), d = Math.min(y1, v); if (Math.max(g, d) > y0) Fa.q(at(a, y0), at(z, y0), at(z, Math.max(y0, d)), at(a, Math.max(y0, g)), k, [[a * ux, y0 * ux], [z * ux, y0 * ux], [z * ux, Math.max(y0, d) * ux], [a * ux, Math.max(y0, g) * ux]]); } };
+    const pan = (y0, y1, Fa, k, s0 = 0, s1 = L) => { if (y1 <= hm) return Q(s0, s1, y0, y1, 0, Fa, k); const p = s0 || s1 < L ? profil(s0, s1) : pr; for (let i = 1; i < p.length; i++) { const [a, u] = p[i - 1], [z, v] = p[i], g = Math.min(y1, u), d = Math.min(y1, v); if (Math.max(g, d) > y0) Fa.q(at(a, y0), at(z, y0), at(z, Math.max(y0, d)), at(a, Math.max(y0, g)), k, [[a * ux, y0 * ux], [z * ux, y0 * ux], [z * ux, Math.max(y0, d) * ux], [a * ux, Math.max(y0, g) * ux]]); } };
+    const hx = Math.max(...pr.map((q) => q[1])), monte = (a, z) => Math.min(...profil(Math.max(0, a), Math.min(L, z)).map((q) => q[1]));
     let plein = l.find((q) => !/vitre|fresque/.test(q[0])) || l[0];
     const jours = (y0, y1) => l.every((q) => q[2] >= y1 - 0.05 || q[3] <= y0 + 0.05 || !/vitre|fresque/.test(q[0]));
     // Fenêtres percées : la place est réservée avant de monter les couches
     const fe = [];
-    if (f.f && !cache && L > 2) { const [y, h, w, pas, k] = f.f.split(' '), n = Math.max(1, Math.floor((L + 0.4) / +pas)), e = L / n, W = Math.min(+w, e - 0.5); if (W > 0.4) for (let q = 0; q < 8; q++) { const a = +y + q * (f.et || 99); if (a + +h > hm - 0.25) break; if (jours(a, a + +h)) fe.push([a, a + +h, n, e, W, rgb(k)]); } }
+    if (f.f && !cache && L > 2) { const [y, h, w, pas, k] = f.f.split(' '), n = Math.max(1, Math.floor((L + 0.4) / +pas)), e = L / n, W = Math.min(+w, e - 0.5); if (W > 0.4) for (let q = 0; q < 8; q++) { const a = +y + q * (f.et || 99); if (a + +h > hx - 0.25) break; if (jours(a, a + +h)) fe.push([a, a + +h, n, e, W, rgb(k)]); } }
     const porte = b.entree && f.e && Math.hypot(c.mx - b.entree.x, c.my - b.entree.y) < 0.2;
     for (const [k, coul, y0, y1] of l) {
       if (y0 >= Math.max(...pr.map((q) => q[1])) - 0.02) break;
@@ -72,7 +73,7 @@ window.Edifices3D = (() => {
         let y = y0;
         for (const [a, z, n, e, W, ca] of tr) {
           if (a > y) au(y, a);
-          for (let i = 0; i < n; i++) { const m0 = i * e + (e - W) / 2, m1 = m0 + W; if (vois(i * e + e / 2) || (porte && a < 3 && Math.abs(i * e + e / 2 - L / 2) < Math.min(6, L * 0.5) / 2 + W / 2)) { Q(i * e, (i + 1) * e, a, z, 0, Fa, t); continue; } Q(i * e, m0, a, z, 0, Fa, t); Q(m1, (i + 1) * e, a, z, 0, Fa, t); creux(m0, m1, a, z, -0.14, ca); verre(m0, m1, a, z, -0.14); const j = Math.max(1, Math.round(W / 1.1)); for (let u = 0; u <= j; u++) { const s = m0 + ((W - 0.07) * u) / j; Q(s, s + 0.07, a, z, -0.1, F.cad, ca); } Q(m0, m1, z - 0.07, z, -0.1, F.cad, ca); Q(m0, m1, a, a + 0.07, -0.1, F.cad, ca); if (z - a > 2.6) for (let v = a + 1.4; v < z - 0.5; v += 1.4) Q(m0, m1, v, v + 0.07, -0.1, F.cad, ca); }
+          for (let i = 0; i < n; i++) { const m0 = i * e + (e - W) / 2, m1 = m0 + W; if (z > hm - 0.25 && monte(m0 - 0.1, m1 + 0.1) < z + 0.25) { pan(a, z, Fa, t, i * e, (i + 1) * e); continue; } if (vois(i * e + e / 2) || (porte && a < 3 && Math.abs(i * e + e / 2 - L / 2) < Math.min(6, L * 0.5) / 2 + W / 2)) { pan(a, z, Fa, t, i * e, (i + 1) * e); continue; } pan(a, z, Fa, t, i * e, m0); pan(a, z, Fa, t, m1, (i + 1) * e); creux(m0, m1, a, z, -0.14, ca); verre(m0, m1, a, z, -0.14); const j = Math.max(1, Math.round(W / 1.1)); for (let u = 0; u <= j; u++) { const s = m0 + ((W - 0.07) * u) / j; Q(s, s + 0.07, a, z, -0.1, F.cad, ca); } Q(m0, m1, z - 0.07, z, -0.1, F.cad, ca); Q(m0, m1, a, a + 0.07, -0.1, F.cad, ca); if (z - a > 2.6) for (let v = a + 1.4; v < z - 0.5; v += 1.4) Q(m0, m1, v, v + 0.07, -0.1, F.cad, ca); }
           y = z;
         }
         if (h1 > y) au(y, h1);

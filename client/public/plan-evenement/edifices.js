@@ -87,6 +87,7 @@ window.Edifices = (() => {
     { k: 'romain-rolland', x: 654295, y: 7104250, ry: -1.3454, r: [-35, 78, -39, 24], s: 1517, h: 15 },
     { k: 'piscine-delaune', x: 652985, y: 7103885, ry: 0.3837, r: [-28, 19, -14, 9], s: 952, h: 6.5 },
     { k: 'mairie-petite-synthe', x: 653561, y: 7103002, ry: -1.2356, r: [-9, 24, -12, 12], s: 723, h: 13 },
+    { k: 'mairie-coudekerque', x: 656472, y: 7102706, ry: 0, r: [-15, 6, -16, 4], s: 1266, h: 18 },
     { k: 'mairie-fort-mardyck', x: 651175, y: 7103766, ry: -2.8316, r: [-20, 20, -17, 14], s: 687, h: 9.5 },
   ];
   /** Ouvrages dessinés à part et posés en un point : modèle, Lambert 93, orientation. */

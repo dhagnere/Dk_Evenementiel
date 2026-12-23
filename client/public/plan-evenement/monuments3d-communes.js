@@ -1,6 +1,6 @@
 /*
  * Équipements des communes associées, d'après photos de rue : mairies de Saint-Pol-sur-Mer, de Petite-Synthe et de Fort-Mardyck, centre
- * Jean-Cocteau, centre Romain-Rolland, piscine Auguste-Delaune. Repère : x vers la droite de qui regarde la façade, z vers la rue ;
+ * Jean-Cocteau, centre Romain-Rolland, piscine Auguste-Delaune, hôtel de ville de Coudekerque-Branche. Repère : x vers la droite de qui regarde la façade, z vers la rue ;
  * les emprises sont celles de l'IGN, tournées dans ce repère.
  */
 (() => {
@@ -9,6 +9,7 @@
   Object.assign(MAT, {
     briqueSable: maconnerie('#957f57'), briqueOrangee: maconnerie('#a56b42'), briqueGrise: maconnerie('#4a4a50'), briqueSang: maconnerie('#8c4033'),
     betonBanche: () => m('#aba397', { ...deux, roughness: 0.95 }), betonOmbre: () => m('#8f887c', { ...deux, roughness: 0.95 }), betonClair: () => m('#c9c1b2', { ...deux, roughness: 0.9 }),
+    terreCuite: () => m('#b45f36', { ...deux, roughness: 0.8 }), bruneCuite: () => m('#6b5a4e', { ...deux, roughness: 0.8 }), aileMetal: () => m('#8d959a', { ...deux, roughness: 0.45, metalness: 0.4 }),
     turquoiseMenuiserie: () => m('#4f9a92', { ...deux, roughness: 0.6 }), bardagePale: () => m('#a4aab0', { ...deux, roughness: 0.55, metalness: 0.15 }), jauneAuvent: () => m('#e8b52a', { ...deux, roughness: 0.5 }),
     zincNoir: () => m('#34383c', { ...deux, roughness: 0.65, metalness: 0.15 }), brunToit: () => m('#6b4a3a', { ...deux, roughness: 0.85 }), creme2: () => m('#dccf9f', { ...deux, roughness: 0.85 }), vertPanneau: () => m('#6d8580', { ...deux, roughness: 0.5 }),
   });
@@ -160,6 +161,29 @@
     bloc(D, [[-19.7, 8.6], [-8.5, 11.2], [-8.5, 4.4], [-19.7, 1.8]], 0, 3.2, 'blanc', 'plinthe'); bloc(D, [[-8.5, 11.8], [-1.5, 13.3], [-1.5, 3], [-8.5, 3]], 0, 5.1, 'blanc', 'plinthe'); { const E = D.sous(-19.7, 8.6, -0.228); for (let i = 0; i < 4; i++) baie(E, 1.8 + i * 2.6, 1, 1.6, 1.3, { c: 'noir', n: 2, t: 0 }); }
     // Rotonde, au jardin
     { const c = [-0.9, -3.2], r = 6.6, K = D.k; K.add(new X.CylinderGeometry(r, r, 4.6, 36, 1, true), MAT.blanc(), c[0], 2.3, c[1]); K.cyl(r + 0.35, 0.5, MAT.zincNoir(), c[0], 4.75, c[1], 'y', r + 0.35, 36); K.cyl(r * 0.97, 0.9, MAT.zincNoir(), c[0], 5.4, c[1], 'y', 0.4, 36); if (!loin) for (let i = 0; i < 14; i++) { const t = (i * 2 * PI) / 14; K.box(1.5, 2.2, 0.1, MAT.vitrage(), c[0] + Math.sin(t) * (r + 0.02), 1.9, c[1] + Math.cos(t) * (r + 0.02), t); } bloc(D, [[-4.5, 4.5], [5, 4.5], [5, 1], [-4.5, 1]], 0, 3.1, 'blanc', 'plinthe'); }
+    return O.fusion(D.fin());
+  };
+
+  /** Hôtel de ville de Coudekerque-Branche : murs plissés de terre cuite, façade de verre sur la place de la République, grande aile de métal en guise de toit. Repère du nord : x vers l'est, z vers le sud. */
+  MODELES['mairie-coudekerque'] = (loin) => {
+    const D = new Dessin(), H = 13.6, P = '17.4 0.6,18.6 2.8,16 9,16.6 10.2,14.7 15.7,13.7 16.7,14.7 18.5,11.6 26.9,-29.2 10.9,-25.9 2.7,-24 1.9,-21.7 -4.4,-20.4 -5.1,-17.9 -11.7,-15.6 -12.5,-15.2 -13.5,-11.1 -15.3,-3.7 -12.5,-1.4 -13.5,7.6 -10,8.6 -7.7,16 -4.8,17.9 -0.6'.split(',').map((q) => q.split(' ').map(Number)).map(([e, n]) => [e, -n]).reverse();
+    let a = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length]; a += p[0] * q[1] - q[0] * p[1]; }); if (a > 0) P.reverse(); // chaque côté regarde dehors
+    bloc(D, P, 0, H, 'terreCuite', 'plinthe');
+    P.forEach((p, i) => {
+      const q = P[(i + 1) % P.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]), E = D.sous(p[0], p[1], Math.atan2(-(q[1] - p[1]), q[0] - p[0]));
+      if (l > 30) { // place de la République
+        E.boite('vitrage', l - 8, H - 1.4, 0.2, l / 2 , 1.4, 0.05); E.boite('zincNoir', l - 8, 1.4, 0.5, l / 2, 0, 0.15); const n = 22; for (let k = 0; k <= n; k++) E.boite('inox', 0.1, H - 1.4, 0.3, 4 + ((l - 8) * k) / n, 1.4, 0.1); for (let y = 1.4; y < H; y += 3) E.boite('inox', l - 8, 0.16, 0.34, l / 2, y, 0.1); for (const x of [2, l - 2]) for (const y of [1.2, 4.5, 7.8, 10.8]) baie(E, x, y, 2, 1.7, { c: 'noir', n: 2, t: 0 });
+        E.boite('noir', 4.4, 3, 0.2, l / 2, 1.4, 0.2); for (let k = 0; k < 8; k++) E.boite('socle', 9, 0.18, 4.4 - k * 0.5, l / 2, k * 0.18, 2.4 - k * 0.25); lettres(E, 'HÔTEL DE VILLE', 9, 0.95, l / 2, 5.2, 0.4, '#f4f2ea'); if (!loin) [[-9, FR], [-10.6, EU], [-12.2, FR]].forEach(([x, c]) => drapeau(E, l / 2 + x, 0, 7, 9, c)); return;
+      }
+      if (l < 2.2) return; const n = Math.max(1, Math.round(l / 3.4)), e = l / n; for (let k = 0; k < n; k++) { const x = (k + 0.5) * e, w = Math.min(2.2, e - 0.9); E.boite('bruneCuite', w, H - 0.8, 0.06, x, 0.4, 0.01); for (const y of [1.2, 4.4, 7.6, 10.7]) baie(E, x, y, w - 0.15, 1.75, { c: 'noir', n: 2, t: 0, z: 0.06 }); }
+      if (!loin) for (let y = 0.8; y < H; y += 0.8) E.boite('#a4552f', l, 0.03, 0.02, l / 2, y, 0.005);
+    });
+    // Aile de métal : plan incliné qui monte vers la place et déborde
+    const u = [0.931, -0.365], v = [-0.365, -0.931], c = [-5.5, -4.5], pt = (s, t, y) => [c[0] + u[0] * s + v[0] * t, y, c[1] + u[1] * s + v[1] * t], y = (t) => 14.6 + (t + 18) * 0.075;
+    { const S = 25, A = -19.5, B = 21, k = [pt(-S, A, y(A)), pt(S, A, y(A)), pt(S, B, y(B)), pt(-S, B, y(B))], b = k.map((q) => [q[0], q[1] - 0.45, q[2]]); D.face('aileMetal', ...k); D.face('aileMetal', b[3], b[2], b[1], b[0]); for (let i = 0; i < 4; i++) D.face('zincNoir', b[i], b[(i + 1) % 4], k[(i + 1) % 4], k[i]);
+      if (!loin) for (let i = 0; i <= 16; i++) { const s = -S + (2 * S * i) / 16; D.k.bar(pt(s, A, y(A) - 0.5), pt(s, B, y(B) - 0.5), 0.09, MAT.inox(), 4); }
+      for (const s of [-20, -10, 0, 10, 20]) D.k.bar(pt(s, 15, 10.5), pt(s, 19.5, y(19.5) - 0.5), 0.14, MAT.inox(), 6);
+      const Q = P.map(([x, z]) => [c[0] + (x - c[0]) * 0.93, c[1] + (z - c[1]) * 0.93]); bloc(D, Q, H, 14.7, 'vitrage', 'plinthe'); }
     return O.fusion(D.fin());
   };
 })();

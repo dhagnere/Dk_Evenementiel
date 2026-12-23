@@ -32,7 +32,6 @@
   [657356, 7103955, { m: 'brique:#98503f 2.9|vitre:#dddcd4 0.9|brique:#98503f', co: '#c9c5b8', po: '#dddcd4' }],
   [657818, 7104012, { m: 'brique:#8f4b38 3.6|tole:#b9bfc0', co: '#9aa1a3', po: '#8f4b38' }],
   [656118, 7102735, { m: 'brique:#a4533a 5.4|tole:#3d444b', co: '#2f353b', po: '#3d444b' }],
-  [656472, 7102706, { m: 'panneau:#93806f', f: '1.1 1.6 3.4 5.4 #33383c', et: 3.3, pt: '#cf7040 5.4 1.5', co: '#cf7040', po: '#cf7040', e: ['HÔTEL DE VILLE', '#cf7040', '#ffffff'] }],
   // ————— Craywick —————
   [646042, 7097487, { m: 'crepi:#eceae5', pt: '#23262a 6 0.35', co: '#474c54', po: '#b02a2a', e: ['SALLE ALBERT COSTENOBLE', '#eceae5', '#23262a'] }],
   [646240, 7097420, { m: 'brique:#b99a62', f: '0.9 1.9 1.1 2.7 #20283a', et: 3.3, co: '#8a5a48', po: '#8a5a48', e: ['MAIRIE', '#b99a62', '#ffffff'] }],
