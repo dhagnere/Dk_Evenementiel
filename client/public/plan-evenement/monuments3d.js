@@ -8,7 +8,7 @@ window.Monuments3D = (() => {
   const ardoise = () => texture('ardoise-monument', 256, 256, (g) => { g.fillStyle = '#d9dce0'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 16; y++) for (let x = -1; x < 16; x++) { const v = 196 + ((x * 37 + y * 91) % 48); g.fillStyle = `rgb(${v},${v + 2},${v + 6})`; g.fillRect(x * 16 + (y % 2) * 8, y * 16, 15, 14.6); } }, 1);
   const briques = () => texture('brique-monument', 512, 512, (g) => { g.fillStyle = '#cfc6ba'; g.fillRect(0, 0, 512, 512); for (let y = 0; y < 24; y++) for (let x = -1; x < 8; x++) { const v = 205 + Math.floor(50 * Math.abs((Math.sin((x & 7) * 127.1 + y * 311.7) * 43758.5) % 1)); g.fillStyle = `rgb(${v},${v - 6},${v - 10})`; g.fillRect(x * 64 + (y % 2) * 32 + 1.5, y * 21.33 + 1.5, 61, 18.4); } }, 1);
   const MAT = {
-    brique: () => m('#a34f38', { ...deux, roughness: 0.92, map: briques() }),
+    brique: () => m('#944a37', { ...deux, roughness: 0.92, map: briques() }),
     pierre: () => m('#c9bc9f', { ...deux, roughness: 0.9 }),
     socle: () => m('#a9a59b', { ...deux, roughness: 0.92 }),
     ardoise: () => m('#4b5159', { ...deux, roughness: 0.6, map: ardoise() }),
@@ -369,11 +369,11 @@ window.Monuments3D = (() => {
       E.arc('pierreRose', 0, 13.4, 3.1, 3.9, 0.5, 0, 16); E.demi('verre', 0, 13.4, 3.1, 0.24, 16);
       if (s > 0) E.k.plane(8.6, 0.8, O.sign('COMMUNAUTÉ URBAINE', '#93604a', '#d9ccb4', 1024, 96), 0, 17.95, 0.3);
     }
-    // Portique à colonnes baguées, sur le parvis
-    for (let i = 0; i < 9; i++) { const x = -28 + i * 4; D.k.cyl(0.55, 11.4, MAT.pierreRose(), x, 5.7, W + 4, 'y', 0.55, 10); if (!loin) for (const y of [2, 4, 6, 8, 10]) D.boite('pierreRose', 1.4, 0.9, 1.4, x, y - 0.4, W + 4); }
-    D.boite('pierreRose', 34, 1.3, 1.2, -12, 11.4, W + 4); D.boite('pierreRose', 34.6, 0.4, 5, -12, 12.7, W + 2); for (let i = 0; i < 9; i += 2) D.boite('pierreRose', 0.5, 0.9, 4, -28 + i * 4, 11.7, W + 2);
-    { const E = D.sous(-12, W + 4.4); E.arc('pierreRose', 0, 13, 4.2, 5, 0.6, -0.3, 16); E.demi('verriere', 0, 13, 4.2, -0.05, 16); }
-    if (!loin) for (let i = 0; i < 12; i++) drapeau(D, -48 + i * 3.4, 0, W + 7.5, 9.5, [EU, FR, EU][i % 3]);
+    // Portique à colonnes baguées, au milieu du parvis : il laisse libres les rampes et les entrées du parking, de part et d'autre
+    for (let i = 0; i < 8; i++) { const x = -13.5 + i * 4; D.k.cyl(0.55, 11.4, MAT.pierreRose(), x, 5.7, W + 4, 'y', 0.55, 10); if (!loin) for (const y of [4, 6, 8, 10]) D.boite('pierreRose', 1.4, 0.9, 1.4, x, y - 0.4, W + 4); }
+    D.boite('pierreRose', 30, 1.3, 1.2, 0.5, 11.4, W + 4); D.boite('pierreRose', 30.6, 0.4, 5, 0.5, 12.7, W + 2); for (let i = 0; i < 8; i += 2) D.boite('pierreRose', 0.5, 0.9, 4, -13.5 + i * 4, 11.7, W + 2);
+    { const E = D.sous(0.5, W + 4.4); E.arc('pierreRose', 0, 13, 4.2, 5, 0.6, -0.3, 16); E.demi('verriere', 0, 13, 4.2, -0.05, 16); }
+    if (!loin) for (let i = 0; i < 12; i++) drapeau(D, -20.4 + i * 3.86, 2.95, W + 20.1, 8, [EU, FR, EU][i % 3]); // le long de la rambarde, côté bassin
     // Rotonde, côté bassin
     { const E = D.sous(0.5, -17), r = 15.4; E.k.add(new X.CylinderGeometry(r - 1.2, r - 1.2, 13, 40, 1, true), MAT.verre(), 0, 6.5, 0); E.k.cyl(r + 0.4, 1.4, MAT.pierreRose(), 0, 13.2, 0, 'y', r + 0.4, 40); E.k.cyl(r + 0.9, 0.4, MAT.pierreRose(), 0, 14.1, 0, 'y', r + 0.9, 40); E.k.cyl(9.5, 3.4, MAT.verriere(), 0, 16, 0, 'y', 2.2, 12);
       for (let i = 0; i <= 14; i++) { const a = PI / 2 + (PI * i) / 14, x = Math.sin(a) * r, z = Math.cos(a) * r; for (const w of [i % 2 ? 0.35 : 0.8]) E.k.box(w, 13, w, MAT.pierreRose(), x, 6.5, z, a); }
@@ -405,8 +405,7 @@ window.Monuments3D = (() => {
     const S = [[8.6, -12], [14.5, -12], [14.5, -72], [5.4, -72]]; S.forEach((a, i) => rideau(D, a, S[(i + 1) % 4], 15.1, 18.8, 2.4, 2, loin, 'verriere')); bloc(D, S, 18.8, 19.1, 'inox', 'inox');
     // Magasin bas, à l'arrière
     const B = [[-19.9, Z], [19.9, Z], [19.9, -118.6], [-19.9, -118.6]]; bloc(D, B, 0, 6.6, 'brique', 'blanc'); bloc(D, [[-13, -84], [8, -84], [8, -90], [-13, -90]], 6.6, 9.6, 'vitrage', 'inox');
-    for (const s of [1, 2, 3]) { const a = B[s], b = B[(s + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]), E = D.sous(a[0], a[1], Math.atan2(-(b[1] - a[1]), b[0] - a[0])); const F = s === 1 ? E : E; F.boite('pierre', l, 0.6, 0.5, l / 2, 6.3, 0); F.boite('socle', l, 0.9, 0.3, l / 2, 0, 0); const n = Math.round(l / 4.6); for (let i = 0; i < n; i++) { const x = (l * (i + 0.5)) / n; F.boite('pierre', 2.7, 3.4, 0.24, x, 1.4, 0); F.boite('verre', 2.2, 2.9, 0.34, x, 1.6, 0); } }
-    { const l = 39.6, E = D.sous(19.9, -118.6, PI / 2); E.boite('pierre', l, 0.6, 0.5, l / 2, 6.3, 0); const n = 8; for (let i = 0; i < n; i++) { const x = (l * (i + 0.5)) / n; E.boite('pierre', 2.7, 3.4, 0.24, x, 1.4, 0); E.boite('verre', 2.2, 2.9, 0.34, x, 1.6, 0); } }
+    for (const s of [1, 2, 3]) { const a = B[s], b = B[(s + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]), E = D.sous(a[0], a[1], Math.atan2(-(b[1] - a[1]), b[0] - a[0])); E.boite('pierre', l, 0.6, 0.5, l / 2, 6.3, 0); E.boite('socle', l, 0.9, 0.3, l / 2, 0, 0); const n = Math.round(l / 4.6); for (let i = 0; i < n; i++) { const x = (l * (i + 0.5)) / n; E.boite('pierre', 2.7, 3.4, 0.24, x, 1.4, 0); E.boite('verre', 2.2, 2.9, 0.34, x, 1.6, 0); } }
     return O.fusion(D.fin());
   };
 
@@ -469,6 +468,32 @@ window.Monuments3D = (() => {
     return O.fusion(D.fin());
   };
 
+  /** Beffroi de Saint-Éloi (XVe siècle) : tour carrée de brique à contreforts d'angle, sans flèche, couronnée de pinacles ; 58 m. z vers l'église. */
+  const saintEloi = (loin) => {
+    const D = new Dessin(), K = D.k, c = 5.1, H = 52.5;
+    for (let f = 0; f < 4; f++) {
+      const E = D.sous(Math.sin((f * PI) / 2) * c, Math.cos((f * PI) / 2) * c, (f * PI) / 2);
+      E.mur('briqueJaune', [-c, 0], [c, 0], 0, H); E.boite('socle', 2 * c, 1.2, 0.5, 0, 0, 0.05);
+      for (const [y, h] of [[15.6, 0.45], [24.6, 0.35], [31.6, 0.35], [38.6, 0.5], [51.6, 0.9]]) E.boite('pierreRose', 2 * c, h, 0.55, 0, y, 0.05);
+      // Porte sous un grand arc
+      const w = f ? 1.3 : 2.4, y = f ? 3.6 : 6.4; E.boite(f ? 'ombre' : 'pierre', 2 * w, y, 0.1, 0, 0.2, 0.06); E.demi(f ? 'ombre' : 'pierre', 0, y + 0.2, w, 0.1, 14); E.arc('pierreRose', 0, y + 0.2, w, w + 0.6, 0.5, 0, 14); for (const u of [-1, 1]) E.boite('pierreRose', 0.6, y, 0.5, u * (w + 0.3), 0.2, 0.1);
+      // Arcatures aveugles, cadran, puis hautes ouïes jumelles
+      if (!loin) for (const [y0, h] of [[17, 6.4], [26, 4.8]]) for (let i = -2; i <= 2; i++) { E.boite('pierreRose', 0.22, h, 0.24, i * 1.55 - 0.62, y0, 0.05); E.boite('pierreRose', 0.22, h, 0.24, i * 1.55 + 0.62, y0, 0.05); E.arc('pierreRose', i * 1.55, y0 + h, 0.5, 0.73, 0.22, 0, 7); }
+      E.k.cyl(1.35, 0.14, MAT.plomb(), 0, 35.2, 0.12, 'z', 1.35, 24); E.k.add(new X.TorusGeometry(1.35, 0.13, 6, 26), MAT.pierreRose(), 0, 35.2, 0.16); for (let i = 0; i < 12 && !loin; i++) E.k.box(0.08, 0.28, 0.05, m('#d6b24a', { metalness: 0.6, roughness: 0.4 }), Math.sin((i * PI) / 6) * 1.12, 35.2 + Math.cos((i * PI) / 6) * 1.12, 0.22, 0, 0, (-i * PI) / 6);
+      for (const u of [-1.55, 1.55]) { E.boite('ombre', 1.9, 8.2, 0.1, u, 40.2, 0.06); E.demi('ombre', u, 48.4, 0.95, 0.1, 12); E.arc('pierreRose', u, 48.4, 0.95, 1.4, 0.5, 0, 12); for (const v of [-1.15, 1.15]) E.boite('pierreRose', 0.4, 8.2, 0.5, u + v, 40.2, 0.1); E.boite('pierreRose', 0.18, 8.9, 0.24, u, 40.2, 0.1); if (!loin) for (let i = 0; i < 9; i++) E.boite('plomb', 1.9, 0.1, 0.3, u, 40.8 + i * 0.9, 0.06); }
+      // Couronnement ajouré
+      for (let i = 0; i < 6; i++) { E.boite('briqueJaune', 0.95, 1.5, 0.45, -3.9 + i * 1.56, H, -0.1); E.boite('pierreRose', 1.1, 0.2, 0.6, -3.9 + i * 1.56, H + 1.5, -0.1); } E.boite('pierreRose', 0.7, 2.6, 0.7, 0, H, -0.05); E.k.add(new X.ConeGeometry(0.42, 1.9, 4), MAT.pierreRose(), 0, H + 3.5, -0.05);
+    }
+    for (let i = 0; i < 4; i++) { // contreforts en diagonale, en trois retraits
+      const a = PI / 4 + (i * PI) / 2, E = D.sous(0, 0, a);
+      for (const [y0, y1, r, w] of [[0, 16, 10, 3], [16, 32, 9.3, 2.7], [32, H, 8.5, 2.4]]) { E.boite('briqueJaune', w, y1 - y0, 4, 0, y0, r - 2); E.boite('pierreRose', w + 0.25, 0.4, 4.2, 0, y1 - 0.4, r - 1.95); if (!loin) for (let y = y0 + 1; y < y1 - 1; y += 1.5) E.boite('pierreRose', w + 0.06, 0.4, 1, 0, y, r - 0.47); }
+      E.boite('pierreRose', 1.7, 2.6, 1.7, 0, H, 6.6); E.k.cyl(0.7, 1.4, MAT.briqueJaune(), 0, H + 3.2, 6.6, 'y', 0.7, 8); E.k.add(new X.ConeGeometry(0.75, 2.9, 8), MAT.pierreRose(), 0, H + 5.2, 6.6);
+    }
+    K.box(9.6, 0.2, 9.6, MAT.plomb(), 0, H + 0.1, 0); K.cyl(0.08, 9.5, MAT.metal(), 0, H + 4.7, 0, 'y', 0.05, 6); // drapeau de Dunkerque : six bandes blanches et bleues
+    for (let i = 0; i < 6; i++) K.box(3, 0.32, 0.03, m(i % 2 ? '#23508f' : '#ffffff', { side: X.DoubleSide }), 1.55, H + 9.2 - i * 0.32, 0);
+    return O.fusion(D.fin());
+  };
+
   /** Théâtre Le Bateau Feu : hall de verre, toit en dôme aplati et cage de scène blanche. z vers la place. */
   const bateauFeu = (loin) => {
     const D = new Dessin(), C = [[24.2, 0], [31.7, -41.2], [31.7, -59], [-22, -59], [-22, -54], [-20.4, -24], [-20, -13], [-24.1, 0]];
@@ -502,7 +527,7 @@ window.Monuments3D = (() => {
     return O.fusion(D.fin());
   };
 
-  const MODELES = { 'mairie-dunkerque': mairie, cud, halle, reuze, kursaal, leughenaer, 'bateau-feu': bateauFeu };
+  const MODELES = { 'mairie-dunkerque': mairie, cud, halle, reuze, kursaal, leughenaer, 'saint-eloi': saintEloi, 'bateau-feu': bateauFeu };
   /** Monuments posés sur une place : la BD TOPO n'en donne que le point. */
   const statue = (k) => ({ 'jean-bart': jeanBart, allies })[k]?.();
 

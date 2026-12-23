@@ -52,6 +52,7 @@ window.Edifices = (() => {
     { k: 'halle', x: 655420.95, y: 7104829.95, ry: -0.5002, r: [-22, 22, -120, 2], s: 4733, h: 20 },
     { k: 'kursaal', x: 657039.75, y: 7106067, ry: 0.2893, r: [-82, 82, -100, 3], s: 8895, h: 27 },
     { k: 'leughenaer', x: 656317.2, y: 7105113.7, ry: 0, r: [-3, 3, -3, 3], s: 48, h: 30 },
+    { k: 'saint-eloi', x: 656146.2, y: 7104612.2, ry: 1.4759, r: [-4, 4, -4, 4], s: 174, h: 64 },
     { k: 'bateau-feu', x: 656474.7, y: 7104742.95, ry: -0.0642, r: [-34, 34, -62, 3], s: 2999, h: 24 },
   ];
   /** Noms à afficher, absents de la BD TOPO ou mal écrits : nom, nature, Lambert 93. */
