@@ -142,7 +142,7 @@ window.Parcs3D = (() => {
         // Pans pleins de six mètres au plus, entre les portes
         const pans = []; let s0 = 0;
         for (const q of [...portes, { s0: l0, s1: l0 }]) { const n = Math.ceil((q.s0 - s0) / 6); for (let j = 0; j < n; j++) pans.push([s0 + ((q.s0 - s0) * j) / n, s0 + ((q.s0 - s0) * (j + 1)) / n]); s0 = q.s1; }
-        const sur = (s) => [A[0] + u[0] * s, A[1] + u[1] * s], haut = (x, y) => M?.h || w.h || (presRue(x, y) ? 1 : 1.85);
+        const lu = !M && site && l0 > 4 ? mesureDe(w, A, B, site) : 0, sur = (s) => [A[0] + u[0] * s, A[1] + u[1] * s], haut = (x, y) => M?.h || w.h || lu || (presRue(x, y) ? 1 : 1.85);
         for (const [sa, sb, q] of [...pans, ...portes.map((q) => [q.s0, q.s1, q])]) {
           const a = sur(sa), b = sur(sb), x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2;
           if (!ici(x, y) || bati(x, y) || !libre(x, y) || (!M && ign.some((k) => k.p.some((p) => Math.hypot(p[0] - x, p[1] - y) < 2.5)))) continue;
@@ -172,6 +172,14 @@ window.Parcs3D = (() => {
       const e = F.mesh((matMur ||= BRIQUE())); if (e) { e.material.side = X.DoubleSide; g.push(e); }
     }
     return { g, poteaux };
+  };
+  /** Hauteur lue sur le LiDAR pour ce pan de mur (murs-mesures.js), 0 si elle n'est pas connue : le milieu du pan sert de repère. */
+  let cases = null;
+  const mesureDe = (w, A, B, site) => {
+    if (!cases) { cases = new Map(); for (const m of window.MURS_MESURES || []) cases.set(Math.round(m[0]) * 1e7 + Math.round(m[1]), m[2]); }
+    const X = Math.round((A[0] + B[0]) / 2 + site.x - 320), Y = Math.round(site.y + 240 - (A[1] + B[1]) / 2);
+    for (const i of [0, 1, -1]) for (const j of [0, 1, -1]) { const h = cases.get((X + i) * 1e7 + Y + j); if (h) return h; }
+    return 0;
   };
   /** Vrai pour un buisson collé à un mur : le LiDAR prend la crête du mur pour une haie, qui traverserait la maçonnerie. */
   const longeMur = (env) => {
