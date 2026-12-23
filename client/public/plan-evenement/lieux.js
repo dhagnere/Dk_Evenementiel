@@ -222,7 +222,7 @@ window.LieuxIGN = (() => {
     const bord = G.b.filter((b) => b.x0 < 1 || b.y0 < 1 || b.x1 > W - 1 || b.y1 > H - 1);
     const b = q.b.filter((o) => !(o.x0 >= 0 && o.y0 >= 0 && o.x1 <= W && o.y1 <= H) && !bord.some((r) => meme(r, o)));
     // Les bâtiments de la carte reçoivent la nature et le nom trouvés dans les couches détaillées
-    for (const r of G.b) { const o = q.b.find((e) => meme(r, e)); if (o) for (const c of ['n', 'u', 'g', 's', 'k', 'kd', 'nom', 'tour', 'vers', 'site', 'mon', 'terrain', 'nu', 'teinte']) if (o[c] !== undefined) r[c] ??= o[c]; if (o?.mon) r.h = o.h; }
+    for (const r of G.b) { const o = q.b.find((e) => meme(r, e)); if (o) for (const c of ['n', 'u', 'g', 's', 'k', 'kd', 'nom', 'tour', 'vers', 'site', 'mon', 'terrain', 'nu', 'teinte', 'digue']) if (o[c] !== undefined) r[c] ??= o[c]; if (o?.mon) r.h = o.h; }
     return { ...q, L, b, ...tapis(L, large, photo) };
   };
 

@@ -22,6 +22,9 @@ window.Monuments3D = (() => {
     metal: () => m('#c9cdd0', { roughness: 0.4, metalness: 0.7 }),
   };
 
+  /** Matière nommée, ou enduit de la couleur donnée. */
+  const matiere = (n) => (MAT[n] ? MAT[n]() : m(n, { ...deux, roughness: 0.86 }));
+
   /** Dessin dans un repère local : x à droite, y en haut, z vers l'observateur. Les motifs gardent leur échelle, en mètres. */
   class Dessin {
     constructor(parent, x = 0, y = 0, z = 0, ry = 0) { this.g = new X.Group(); this.g.position.set(x, y, z); this.g.rotation.y = ry; parent?.g.add(this.g); this.k = new Kit(); this.k.g = this.g; this.f = {}; this.fils = []; parent?.fils.push(this); }
@@ -29,15 +32,15 @@ window.Monuments3D = (() => {
     face(mat, a, b, c, d, uv) { const e = mat === 'ardoise' ? 3.2 : 1.76; (this.f[mat] ||= new OU.Faces()).q(a, b, c, d, [1, 1, 1], uv?.map((q) => [q[0] / e, q[1] / e])); }
     /** Mur vertical entre deux points au sol [x, z], de y0 à y1 (y2 : hauteur au second point). */
     mur(mat, a, b, y0, y1, y2 = y1) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); this.face(mat, [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y2, b[1]], [a[0], y1, a[1]], [[0, y0], [l, y0], [l, y2], [0, y1]]); }
-    boite(mat, w, h, d, x, y, z, ry = 0, rx = 0, rz = 0) { return this.k.box(w, h, d, MAT[mat](), x, y + h / 2, z, ry, rx, rz); }
+    boite(mat, w, h, d, x, y, z, ry = 0, rx = 0, rz = 0) { return this.k.box(w, h, d, matiere(mat), x, y + h / 2, z, ry, rx, rz); }
     /** Pan de toit plan, quatre points dans l'ordre : bas gauche, bas droit, haut droit, haut gauche. */
     pan(a, b, c, d, mat = 'ardoise') { const l = Math.hypot(b[0] - a[0], b[2] - a[2]), h = Math.hypot(d[0] - a[0], d[1] - a[1], d[2] - a[2]), t = (Math.hypot(c[0] - d[0], c[2] - d[2]) - l) / 2; this.face(mat, a, b, c, d, [[0, 0], [l, 0], [l + t, h], [-t, h]]); }
     /** Contour plein dans le plan de façade, avec ses trous. */
-    plaque(mat, pts, z, trous = []) { const s = new X.Shape(pts.map((p) => new X.Vector2(...p))); for (const t of trous) s.holes.push(new X.Path(t.map((p) => new X.Vector2(...p)))); const e = new X.ShapeGeometry(s), u = e.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 1.76, u.getY(i) / 1.76); return this.k.add(e, MAT[mat](), 0, 0, z); }
+    plaque(mat, pts, z, trous = []) { const s = new X.Shape(pts.map((p) => new X.Vector2(...p))); for (const t of trous) s.holes.push(new X.Path(t.map((p) => new X.Vector2(...p)))); const e = new X.ShapeGeometry(s), u = e.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) / 1.76, u.getY(i) / 1.76); return this.k.add(e, matiere(mat), 0, 0, z); }
     /** Arc de pierre en plein cintre, posé sur la façade. */
-    arc(mat, x, y, r0, r1, d, z, n = 14) { const s = new X.Shape(); s.absarc(0, 0, r1, 0, PI); s.absarc(0, 0, r0, PI, 0, true); return this.k.add(new X.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: n }), MAT[mat](), x, y, z); }
-    demi(mat, x, y, r, z, n = 14) { return this.k.add(new X.CircleGeometry(r, n, 0, PI), MAT[mat](), x, y, z); }
-    fin() { for (const [n, f] of Object.entries(this.f)) { const e = f.mesh(MAT[n]()); if (e) this.g.add(e); } this.fils.forEach((q) => q.fin()); return this.g; }
+    arc(mat, x, y, r0, r1, d, z, n = 14) { const s = new X.Shape(); s.absarc(0, 0, r1, 0, PI); s.absarc(0, 0, r0, PI, 0, true); return this.k.add(new X.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: n }), matiere(mat), x, y, z); }
+    demi(mat, x, y, r, z, n = 14) { return this.k.add(new X.CircleGeometry(r, n, 0, PI), matiere(mat), x, y, z); }
+    fin() { for (const [n, f] of Object.entries(this.f)) { const e = f.mesh(matiere(n)); if (e) this.g.add(e); } this.fils.forEach((q) => q.fin()); return this.g; }
   }
 
   /** Toit à croupes : faîte dans le sens z, retrait r0 et r1 de ses bouts (0 : le toit s'arrête à la verticale, contre un pignon). */
@@ -302,7 +305,7 @@ window.Monuments3D = (() => {
   const bloc = (D, pts, y0, y1, mat, toit = 'blanc') => {
     pts.forEach((a, i) => D.mur(mat, a, pts[(i + 1) % pts.length], y0, y1));
     const s = new X.Shape(pts.map((p) => new X.Vector2(p[0], -p[1])));
-    D.k.add(new X.ShapeGeometry(s), MAT[toit](), 0, y1, 0, -PI / 2);
+    D.k.add(new X.ShapeGeometry(s), matiere(toit), 0, y1, 0, -PI / 2);
   };
   /** Façade vitrée entre deux points : montants tous les p mètres et traverses. */
   const rideau = (D, a, b, y0, y1, p, n, loin, verre = 'vitrage', bois = 'inox') => {
@@ -527,7 +530,114 @@ window.Monuments3D = (() => {
     return O.fusion(D.fin());
   };
 
-  const MODELES = { 'mairie-dunkerque': mairie, cud, halle, reuze, kursaal, leughenaer, 'saint-eloi': saintEloi, 'bateau-feu': bateauFeu };
+  // ————— Patinoire Michel-Raffoux (Chabanne, 2019) —————
+  /** Panneaux d'aluminium perforé, teinte rouille, rayés comme la glace après le passage des patins. */
+  const rouille = () => texture('rouille-patinoire', 1024, 512, (g) => {
+    g.fillStyle = '#6b3423'; g.fillRect(0, 0, 1024, 512);
+    let n = 7; const al = () => ((n = (n * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { g.fillStyle = `rgba(${al() < 0.5 ? '150,78,48' : '58,24,18'},${al() * 0.4})`; g.fillRect(i * 64, j * 128, 63, 127); }
+    for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(30,12,8,${al() * 0.5})`; g.fillRect(al() * 1024, al() * 512, 2, 2); }
+    for (let i = 0; i < 70; i++) { g.strokeStyle = `rgba(190,120,84,${0.15 + al() * 0.4})`; g.lineWidth = 1 + al() * 1.6; const x = al() * 1024, y = al() * 512, a = al() * PI, l = 80 + al() * 260; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (Math.cos(a) * l) / 2 + 14, y + (Math.sin(a) * l) / 2, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+    g.strokeStyle = 'rgba(25,10,6,.55)'; g.lineWidth = 1; for (let i = 0; i <= 16; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, 512); g.stroke(); } for (let j = 0; j <= 4; j++) { g.beginPath(); g.moveTo(0, j * 128); g.lineTo(1024, j * 128); g.stroke(); }
+  }, 1);
+  MAT.rouille = () => m('#ffffff', { ...deux, roughness: 0.75, metalness: 0.25, map: rouille() });
+  /** z vers la Halle aux sucres, x vers l'ouest. Grande piste au fond, bloc blanc des loges, petite piste vitrée devant. */
+  const patinoire = (loin) => {
+    const D = new Dessin(), W = 26.8;
+    const paroi = (a, b, y0, y1) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); D.face('rouille', [a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], [[0, y0], [l, y0], [l, y1], [0, y1]].map(([u, v]) => [(u / 19.2) * 1.76, (v / 9.6) * 1.76])); };
+    // Grande piste
+    bloc(D, [[-W + 0.5, -39], [W - 0.5, -39], [W - 0.5, -107.5], [-W + 0.5, -107.5]], 0, 11.9, 'verre', 'blanc');
+    paroi([W, -39], [W, -108], 3.1, 13); paroi([W, -108], [-W, -108], 2.4, 13); paroi([-W, -39], [-W, -92], 3.1, 13); paroi([-W, -92], [-W, -108], 0.3, 13); D.face('rouille', [-W, 3.1, -80], [-W, 3.1, -92], [-W, 0.3, -92], [-W, 3.1, -80], [[0, 0], [1, 0], [1, 1], [0, 0]]);
+    for (const [x0, z0, l, ry] of [[-W, -73.5, 69, PI / 2], [W, -73.5, 69, PI / 2], [0, -108, 2 * W, 0]]) { D.boite('plomb', l, 0.16, 0.3, x0, 13, z0, ry); D.boite('socle', l, 0.35, 0.5, x0, 0, z0, ry); }
+    // Loges et accueil : bloc blanc, et sa grande vitrine en porte-à-faux côté parvis
+    bloc(D, [[-W + 1, -25], [W + 0.6, -25], [W + 0.6, -39], [-W + 1, -39]], 0, 16.4, 'blanc', 'blanc'); bloc(D, [[W - 8, -26], [W + 0.7, -26], [W + 0.7, -38], [W - 8, -38]], 16.4, 17.3, 'blanc', 'blanc');
+    if (!loin) for (let i = 0; i < 6; i++) D.boite('inox', 1.6, 0.5, 1.6, W - 6 + (i % 3) * 2.2, 17.3, -34 + Math.floor(i / 3) * 3);
+    { const E = D.sous(-W, -32, -PI / 2), w = 12.4; // vue depuis le parvis, à l'est
+      E.boite('blanc', w, 12.8, 5, 0, 4, -1.1); for (const u of [-1, 1]) E.boite('blanc', 0.35, 12.8, 0.6, u * (w / 2 - 0.17), 4, 1.5); for (const y of [4, 16.45]) E.boite('blanc', w, 0.35, 0.6, 0, y, 1.5);
+      E.mur('vitrage', [-w / 2 + 0.35, 1.45], [w / 2 - 0.35, 1.45], 4.35, 16.45); const nv = 8; for (let i = 1; i < nv; i++) E.boite('inox', 0.08, 12.1, 0.12, -w / 2 + 0.35 + ((w - 0.7) * i) / nv, 4.35, 1.5); for (const y of [7.4, 10.4, 13.4]) E.boite('inox', w - 0.7, 0.08, 0.12, 0, y, 1.5);
+      E.k.plane(6.6, 1.05, O.sign('PATINOIRE', '#5b7681', '#1c2226', 768, 122), -2.1, 15.5, 1.6); E.k.plane(4.8, 0.6, O.sign('Michel Raffoux', '#5b7681', '#1c2226', 768, 96), -3, 14.6, 1.6);
+      rideau(E, [-w / 2, 0.2], [w / 2, 0.2], 0, 4, 1.8, 1, loin, 'verre', 'noir'); }
+    rideau(D, [W + 0.7, -28], [W + 0.7, -36], 0.2, 3.4, 1.6, 1, loin, 'verre', 'noir');
+    // Petite piste : 45 m de verre face à la Halle, flancs abrités par des écrans de rouille et leurs brise-soleil
+    bloc(D, [[-23.4, -0.4], [23.4, -0.4], [23.4, -25], [-23.4, -25]], 0, 9.8, 'blanc', 'blanc'); rideau(D, [-22.6, -0.2], [22.6, -0.2], 0.2, 9.4, 2.25, 3, loin, 'vitrage', 'inox'); D.boite('blanc', 53.6, 0.5, 1, 0, 9.6, -0.3); for (const u of [-1, 1]) D.boite('blanc', 0.5, 9.7, 1, u * 23, 0, -0.3);
+    for (const u of [-1, 1]) { paroi([u * W, 0], [u * W, -25], 2.8, 10.1); D.boite('plomb', 0.25, 0.16, 25, u * W, 10.1, -12.5); if (!loin) for (let i = 0; i < 16; i++) D.boite('blanc', 3.5, 0.35, 0.18, u * 25.1, 9.6, -0.8 - i * 1.55); for (let i = 0; i < 5; i++) D.boite('inox', 0.2, 9.8, 0.2, u * (W - 0.2), 0, -1 - i * 5.8); }
+    return O.fusion(D.fin());
+  };
+
+  // ————— Villas et commerces de la digue de Malo —————
+  /**
+   * Façades balnéaires relevées sur photos : b brique ou enduit du mur, p encadrements, a accent, c couronnement. L'emprise, la largeur
+   * et la hauteur de chaque maison sont celles de l'IGN ; l'ordre des styles le long de la digue, lui, est supposé.
+   */
+  const DIGUE = [
+    { b: 'brique', p: '#e8e2d2', a: '#ffffff', c: 'gradins', raies: true }, { b: 'cremeBrique', p: '#e9e4d3', a: '#5f9f98', c: 'bulbe', raies: true }, { b: 'brique', p: '#e8e2d2', a: '#ffffff', c: 'flamand' },
+    { b: '#ddd5bd', p: '#efeadb', a: '#1d1f21', c: 'pointe' }, { b: '#dcdad5', p: '#f2f0ec', a: '#cf9d9a', c: 'gradins' }, { b: '#d8cfb2', p: '#efe9d6', a: '#4d6a55', c: 'colombage' },
+    { b: '#d5d3cd', p: '#f0eee9', a: '#5c7a86', c: 'moderne' }, { b: '#86b4c8', p: '#f2f4f3', a: '#ffffff', c: 'corniche' },
+  ];
+  MAT.cremeBrique = () => m('#cfc39c', { ...deux, roughness: 0.92, map: briques() });
+  const ENSEIGNES = [['GLACES', '#f2efe8', '#c4201c'], ['BRASSERIE', '#1f3a34', '#e8c979'], ['GAUFRES', '#c4201c', '#ffffff'], ['CRÊPERIE', '#e8b84a', '#2a2018'], ['RESTAURANT', '#1c2f4a', '#ffffff'], ['FRITES', '#d9a21c', '#a51d18'], ['SALON DE THÉ', '#e7dfd0', '#5a3a2a'], ['BAR DE LA PLAGE', '#22636f', '#ffffff']];
+  /** Façade sur la mer : largeur L, de y0 (toit de ce qui est devant) à hm (égout), t hauteur du bâtiment, st style, g graine. Repère : x le long du mur depuis son milieu, z vers la mer. */
+  const villa = (k, { L, y0, hm, t, st, g }) => {
+    const D = new Dessin(), S = DIGUE[st], w = L / 2, al = (n) => { const v = Math.sin(g * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
+    const balustrade = (x, l, y, z) => { D.boite('#efece4', l, 0.13, 0.24, x, y + 0.84, z); D.boite('#efece4', l, 0.1, 0.22, x, y, z); const n = Math.max(2, Math.round(l / 0.24)); for (let i = 0; i <= n; i++) D.boite('#efece4', 0.09, 0.76, 0.1, x - l / 2 + (l * i) / n, y + 0.09, z); };
+    const fer = (x, l, y, z) => { D.boite('noir', l, 0.05, 0.06, x, y + 0.95, z); const n = Math.max(2, Math.round(l / 0.13)); for (let i = 0; i <= n; i++) D.boite('noir', 0.025, 0.95, 0.025, x - l / 2 + (l * i) / n, y, z); };
+    const garde = (x, l, y, z) => (S.a === '#1d1f21' ? fer(x, l, y, z) : S.c === 'moderne' ? (D.boite('verriere', l, 0.9, 0.05, x, y + 0.05, z), D.boite('inox', l, 0.06, 0.08, x, y + 0.95, z)) : balustrade(x, l, y, z));
+    const baie = (x, y, l, h, arc, z = 0.03) => {
+      D.boite(S.p, l + 0.3, h + 0.28, 0.1, x, y - 0.12, z); D.boite('verre', l, h, 0.08, x, y, z + 0.05); if (arc) { D.demi(S.p, x, y + h, l / 2 + 0.16, z + 0.06, 12); D.demi('verre', x, y + h, l / 2, z + 0.11, 12); }
+      const n = Math.max(2, Math.round(l / 0.75)); for (let i = 0; i <= n; i++) D.boite('#f4f3ef', 0.07, h, 0.06, x - l / 2 + (l * i) / n, y, z + 0.1); D.boite('#f4f3ef', l, 0.06, 0.06, x, y + h * 0.7, z + 0.1);
+    };
+    /** Bow-window blanc, à trois faces vitrées. */
+    const bow = (x, y, l, h, d) => { D.boite('#efece4', l, h, d, x, y, d / 2); for (const v of [0, h - 0.18]) D.boite(S.a === '#1d1f21' ? S.p : S.a, l + 0.24, 0.18, d + 0.14, x, y + v, d / 2); D.boite('verre', l - 0.3, h - 1.35, 0.06, x, y + 0.95, d + 0.01); for (const u of [-1, 1]) D.boite('verre', 0.06, h - 1.35, d - 0.26, x + u * (l / 2 + 0.01), y + 0.95, d / 2); const n = Math.round(l / 0.7); for (let i = 1; i < n; i++) D.boite('#f4f3ef', 0.07, h - 1.35, 0.08, x - l / 2 + (l * i) / n, y + 0.95, d + 0.02); D.boite('#f4f3ef', l - 0.3, 0.06, 0.08, x, y + h - 0.95, d + 0.02); };
+    const store = (x, l, y, c) => { const E = D.sous(x, 0); for (let i = 0; i < 6; i++) { const a = -l / 2 + (l * i) / 6, b = a + l / 6; E.face(i % 2 ? c : '#f3f1ea', [a, y, 1.35], [b, y, 1.35], [b, y + 0.6, 0.15], [a, y + 0.6, 0.15]); E.face(i % 2 ? c : '#f3f1ea', [a, y - 0.22, 1.36], [b, y - 0.22, 1.36], [b, y, 1.36], [a, y, 1.36]); } };
+    // Rez-de-chaussée : commerce, ou garage et porte sous une terrasse à balustres
+    let bas = y0;
+    if (y0 < 0.6 && hm > 2.6) {
+      bas = Math.min(3.35, hm); const commerce = al(1) < 0.62 || hm < 5;
+      if (commerce) { const e = ENSEIGNES[Math.floor(al(2) * ENSEIGNES.length)], l = L - 0.3; D.boite(e[1], l, bas - 0.12, 0.12, 0, 0, 0.05); D.boite('verre', l - 0.4, 1.95, 0.08, 0, 0.35, 0.11); const n = Math.max(2, Math.round(l / 1.5)); for (let i = 0; i <= n; i++) D.boite('#f0eee8', 0.08, 2.2, 0.1, -l / 2 + 0.2 + ((l - 0.4) * i) / n, 0.2, 0.14); const h = Math.min(0.62, bas - 2.55); if (h > 0.25) D.k.plane(Math.min(l * 0.86, h * e[0].length * 0.62), h, O.sign(e[0], e[1], e[2], 512, 80), 0, bas - 0.12 - h / 2 - 0.04, 0.19); if (al(3) < 0.6 && L > 3) store(0, l, Math.min(2.45, bas - 0.7), e[1] === '#f2efe8' ? '#2f6fae' : e[1]); }
+      else { const l = Math.min(2.7, L * 0.45); D.boite('#efece4', l, 2.3, 0.1, -w + 0.4 + l / 2, 0, 0.05); for (let i = 1; i < 5; i++) D.boite('socle', l - 0.1, 0.04, 0.03, -w + 0.4 + l / 2, i * 0.46, 0.11); D.boite(['#23508f', '#3c5a47', '#6e2a24', '#efece4'][Math.floor(al(4) * 4)], 0.95, 2.15, 0.1, w - 0.95, 0, 0.06); D.boite(S.p, 1.25, 0.18, 0.2, w - 0.95, 2.2, 0.06); if (L > 6) baie(w - 2.8, 0.95, 1.2, 1.2); }
+      D.boite(S.p, L, 0.26, 0.4, 0, bas - 0.2, 0.12);
+      if (hm < 5) { if (L > 2.5) garde(0, L - 0.1, hm + 0.02, -0.12); k.g.add(D.fin()); return; }
+    } else if (hm < 5) { if (hm - y0 > 0.4) { D.boite(S.p, L, 0.16, 0.3, 0, hm - 0.12, 0.05); if (L > 2.5 && y0 < 0.6) garde(0, L - 0.1, hm + 0.04, -0.12); } k.g.add(D.fin()); return; }
+    // Étages
+    const n = Math.max(1, Math.round((hm - bas - 0.35) / 3)), hf = (hm - bas - 0.35) / n, nb = Math.max(1, Math.round(L / 2.9)), tr = L / nb, cote = al(5) < 0.5 ? 0 : nb - 1;
+    if (S.c === 'moderne') {
+      for (let e = 0; e < n; e++) { const y = bas + e * hf; D.boite('verre', L - 0.7, hf - 0.75, 0.08, 0, y + 0.35, 0.03); const m0 = Math.max(2, Math.round(L / 1.3)); for (let i = 0; i <= m0; i++) D.boite('#f0eee9', 0.09, hf - 0.75, 0.1, -w + 0.35 + ((L - 0.7) * i) / m0, y + 0.35, 0.07); if (e || y0 > 1) { D.boite(S.p, L - 0.2, 0.2, 1.25, 0, y + 0.02, 0.62); garde(0, L - 0.3, y + 0.22, 1.18); } }
+      for (const u of [-1, 1]) D.boite(S.p, 0.25, hm - bas, 0.5, u * (w - 0.12), bas, 0.2); D.boite(S.p, L, 0.5, 0.4, 0, hm - 0.2, 0.05); k.g.add(D.fin()); return;
+    }
+    for (let e = 0; e < n; e++) {
+      const y = bas + e * hf; if (e) D.boite(S.p, L, 0.16, 0.14, 0, y - 0.05, 0.04);
+      for (let i = 0; i < nb; i++) {
+        const x = -w + tr * (i + 0.5), l = Math.min(tr - 0.9, 1.5), grand = i === cote && tr > 2.1;
+        if (grand && e === 0 && n > 1) bow(x, y + 0.08, Math.min(tr - 0.25, 3.2), hf - 0.1, 0.85);
+        else if (grand) { const r = Math.min(tr - 0.7, 2.4), arc = e === 1 && al(6) < 0.7 && hf > 2.6; baie(x, y + 0.35, r, hf - (arc ? 0.95 + r / 2 : 0.95), arc); D.boite(S.p, r + 0.7, 0.16, 0.85, x, y + 0.02, 0.42); garde(x, r + 0.6, y + 0.18, 0.78); }
+        else if (l > 0.55) baie(x, y + 0.85, l, Math.max(0.9, Math.min(1.65, hf - 1.35)), false);
+      }
+    }
+    if (S.raies) for (let y = bas + 0.5, j = 0; y < hm - 0.5; y += 0.52, j++) { for (const u of [-1, 1]) D.boite(S.p, j % 2 ? 0.7 : 0.42, 0.24, 0.07, u * (w - (j % 2 ? 0.35 : 0.21)), y, 0.03); }
+    D.boite(S.p, L + 0.06, 0.24, 0.4, 0, hm - 0.12, 0.12);
+    if (L < 3.4) { k.g.add(D.fin()); return; }
+    // Couronnement
+    const lg = Math.min(L * 0.92, 7.5), H = Math.min(4.6, Math.max(2.4, t - hm + 1.4), lg * 0.75), xg = L > 9 ? (cote ? 1 : -1) * (w - lg / 2 - 0.2) : 0, E = D.sous(xg, 0.02);
+    if (S.c === 'gradins') {
+      const m0 = 5, p = []; for (let i = 0; i < m0; i++) { const a = (lg / 2) * (1 - i / m0), y = hm + (H * i) / m0, z = hm + (H * (i + 1)) / m0; p.push([a, y], [a, z]); } E.plaque(S.b, [...p.map(([a, y]) => [-a, y]), ...p.reverse()], 0); E.plaque(S.b, [...p.map(([a, y]) => [a, y]), ...[...p].reverse().map(([a, y]) => [-a, y])], -0.35);
+      for (let i = 0; i < m0; i++) for (const u of [-1, 1]) { const a = (lg / 2) * (1 - (i + 0.5) / m0); E.boite(S.p, lg / m0 / 2 + 0.12, 0.14, 0.5, u * a, hm + (H * (i + 1)) / m0, -0.17); E.boite(S.b, 0.06, H / m0, 0.36, u * (lg / 2) * (1 - i / m0), hm + (H * i) / m0, -0.17); }
+      E.boite(S.b, 0.5, 0.6, 0.4, 0, hm + H, -0.17); E.boite(S.p, 0.62, 0.12, 0.5, 0, hm + H + 0.6, -0.17); const q = E; baieSur(q, S, 0, hm + 0.5, 0.95, Math.min(1.5, H * 0.42));
+    } else if (S.c === 'colombage') {
+      const f = [[-lg / 2 - 0.3, hm - 0.1], [lg / 2 + 0.3, hm - 0.1], [0, hm + H + 0.6]]; E.plaque(S.b, f, 0.02); for (const u of [-1, 1]) { E.k.bar([u * (lg / 2 + 0.45), hm - 0.25, 0.2], [0, hm + H + 0.75, 0.2], 0.17, matiere(S.a), 4); E.face('tuile', [u * (lg / 2 + 0.5), hm - 0.2, 0.3], [0, hm + H + 0.85, 0.3], [0, hm + H + 0.85, -1.6], [u * (lg / 2 + 0.5), hm - 0.2, -1.6]); }
+      for (let i = -3; i <= 3; i++) { const x = (i * lg) / 7.4, h = (H + 0.4) * (1 - Math.abs(x) / (lg / 2 + 0.3)); if (h > 0.4) E.boite('#7b6a55', 0.13, h, 0.06, x, hm, 0.05); } for (const v of [0.02, 0.36]) E.boite('#7b6a55', lg * (1 - v) * 0.94, 0.14, 0.07, 0, hm + H * v, 0.05); baieSur(E, S, 0, hm + 0.35, 1.3, Math.min(1.15, H * 0.36));
+    } else if (S.c !== 'corniche') { // lucarne de pierre, coiffée selon le style
+      const l = Math.min(2.3, lg * 0.45), h = 1.9; E.boite(S.c === 'flamand' ? S.b : S.p, l, h, 1.5, 0, hm, -0.6); baieSur(E, S, 0, hm + 0.35, l * 0.5, 1.05, 0.17);
+      if (S.c === 'flamand') { E.plaque(S.p, [[-l * 0.62, hm + h], [l * 0.62, hm + h], [l * 0.42, hm + h + 0.5], [l * 0.3, hm + h + 0.6], [l * 0.28, hm + h + 1.1], [0, hm + h + 1.5], [-l * 0.28, hm + h + 1.1], [-l * 0.3, hm + h + 0.6], [-l * 0.42, hm + h + 0.5]], 0.16); E.boite(S.p, l + 0.3, 0.16, 1.7, 0, hm + h - 0.05, -0.6); E.k.add(new X.SphereGeometry(0.16, 8, 6), matiere(S.p), 0, hm + h + 1.65, 0.1); }
+      else if (S.c === 'bulbe') { const p = [[l * 0.62, 0], [l * 0.7, 0.35], [l * 0.6, 0.8], [l * 0.33, 1.25], [l * 0.13, 1.65], [0.05, 2.3], [0, 2.9]].map((q) => new X.Vector2(...q)); E.k.add(new X.LatheGeometry(p, 14), MAT.plomb(), 0, hm + h, -0.55); }
+      else { const c = E.k.add(new X.ConeGeometry(l * 0.74, 2, 4), MAT.plomb(), 0, hm + h + 1, -0.55); c.rotation.y = PI / 4; E.k.cyl(0.03, 0.8, MAT.plomb(), 0, hm + h + 2.3, -0.55, 'y', 0.02, 4); }
+      if (L > 5) balustrade(0, L * 0.98, hm + 0.12, 0.2);
+    } else { D.boite(S.p, L + 0.1, 0.5, 0.55, 0, hm + 0.1, 0.1); for (let i = 0; i < L / 0.5; i++) D.boite(S.p, 0.16, 0.2, 0.3, -w + 0.25 + i * 0.5, hm - 0.3, 0.2); }
+    if (al(7) < 0.6) { const x = (cote ? -1 : 1) * (w - 0.6); D.boite('brique', 0.8, 2.2, 0.6, x, hm + 0.6, -2.2); D.boite('pierre', 0.95, 0.14, 0.75, x, hm + 2.8, -2.2); }
+    k.g.add(D.fin());
+  };
+  const baieSur = (E, S, x, y, l, h, z = 0.06) => { E.boite(S.p, l + 0.28, h + 0.26, 0.1, x, y - 0.12, z); E.boite('verre', l, h, 0.08, x, y, z + 0.05); E.boite('#f4f3ef', 0.07, h, 0.06, x, y, z + 0.1); };
+
+  const MODELES = { 'mairie-dunkerque': mairie, cud, halle, reuze, patinoire, kursaal, leughenaer, 'saint-eloi': saintEloi, 'bateau-feu': bateauFeu };
   /** Monuments posés sur une place : la BD TOPO n'en donne que le point. */
   const statue = (k) => ({ 'jean-bart': jeanBart, allies })[k]?.();
 
@@ -539,5 +649,5 @@ window.Monuments3D = (() => {
     R.add(g); R.position.set(...P(b.mon.x, b.mon.y, 0)); R.rotation.y = b.mon.ry;
     return R;
   };
-  return { dessiner, tribunes, statue, MODELES };
+  return { dessiner, tribunes, statue, villa, MODELES };
 })();
