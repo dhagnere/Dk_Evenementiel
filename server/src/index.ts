@@ -27,7 +27,6 @@ import { voirieRouter } from './routes/voirie.routes.js';
 import { assistantRouter } from './routes/assistant.routes.js';
 import { demarrerReleveAutomatique } from './lib/assistant/releve.js';
 import { demarrerSauvegardeQuotidienne } from './lib/backup.js';
-import { preparerVoirie } from './lib/voirie.js';
 import { demarrerPurgeQuotidienne } from './lib/rgpd.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -71,7 +70,6 @@ async function main() {
   demarrerSauvegardeQuotidienne();
   demarrerPurgeQuotidienne();
   demarrerReleveAutomatique();
-  preparerVoirie();
 
   // En production, le build du client (client/dist) est servi directement par ce serveur.
   const clientDist = path.join(__dirname, '..', '..', 'client', 'dist');

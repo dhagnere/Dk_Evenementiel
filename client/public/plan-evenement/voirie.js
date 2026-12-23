@@ -1,7 +1,7 @@
 /*
  * Voirie d'après OpenStreetMap (© les contributeurs d'OpenStreetMap, ODbL) : couloirs de bus, pistes et bandes cyclables, cheminements,
  * passages piétons, feux, places de stationnement, massifs, mobilier et passages sous immeuble. Le serveur garde le relevé par carreaux
- * (/api/voirie). Les chaussées restent celles de l'IGN, plus justes en largeur : ce qui vient d'OpenStreetMap est recalé dessus.
+ * (/api/voirie) ; un carreau qu'il n'a pas est lu une fois auprès d'Overpass, puis lui est confié. Les chaussées restent celles de l'IGN, plus justes en largeur : ce qui vient d'OpenStreetMap est recalé dessus.
  * Sert aussi dans ville-atelier.js, hors de la page. Le dessin est dans voirie3d.js.
  */
 (typeof window === 'undefined' ? self : window).Voirie = (() => {
@@ -13,9 +13,65 @@
 
   /** Latitude et longitude d'un point Lambert 93, par approches successives. */
   const versDegres = (X, Y) => { let la = 51.03, lo = 2.38; for (let i = 0; i < 8; i++) { const p = window.LieuxIGN.versLambert(la, lo); la += (Y - p.y) / 111200; lo += (X - p.x) / (111320 * Math.cos((la * Math.PI) / 180)); } return [lo, la]; };
+
+  // ————— Lecture d'un carreau auprès d'Overpass, quand le serveur ne l'a pas encore —————
+  /** Service public tenu par des bénévoles : une demande à la fois, et une pause dès qu'il se dit saturé. */
+  const OVERPASS = 'https://overpass-api.de/api/interpreter';
+  let pauseJusqua = 0, file = Promise.resolve();
+  /** Ce que la vue 3D sait dessiner ; le reste des étiquettes est laissé de côté. */
+  const ETIQUETTES = /^(highway|footway|service|surface|lanes|oneway|width|access|bus|psv|bicycle|foot|segregated|covered|tunnel|maxheight|layer|bridge|area|amenity|parking|capacity|landuse|leisure|natural|barrier|height|crossing|crossing:markings|direction|traffic_signals:direction|shelter|name|busway(:.*)?|cycleway(:.*)?|oneway:bicycle|indoor|motor_vehicle)$/;
+  const requeteDe = (b) => `[out:json][timeout:40][bbox:${b.map((v) => v.toFixed(4)).join()}];(way[highway];node[highway~"^(traffic_signals|crossing|bus_stop)$"];way[amenity~"^(parking|parking_space)$"];way[landuse~"^(grass|flowerbed|village_green|recreation_ground)$"];way[natural~"^(scrub|shrubbery)$"];way[barrier~"^(hedge|fence|guard_rail)$"];node[barrier~"^(bollard|gate|lift_gate|swing_gate|block)$"];node[amenity~"^(bench|bicycle_parking|waste_basket|bicycle_rental)$"];relation[type=multipolygon][highway];relation[type=multipolygon][amenity=parking];relation[type=multipolygon][landuse=grass];);out geom;`;
+  /** Assemble les morceaux d'un multipolygone en contours fermés. */
+  const raccorder = (morceaux) => {
+    const meme = (a, b) => a.lat === b.lat && a.lon === b.lon, reste = morceaux.filter((m) => m.length > 1).map((m) => [...m]), finis = [];
+    while (reste.length) {
+      const c = reste.pop();
+      for (let suite = true; suite && !meme(c[0], c[c.length - 1]);) {
+        const bout = c[c.length - 1], i = reste.findIndex((m) => meme(m[0], bout) || meme(m[m.length - 1], bout));
+        if ((suite = i >= 0)) { const m = reste.splice(i, 1)[0]; c.push(...(meme(m[0], bout) ? m : m.reverse()).slice(1)); }
+      }
+      if (c.length > 3) finis.push(c);
+    }
+    return finis;
+  };
+  /** Objets allégés : identifiant, étiquettes utiles, points en millionièmes de degré depuis le coin du carreau. */
+  const alleger = (elements, lon, lat) => {
+    const T = { n: [], l: [], s: [] }, plat = (g) => g.flatMap((p) => (p ? [Math.round((p.lon - lon) * 1e6), Math.round((p.lat - lat) * 1e6)] : []));
+    for (const e of elements) {
+      const t = Object.fromEntries(Object.entries(e.tags || {}).filter(([k]) => ETIQUETTES.test(k)).map(([k, v]) => [k, String(v).slice(0, 80)]));
+      if (e.type === 'node') T.n.push({ id: e.id, t, p: plat([e]) });
+      else if (e.type === 'way' && e.geometry) {
+        const g = e.geometry.filter(Boolean), a = g[0], b = g[g.length - 1];
+        if (g.length < 2) continue;
+        if (g.length > 3 && a.lat === b.lat && a.lon === b.lon && !t.barrier && (t.area === 'yes' || !t.highway)) T.s.push({ id: e.id, t, r: [plat(g)] }); else T.l.push({ id: e.id, t, p: plat(g) });
+      } else if (e.type === 'relation' && e.members) {
+        const role = (r) => raccorder(e.members.filter((m) => m.type === 'way' && (m.role || 'outer') === r).map((m) => (m.geometry || []).filter(Boolean))), dehors = role('outer');
+        if (dehors.length) T.s.push({ id: e.id, t, r: [...dehors, ...role('inner')].map(plat) });
+      }
+    }
+    return T;
+  };
+  const interroger = async (cle) => {
+    if (Date.now() < pauseJusqua) throw new Error('Overpass : pause en cours');
+    const [i, j] = cle.split('_').map(Number), lon = i * PLON, lat = j * PLAT;
+    let r;
+    try { r = await fetch(OVERPASS, { method: 'POST', body: new URLSearchParams({ data: requeteDe([lat, lon, lat + PLAT, lon + PLON]) }), signal: AbortSignal.timeout(45000) }); } catch (e) { pauseJusqua = Date.now() + 60000; throw e; }
+    const texte = r.ok ? await r.text() : '', lu = texte[0] === '{' ? JSON.parse(texte) : null;
+    if (!lu?.elements || lu.remark) { pauseJusqua = Date.now() + (r.status === 403 || r.status === 406 ? 864e5 : 60000); throw new Error(`Overpass : ${lu?.remark || r.status}`); }
+    const T = alleger(lu.elements, lon, lat);
+    fetch(`/api/voirie/tuiles/${cle}`, { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(T) }).catch(() => null);
+    return T;
+  };
   const lireTuile = (cle) => {
     if (!memoire.has(cle)) {
-      const p = fetch(`/api/voirie/tuiles/${cle}`, { credentials: 'include' }).then((r) => { if (!r.ok) throw new Error(`Voirie : ${r.status}`); return r.json(); });
+      const relire = () => { const p = file.then(() => interroger(cle)); file = p.catch(() => null).then(() => new Promise((r) => setTimeout(r, 400))); return p; };
+      const p = fetch(`/api/voirie/tuiles/${cle}`, { credentials: 'include' }).then(async (r) => {
+        if (!r.ok) throw new Error(`Voirie : ${r.status}`);
+        const T = await r.json();
+        if (T.absent) return relire();
+        if (T.perime) relire().catch(() => null); // servi tel quel, rafraîchi pour la prochaine fois
+        return T;
+      }).then((T) => { const [i, j] = cle.split('_').map(Number); return { ...T, lon: i * PLON, lat: j * PLAT }; });
       memoire.set(cle, p);
       p.catch(() => memoire.delete(cle));
     }
@@ -249,5 +305,5 @@
       return R && preparer(R, q, L, largeur);
     } catch (e) { console.warn('Voirie', e); return null; }
   };
-  return { relever, charger, preparer, jalons, connus };
+  return { relever, charger, preparer, jalons, connus, lireTuile };
 })();
