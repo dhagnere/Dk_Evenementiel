@@ -133,7 +133,7 @@
 
   // ————— Parcs, jardins et statues —————
   /** Statues déjà modélisées à part, en Lambert 93, et noms de lieux qui ne sont pas des monuments à dresser. */
-  const DEJA = [[656238.7, 7104507.5], [656487.7, 7106030.8], [655963.7, 7105255]], PAS_STATUE = /kiosque|cath[ée]drale|entrep[ôo]t|^Porte /i;
+  const DEJA = [[656238.7, 7104507.5], [656487.7, 7106030.8], [655963.5, 7105245.5]], PAS_STATUE = /kiosque|cath[ée]drale|entrep[ôo]t|^Porte /i;
   const NOMMES = { statue: 'Statue', buste: 'Buste', stele: 'Stèle', morts: 'Monument aux morts', oeuvre: 'Sculpture', fontaine: 'Fontaine', wallace: 'Fontaine', canon: 'Canon', croix: 'Croix', oratoire: 'Oratoire' };
   /** Ajoute aux environs les sols des parcs, les statues, leurs noms et ceux des navires. */
   const jardins = (env, voi, s) => {

@@ -85,7 +85,7 @@ window.Edifices = (() => {
   ];
   /** Ouvrages dessinés à part et posés en un point : modèle, Lambert 93, orientation. */
   const OUVRAGES = [['pont-rosendael', 656890, 7104492, 0], ['pont-carnot', 656858, 7105216, 0], ['pont-furnes', 656555, 7103948, 0], ['pont-ghesquiere', 654097, 7103347, 0], ['pont-mole2', 655560, 7105474, 0], ['pont-trystram', 655472, 7105779, 0], ['pont-samaritaine', 655362, 7104545, 0], ['pont-universite', 655655, 7104720, 0], ['pont-pertuis', 655760, 7104708, 0], ['pont-texel', 656130, 7105348, 0], ['pont-bains', 656775, 7105662, 0],
-    ['passerelle', 656279, 7105991, 0], ['portail-malo', 657253.3, 7105827.3, 2.746], ['camping-licorne', 659240, 7106440, 0], ['steles', 655948.3, 7104468.2, 0], ['guillain', 655963.7, 7105255, 0.35]];
+    ['passerelle', 656279, 7105991, 0], ['portail-malo', 657253.3, 7105827.3, 2.746], ['camping-licorne', 659240, 7106440, 0], ['steles', 655948.3, 7104468.2, 0]];
   /** Garde-corps des ponts vus sur photo : Lambert 93, rayon, couleur ; 0 quand monuments3d-ponts.js dessine les poutres et les garde-corps ; -1 : pont à ne pas dessiner. Un 1 final garde le pont au niveau du sol. */
   const PONTS = [
     [655787, 7103986, 14, '#b9bcb8', 1], [655878, 7103994, 9, '#b9bcb8', 1], // quai de Mardyck, au niveau du pont de l'Europe
@@ -131,8 +131,7 @@ window.Edifices = (() => {
         if (d) d.n = n; else if (env.noms) noms.push({ n, k, d: '', i: 3, x, y, p: null });
       }
       // Monuments dont la BD TOPO ne donne que le point
-      for (const [k, n, X, Y, ry] of [['jean-bart', 'Statue de Jean Bart', 656238.7, 7104507.5, 0.222], ['allies', 'Mémorial des Alliés', 656487.7, 7106030.8, 1.35]]) for (const p of [...(env.pts || []), ...zones]) if (p.k === 'Monument' && Math.hypot(p.x - px(X), p.y - py(Y)) < 6) Object.assign(p, { mon: k, n, ry });
-      if (env.pts) env.pts = env.pts.filter((p) => p.k !== 'Monument' || Math.hypot(p.x - px(655963.7), p.y - py(7105255)) > 14); // monument à Guillain, dessiné à part
+      for (const [k, n, X, Y, ry] of [['jean-bart', 'Statue de Jean Bart', 656238.7, 7104507.5, 0.222], ['allies', 'Mémorial des Alliés', 656487.7, 7106030.8, 1.35], ['guillain', 'Monument à Guillain', 655963.5, 7105245.5, 0.35]]) for (const p of [...(env.pts || []), ...zones]) if (p.k === 'Monument' && Math.hypot(p.x - px(X), p.y - py(Y)) < (k === 'guillain' ? 10 : 6)) Object.assign(p, { mon: k, n, ry });
       if (env.pts) for (const [k, X, Y, ry] of OUVRAGES) env.pts.push({ k: 'Ouvrage', d: '', n: '', h: 0, x: px(X), y: py(Y), ry, mon: k });
       if (env.pts) for (const [X, Y, d, t] of window.TERRASSES || []) env.pts.push({ k: 'Ouvrage', d: '', n: '', h: 0, x: px(X), y: py(Y), ry: Math.atan2(Math.sin((d * Math.PI) / 180), -Math.cos((d * Math.PI) / 180)), mon: 'terrasse', t });
       // Blockhaus : béton brut, sans fenêtres ni toit ; celui de la plage de Leffrinckoucke est couvert de miroirs

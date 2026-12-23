@@ -33,7 +33,7 @@
       if (!loin) [[0.04, ['#2a3f8a']], [0.27, ['#23408f', '#eeeeee', '#c8323a']], [0.52, ['#2a3f8a']]].forEach(([u, c]) => { E.k.cyl(0.06, 6, MAT.blanc(), l * u, H + 3, -2, 'y', 0.05, 6); c.forEach((q, k) => E.boite(q, 0.6, 1.2, 0.03, l * u + 0.35 + k * 0.6, H + 4.6, -2)); });
     });
     // Palissade basse d'acier rouillé le long de l'allée et stèle d'entrée
-    if (!loin) { D.k.bar([7.7, 0.75, -81.8], [50.6, 0.75, -57.9], 0.05, matiere('corten'), 4); for (let i = 0; i <= 60; i++) { const t = i / 60; D.boite('corten', 0.34, 1.5, 0.06, 7.7 + 42.9 * t, 0, -81.8 + 23.9 * t, -0.508); } D.boite('corten', 1.9, 3.4, 0.4, 8.5, 0, -76, -0.508); }
+    if (!loin) { D.k.bar([5, 0.75, -77], [47.9, 0.75, -53.1], 0.05, matiere('corten'), 4); for (let i = 0; i <= 60; i++) { const t = i / 60; D.boite('corten', 0.34, 1.5, 0.06, 5 + 42.9 * t, 0, -77 + 23.9 * t, -0.508); } D.boite('corten', 1.9, 3.4, 0.4, 6.5, 0, -73, -0.508); }
     return O.fusion(D.fin());
   };
 
