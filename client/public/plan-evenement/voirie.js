@@ -15,9 +15,9 @@
   const versDegres = (X, Y) => { let la = 51.03, lo = 2.38; for (let i = 0; i < 8; i++) { const p = window.LieuxIGN.versLambert(la, lo); la += (Y - p.y) / 111200; lo += (X - p.x) / (111320 * Math.cos((la * Math.PI) / 180)); } return [lo, la]; };
 
   // ————— Lecture d'un carreau auprès d'Overpass, quand le serveur ne l'a pas encore —————
-  /** Service public tenu par des bénévoles : une demande à la fois, et une pause dès qu'il se dit saturé. */
-  const OVERPASS = 'https://overpass-api.de/api/interpreter';
-  let pauseJusqua = 0, file = Promise.resolve();
+  /** Service public tenu par des bénévoles, sur deux machines : une demande à la fois, et une pause dès que l'une se dit saturée. */
+  const OVERPASS = ['https://lz4.overpass-api.de/api/interpreter', 'https://overpass-api.de/api/interpreter'];
+  let machine = 0, pauseJusqua = 0, file = Promise.resolve();
   /** Ce que la vue 3D sait dessiner ; le reste des étiquettes est laissé de côté. */
   const ETIQUETTES = /^(highway|footway|service|surface|lanes|oneway|width|access|bus|psv|bicycle|foot|segregated|covered|tunnel|maxheight|layer|bridge|area|amenity|parking|capacity|landuse|leisure|natural|barrier|height|crossing|crossing:markings|direction|traffic_signals:direction|shelter|name|busway(:.*)?|cycleway(:.*)?|oneway:bicycle|indoor|motor_vehicle)$/;
   const requeteDe = (b) => `[out:json][timeout:40][bbox:${b.map((v) => v.toFixed(4)).join()}];(way[highway];node[highway~"^(traffic_signals|crossing|bus_stop)$"];way[amenity~"^(parking|parking_space)$"];way[landuse~"^(grass|flowerbed|village_green|recreation_ground)$"];way[natural~"^(scrub|shrubbery)$"];way[barrier~"^(hedge|fence|guard_rail)$"];node[barrier~"^(bollard|gate|lift_gate|swing_gate|block)$"];node[amenity~"^(bench|bicycle_parking|waste_basket|bicycle_rental)$"];relation[type=multipolygon][highway];relation[type=multipolygon][amenity=parking];relation[type=multipolygon][landuse=grass];);out geom;`;
@@ -55,9 +55,9 @@
     if (Date.now() < pauseJusqua) throw new Error('Overpass : pause en cours');
     const [i, j] = cle.split('_').map(Number), lon = i * PLON, lat = j * PLAT;
     let r;
-    try { r = await fetch(OVERPASS, { method: 'POST', body: new URLSearchParams({ data: requeteDe([lat, lon, lat + PLAT, lon + PLON]) }), signal: AbortSignal.timeout(45000) }); } catch (e) { pauseJusqua = Date.now() + 60000; throw e; }
+    try { r = await fetch(OVERPASS[machine % 2], { method: 'POST', body: new URLSearchParams({ data: requeteDe([lat, lon, lat + PLAT, lon + PLON]) }), signal: AbortSignal.timeout(45000) }); } catch (e) { machine++; pauseJusqua = Date.now() + 60000; throw e; }
     const texte = r.ok ? await r.text() : '', lu = texte[0] === '{' ? JSON.parse(texte) : null;
-    if (!lu?.elements || lu.remark) { pauseJusqua = Date.now() + (r.status === 403 || r.status === 406 ? 864e5 : 60000); throw new Error(`Overpass : ${lu?.remark || r.status}`); }
+    if (!lu?.elements || lu.remark) { machine++; pauseJusqua = Date.now() + (r.status === 403 || r.status === 406 ? 864e5 : 60000); throw new Error(`Overpass : ${lu?.remark || r.status}`); }
     const T = alleger(lu.elements, lon, lat);
     fetch(`/api/voirie/tuiles/${cle}`, { method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(T) }).catch(() => null);
     return T;
