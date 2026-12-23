@@ -577,9 +577,10 @@ window.Monuments3D = (() => {
   ];
   MAT.tuileNoire = () => m('#2f2d2e', { ...deux, roughness: 0.7, map: ardoise() });
   MAT.cremeBrique = () => m('#cfc39c', { ...deux, roughness: 0.92, map: briques() });
-  const ENSEIGNES = [['GLACES', '#f2efe8', '#c4201c'], ['BRASSERIE', '#1f3a34', '#e8c979'], ['GAUFRES', '#c4201c', '#ffffff'], ['CRÊPERIE', '#e8b84a', '#2a2018'], ['RESTAURANT', '#1c2f4a', '#ffffff'], ['FRITES', '#d9a21c', '#a51d18'], ['SALON DE THÉ', '#e7dfd0', '#5a3a2a'], ['BAR DE LA PLAGE', '#22636f', '#ffffff']];
+  /** Couleurs des devantures de la digue : fond, lettres. Le nom vient d'OpenStreetMap ; sans nom relevé, la vitrine reste sans enseigne. */
+  const DEVANTS = [['#f2efe8', '#c4201c'], ['#1f3a34', '#e8c979'], ['#c4201c', '#ffffff'], ['#e8b84a', '#2a2018'], ['#1c2f4a', '#ffffff'], ['#d9a21c', '#a51d18'], ['#e7dfd0', '#5a3a2a'], ['#22636f', '#ffffff']];
   /** Façade sur la mer : largeur L, de y0 (toit de ce qui est devant) à hm (égout), t hauteur du bâtiment, st style, g graine. Repère : x le long du mur depuis son milieu, z vers la mer. */
-  const villa = (k, { L, y0, hm, t, st, g }) => {
+  const villa = (k, { L, y0, hm, t, st, g, nom = '' }) => {
     const D = new Dessin();
     if (st >= DIGUE.length) { RECONNUES[st - DIGUE.length](D, L, hm); k.g.add(D.fin()); return; }
     const S = DIGUE[st], w = L / 2, al = (n) => { const v = Math.sin(g * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
@@ -596,8 +597,8 @@ window.Monuments3D = (() => {
     // Rez-de-chaussée : commerce, ou garage et porte sous une terrasse à balustres
     let bas = y0;
     if (y0 < 0.6 && hm > 2.6) {
-      bas = Math.min(3.6, hm); const commerce = al(1) < 0.62 || hm < 5;
-      if (commerce) { const e = ENSEIGNES[Math.floor(al(2) * ENSEIGNES.length)], l = L - 0.3; D.boite(e[1], l, bas - 0.12, 0.12, 0, 0, 0.05); D.boite('verre', l - 0.4, 1.95, 0.08, 0, 0.35, 0.11); const n = Math.max(2, Math.round(l / 1.5)); for (let i = 0; i <= n; i++) D.boite('#f0eee8', 0.08, 2.2, 0.1, -l / 2 + 0.2 + ((l - 0.4) * i) / n, 0.2, 0.14); const h = Math.min(0.72, bas - 2.6), lp = Math.min(l * 0.94, h * e[0].length * 0.55); if (h > 0.25) D.k.plane(lp, h, O.sign(e[0], e[1], e[2], Math.round((96 * lp) / h / 32) * 32, 96), 0, bas - 0.2 - h / 2, 0.36); if (al(3) < 0.6 && L > 3) store(0, l, Math.min(2.1, bas - 1.2), e[1] === '#f2efe8' ? '#2f6fae' : e[1]); }
+      bas = Math.min(3.6, hm); const commerce = nom || al(1) < 0.5 || hm < 5;
+      if (commerce) { const e = [nom.toUpperCase(), ...DEVANTS[Math.floor(al(2) * DEVANTS.length)]], l = L - 0.3; D.boite(e[1], l, bas - 0.12, 0.12, 0, 0, 0.05); D.boite('verre', l - 0.4, 1.95, 0.08, 0, 0.35, 0.11); const n = Math.max(2, Math.round(l / 1.5)); for (let i = 0; i <= n; i++) D.boite('#f0eee8', 0.08, 2.2, 0.1, -l / 2 + 0.2 + ((l - 0.4) * i) / n, 0.2, 0.14); const h = Math.min(0.72, bas - 2.6), lp = Math.min(l * 0.94, h * e[0].length * 0.55); if (h > 0.25 && nom) D.k.plane(lp, h, O.sign(e[0], e[1], e[2], Math.round((96 * lp) / h / 32) * 32, 96), 0, bas - 0.2 - h / 2, 0.36); if (al(3) < 0.6 && L > 3) store(0, l, Math.min(2.1, bas - 1.2), e[1] === '#f2efe8' ? '#2f6fae' : e[1]); }
       else { const l = Math.min(2.7, L * 0.45); D.boite('#efece4', l, 2.3, 0.1, -w + 0.4 + l / 2, 0, 0.05); for (let i = 1; i < 5; i++) D.boite('socle', l - 0.1, 0.04, 0.03, -w + 0.4 + l / 2, i * 0.46, 0.11); D.boite(['#23508f', '#3c5a47', '#6e2a24', '#efece4'][Math.floor(al(4) * 4)], 0.95, 2.15, 0.1, w - 0.95, 0, 0.06); D.boite(S.p, 1.25, 0.18, 0.2, w - 0.95, 2.2, 0.06); if (L > 6) baie(w - 2.8, 0.95, 1.2, 1.2); }
       D.boite(S.p, L, 0.26, 0.4, 0, bas - 0.2, 0.12);
       if (hm < 5) { if (L > 2.5) garde(0, L - 0.1, hm + 0.02, -0.12); k.g.add(D.fin()); return; }

@@ -63,7 +63,7 @@
           if (L < 1.9) continue;
           const z = ar > 0 ? 1 : -1, no = [(z * (q[1] - p[1])) / L, (-z * (q[0] - p[0])) / L], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, [d, pr] = surSegment(c.x, c.y, p, q);
           const loin = Math.min(rue(mx + no[0] * 2, my + no[1] * 2), rue(pr[0] + no[0] * 2, pr[1] + no[1] * 2)), devant = bats.some((o) => o !== b && pr[0] + no[0] * 0.8 > o.x0 && pr[0] + no[0] * 0.8 < o.x1 && pr[1] + no[1] * 0.8 > o.y0 && pr[1] + no[1] * 0.8 < o.y1 && dans(pr[0] + no[0] * 0.8, pr[1] + no[1] * 0.8, o.p[0]));
-          const cout = (interieur ? d : d + 4 + (d > 9 ? 50 : 0)) + (loin < 13 ? 0 : 14) + (devant ? 60 : 0) + (L < 3 ? 2.5 : 0);
+          const cout = (interieur ? d : d + 4 + (d > 9 ? 50 : 0)) + (loin < 13 ? 0 : 14) + (devant ? 60 : 0) + (L < 3 ? 2.5 : 0) + (b.digue && no[0] * b.digue.v[0] + no[1] * b.digue.v[1] < 0.8 ? 30 : 0);
           if (!meilleur || cout < meilleur.cout) meilleur = { cout, b, m: [mx, my], s: pr };
         }
       }

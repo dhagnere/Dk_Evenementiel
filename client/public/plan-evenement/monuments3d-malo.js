@@ -104,7 +104,7 @@
       if (st === 'blanc') { // loggia en creux, garde-corps sombre
         F.boite('grisSombre', w * 0.62, 2.35, 0.08, x, 3.6, 0.02); for (const u of [-0.16, 0.16]) fenetre(F, x + u * w, 3.65, w * 0.24, 2.1, { n: 2, loin }); F.boite('grisSombre', w * 0.7, 0.62, 0.9, x, 3.25, 0.45); lisses(F, [x - w * 0.35, 0.9], [x + w * 0.35, 0.9], 3.8, 'grisSombre', 0.45, 2); for (const u of [-0.42, 0.42]) fenetre(F, x + u * w, 4.1, 0.9, 1.3, { cadre: 'grisSombre', loin });
       } else { const k = Math.max(3, Math.round(w / 1.25)); F.boite('blanc', w - 0.7, 1.75, 0.12, x, 3.55, 0.02); for (let i = 0; i < k; i++) F.boite('vitrage', (w - 0.9) / k - 0.1, 1.5, 0.16, a + 0.45 + ((w - 0.9) * (i + 0.5)) / k, 3.68, 0.03); }
-      if (ens) lettres(F, ens, Math.min(w - 1.2, ens.length * 0.42), 0.72, x, 5.95, 0.12, st === 'gris' ? '#b0207a' : st === 'ocre' ? '#4a3a1c' : '#5b6468');
+      if (ens) lettres(F, ens, Math.min(w - 1.2, ens.length * (st === 'blanc' ? 0.3 : 0.42)), st === 'blanc' ? 0.46 : 0.72, x, st === 'blanc' ? 6.1 : 5.95, 0.12, st === 'gris' ? '#b0207a' : st === 'ocre' ? '#4a3a1c' : '#5b6468');
       { const Q = D.sous(0, za - 0.02, PI); for (let i = 0; i < Math.floor(w / 2.6); i++) { fenetre(Q, -b + 1.4 + i * 2.6, 3.7, 1.3, 1.5, { n: 2, loin }); if (i % 2) Q.boite('blanc', 1.1, 2.2, 0.1, -b + 1.4 + i * 2.6, 0, 0.02); } }
       if (!loin) { lisses(D, [a, zv - 0.2], [b, zv - 0.2], hc + 0.25, 'inox', 0.9, 3, 2); D.boite('inox', 1.6, 1, 1.6, x, hc, za + 3); }
     }
@@ -117,9 +117,9 @@
     }
     return O.fusion(D.fin());
   };
-  MODELES['allies-ouest'] = ilot({ t: [8, 18.2, 0.1, -38.5, 18.3], h: 14, c: '#c3cccb', rond: [4.4, -33.5, 5], boutiques: [[-17, -9, -6, 6, 'blanc'], [-9, -1, -6, 6, 'creme', 'BRASSERIE'], [-1, 6.6, -6, 6, 'gris'], [6.6, 15.1, 0.1, 12.3, 'sable']], verandas: [[-17, -5, 6, 16.8, 'grisSombre', 'grisSombre', 3]] });
-  MODELES['allies-centre'] = ilot({ t: [1.8, 11.9, -1.4, -38.2, 32.3], h: 14, c: '#a9cfd0', rond: [34.6, -32.6, 5.4], boutiques: [[-24.2, -16.1, -1.5, 10.6, 'creme', 'GLACIER'], [-16.1, -8.1, -1.5, 10.6, 'creme', 'MOULES FRITES'], [-8.1, -0.2, -1.5, 10.6, 'ocre', 'CRÊPERIE'], [-0.2, 13.8, -1.5, 10.6, 'gris', 'CAFÉ RESTAURANT'], [13.8, 21.9, -1.5, 10.6, 'gris']], verandas: [[-24.2, -8.1, 10.6, 15.4, 'grisSombre', 'inox', 4], [-8, 1.5, 10.6, 16.6, 'grisSombre', 'grisSombre'], [1.5, 13.6, 10.6, 14.8, 'noir', 'grisSombre']] });
-  MODELES['allies-est'] = ilot({ t: [3.8, 14, -6.7, -43.6, 34.3], h: 14, c: '#b9c0c0', rond: [36.6, -37.4, 5.4], boutiques: [[-22.1, -13.9, -6.7, 5.3, 'blanc'], [-13.9, -6.1, -6.7, 5.3, 'blanc'], [-6.1, 1.7, -6.7, 5.3, 'blanc'], [1.7, 16, -6.7, 5.3, 'creme', 'BAR DE LA PLAGE'], [16, 24, -6.7, 5.3, 'blanc']], verandas: [[1.9, 10.7, 5.3, 11.6, 'grisSombre', 'inox'], [-13.7, 1.6, 5.3, 16.4, 'grisSombre', 'creme'], [-27, -14.2, 5.3, 15.8, 'grisSombre', 'creme', 3]] });
+  MODELES['allies-ouest'] = ilot({ t: [8, 18.2, 0.1, -38.5, 18.3], h: 14, c: '#c3cccb', rond: [4.4, -33.5, 5], boutiques: [[-17, -9, -6, 6, 'blanc', 'WOOD AND BRO'], [-9, -1, -6, 6, 'creme'], [-1, 6.6, -6, 6, 'gris', 'LE PETIT LOCA PLAGE'], [6.6, 15.1, 0.1, 12.3, 'sable', 'SUCRÉ-SALÉ']], verandas: [[-17, -5, 6, 16.8, 'grisSombre', 'grisSombre', 3]] });
+  MODELES['allies-centre'] = ilot({ t: [1.8, 11.9, -1.4, -38.2, 32.3], h: 14, c: '#a9cfd0', rond: [34.6, -32.6, 5.4], boutiques: [[-24.2, -16.1, -1.5, 10.6, 'creme'], [-16.1, -8.1, -1.5, 10.6, 'creme'], [-8.1, -0.2, -1.5, 10.6, 'ocre'], [-0.2, 13.8, -1.5, 10.6, 'gris', 'ESTAMINET AUX AÏEUX'], [13.8, 21.9, -1.5, 10.6, 'gris']], verandas: [[-24.2, -8.1, 10.6, 15.4, 'grisSombre', 'inox', 4], [-8, 1.5, 10.6, 16.6, 'grisSombre', 'grisSombre'], [1.5, 13.6, 10.6, 14.8, 'noir', 'grisSombre']] });
+  MODELES['allies-est'] = ilot({ t: [3.8, 14, -6.7, -43.6, 34.3], h: 14, c: '#b9c0c0', rond: [36.6, -37.4, 5.4], boutiques: [[-22.1, -13.9, -6.7, 5.3, 'blanc', "L'IGUANE"], [-13.9, -6.1, -6.7, 5.3, 'blanc'], [-6.1, 1.7, -6.7, 5.3, 'blanc', 'LE CURAÇAO'], [1.7, 16, -6.7, 5.3, 'creme', 'ATYPIC'], [16, 24, -6.7, 5.3, 'blanc']], verandas: [[1.9, 10.7, 5.3, 11.6, 'grisSombre', 'inox'], [-13.7, 1.6, 5.3, 16.4, 'grisSombre', 'creme'], [-27, -14.2, 5.3, 15.8, 'grisSombre', 'creme', 3]] });
 
   // ————— Poste central de secours (Neuville, 1955) —————
   /** Tour à horloge devant une terrasse turquoise, cabine de veille ronde. z vers la ville. */
