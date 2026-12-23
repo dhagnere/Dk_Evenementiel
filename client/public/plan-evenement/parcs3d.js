@@ -157,7 +157,7 @@ window.Parcs3D = (() => {
             if (h > hp + 0.1) { if (bd > hp) face(hp, bd, 1); chape(h + 0.03, 1.5); Fu.q(at(a, 1, hp), at(b, 1, hp), at(b, -1, hp), at(a, -1, hp), T.map((k) => k * 0.6), NUL); }
             if (M?.bandeau) face(Math.max(hp, bd), h, 1.25, T.map((k) => Math.min(1, k * 1.08)), Fu);
             const pan = (s, k, e0, e1, o, cc) => { const [p, r] = bat(s, k); Fu.q(at(p, o, e0), at(r, o, e0), at(r, o, e1), at(p, o, e1), cc, NUL); Fu.q(at(r, -o, e0), at(p, -o, e0), at(p, -o, e1), at(r, -o, e1), cc, NUL); };
-            if (q.h || h > 1.4) { pan(0, 1, 0.04, hp, 0.35, c); const cb = c.map((k) => k * 0.72), e = 0.06 / L1; for (const [s, k] of [[0, e], [1 - e, 1]]) pan(s, k, 0, hp, 0.5, cb); pan(0, 1, hp - 0.06, hp, 0.5, cb); pan(0.06, 0.14, 0.98, 1.06, 0.55, [0.08, 0.08, 0.09]); }
+            if (q.h || h > 1.4) { pan(0, 1, 0.04, hp, 0.35, c); const cb = c.map((k) => k * 0.72), e = 0.06 / L1; for (const [s, k] of [[0, e], [1 - e, 1]]) pan(s, k, 0, hp, 0.5, cb); pan(0, 1, hp - 0.06, hp, 0.5, cb); pan(0.86, 0.94, 0.98, 1.06, 0.55, [0.08, 0.08, 0.09]); }
             else { const nb = Math.max(4, Math.round(L1 / 0.13)); for (let i = 0; i <= nb; i++) { const s = i / nb, d = 0.012 / L1; pan(s - d, s + d, 0.06, hp, 0.2, c); } for (const e of [0.12, hp - 0.12]) pan(0, 1, e, e + 0.05, 0.25, c); }
           } else {
             face(0, bd, 1);
@@ -173,5 +173,11 @@ window.Parcs3D = (() => {
     }
     return { g, poteaux };
   };
-  return { poser, J, F, navire };
+  /** Vrai pour un buisson collé à un mur : le LiDAR prend la crête du mur pour une haie, qui traverserait la maçonnerie. */
+  const longeMur = (env) => {
+    const S = new Set(), cle = (x, y) => Math.floor(x) * 100003 + Math.floor(y);
+    for (const w of env.voi?.murs || []) for (let i = 1; i < w.p.length; i++) { const a = w.p[i - 1], b = w.p[i], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.5) || 1; for (let k = 0; k <= n; k++) { const x = a[0] + ((b[0] - a[0]) * k) / n, y = a[1] + ((b[1] - a[1]) * k) / n; for (const u of [-0.6, 0.6]) for (const v of [-0.6, 0.6]) S.add(cle(x + u, y + v)); } }
+    return S.size ? (t) => S.has(cle(t[0], t[1])) : () => false;
+  };
+  return { poser, longeMur, J, F, navire };
 })();

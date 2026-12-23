@@ -57,7 +57,7 @@
   [657295.1, 7106194.2, { plat: 16.4, b: 'brique:#e4dfd3', p: '#d8d3c8', m: '#33393f', r: 'c17/orange c13/orange c22/orange c8/noir _4 c20/noir', e: ['l26/verre f4 _2 f4 l26/verre f4 _2 f4 l18/verre'], c: 'attique', n: [['AU CORNET D’AMOUR', '#2d3742', '#e6a23c', 0, 31], ['MAÎTRE GLACIER', '#2d3742', '#d98b3d', 33, 56], ['LA ROYALE GLACE', '#e9e7e2', '#2f6fae', 68, 98]] }],
   // ————— De la rue Belle-Rade au Volcano —————
   [657342.1, 7106214.4, { k: 1, b: '#d5d9da', n: [['CORNET D’AMOUR', '#aaa6a1', '#ee6a22', 0, 72], ['MAÎTRE GLACIER', '#aaa6a1', '#3a3a3a', 72, 100]], ferme: 1 }],
-  [657327.6, 7106191, { b: '#d9cfb8', p: '#ebe4d2', r: 'f16 f16 f16', e: ['P34 f16 f16', 'P34 f16 f16'], c: 'flamand' }],
+  [657327.6, 7106191, { b: '#e4dcc8', p: '#efe9da', r: '_16 f9/brun _4 f9/brun _16 f10/brun _16 f9/brun _11', e: ['_16 f9/brun _4 f9/brun _16 f10/brun _2 f4/brun _10 f9/brun _11', '_14 P25 _15 f10 _3 f4 _9 f8 _12', '_19 P15 _46 f8 _12'], c: 'flamand' }],
   [657346.9, 7106201.8, { b: '#dedcd6', p: '#efeeea', r: 'g34/blanc p12/blanc g34/blanc', e: ['t40 t30'], c: 'plat' }],
   [657356.7, 7106203.9, { b: '#e6e6e3', p: '#efeeea', r: 'g34/blanc p12/blanc g34/blanc', e: ['t40 t30'], c: 'plat', n: ['UN PLAISIR DE LAVOIR', '#d9e6ee', '#2f6fae', 0, 60] }],
   [657368.7, 7106219.8, { k: 1, b: '#383c40', n: ['BURGER BEACH', '#f1f1ef', '#d63d58'] }],
