@@ -214,6 +214,8 @@ window.Edifices3D = (() => {
    * Volumes propres au bâtiment : clocher, beffroi, gradins, entrée, ailes de moulin. Rend un groupe, ou null.
    * hauteur(x, y) : hauteur du mur ; loin : version allégée.
    */
+  const centre = (l) => { const q = cadre(l); return [q.x, q.y]; };
+  const cadreDe = (c) => [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([s, t]) => [c.x + (c.u[0] * s * c.l) / 2 - (c.u[1] * t * c.w) / 2, c.y + (c.u[1] * s * c.l) / 2 + (c.u[0] * t * c.w) / 2]);
   const volumes = (b, { P, RT = [], hauteur = () => b.h, loin = false, sans }) => {
     if (!b.g && !b.clo) return null;
     const G = new X.Group(), c = cadre(b.p[0]), mur = b.g === 'eglise' ? '#a48a69' : MURS[b.g] || BRIQUE, cap = Math.atan2(-c.u[1], c.u[0]);
@@ -226,6 +228,11 @@ window.Edifices3D = (() => {
     });
     if (loin && (b.g === 'beffroi' || b.g === 'tour') && b.h > 12 && c.w > 3) poser(c.x, c.y, cap, (k) => { for (const f of [0.33, 0.55, 0.76]) k.box(c.l + 0.4, 0.4, c.w + 0.4, m(PIERRE, { roughness: 0.9 }), 0, b.h * f, 0); for (const [a, w, r] of [[c.l, c.w, 0], [c.w, c.l, PI / 2]]) for (const s of [0, PI]) { const e = new Kit(), i = new Kit(); ouies(i, a, b.h - 5.6, 4.4); i.g.position.z = w / 2; e.g.add(i.g); e.g.rotation.y = r + s; k.g.add(e.g); } });
     if (b.clo && !sans?.(b.clo)) poser(b.clo.x, b.clo.y, cap, (k) => tour(k, b.clo, b.clo.g === 'beffroi' ? '#7d4132' : mur, loin));
+    // Une tribune qui entoure son terrain ne tient pas dans un rectangle : elle le couvrirait
+    if (b.g === 'tribune' && b.terrain && b.s < c.l * c.w * 0.5 && dans(...centre(b.terrain), cadreDe(c))) {
+      if (b.s > c.l * c.w * 0.1) G.add(Monuments3D.tribunes(b, P));
+      return G;
+    }
     if (b.g === 'tribune') {
       const v = b.vers || [c.x - c.u[1], c.y + c.u[0]], s = (v[0] - c.x) * -c.u[1] + (v[1] - c.y) * c.u[0] >= 0 ? 1 : -1, no = [-c.u[1] * s, c.u[0] * s];
       poser(c.x, c.y, Math.atan2(no[0], no[1]), (k) => tribune(k, b, c.l, c.w, Math.max(4.5, b.h)));
@@ -246,7 +253,7 @@ window.Edifices3D = (() => {
     [/^(Enseignement primaire|Collège|Lycée|Haras|Parc zoologique|Gendarmerie|Caserne de pompiers)/, 'grille', 1.8],
     [/^(Autre équipement sportif|Piscine|Sports|Camping|Parc de loisirs|Déchèterie|Station d'épuration|Station de pompage|Aérodrome|Terrain|Centre équestre|Golf|Usine)/, 'grillage', 2],
   ];
-  const cloture = (z) => { if (z.f) return null; if (z.k === 'Espace public' && /Cimetière/i.test(z.n)) return ['mur', 2]; const c = CLOTURE.find(([r]) => r.test(z.k)); return c && [c[1], c[2]]; };
+  const cloture = (z) => { if (z.clos) return z.clos; if (z.f) return null; if (z.k === 'Espace public' && /Cimetière/i.test(z.n)) return ['mur', 2]; const c = CLOTURE.find(([r]) => r.test(z.k)); return c && [c[1], c[2]]; };
   const maille = () => m('#ffffff', { map: texture('maille', 64, 64, (g) => { g.clearRect(0, 0, 64, 64); g.strokeStyle = '#2f6b45'; g.lineWidth = 5; g.strokeRect(0, 0, 64, 64); }, 1), alphaTest: 0.35, side: X.DoubleSide, roughness: 0.6 });
 
   const barreaux = () => m('#ffffff', { map: texture('barreaux', 128, 16, (g) => { g.clearRect(0, 0, 128, 16); g.fillStyle = '#24473a'; for (let i = 0; i < 4; i++) g.fillRect(i * 32 + 12, 0, 7, 16); }, 1), alphaTest: 0.35, side: X.DoubleSide, roughness: 0.5 });

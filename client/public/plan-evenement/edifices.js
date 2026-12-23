@@ -40,7 +40,61 @@ window.Edifices = (() => {
    * Donne à chaque bâtiment son genre g, et au principal de chaque site son nom. b.tour marque une tour qui sort d'un bâtiment (beffroi, clocher).
    * env : zones, pts et sport des environs.
    */
-  const typer = (bats, env) => {
+  const typer = (bats, env, site) => connus(genres(bats, env), env, site);
+  /**
+   * Bâtiments qui ont leur modèle dans monuments3d.js. x, y : origine du modèle en Lambert 93 ; ry : orientation de sa façade ;
+   * r : emprise dans ce repère, en mètres (x0, x1, z0, z1) ; s : surface au sol du bâtiment principal ; h : hauteur où accrocher le nom.
+   */
+  const LIEUX = [
+    { k: 'mairie-dunkerque', x: 656190.75, y: 7104838.95, ry: 1.3513, r: [-30, 30, -62, 3], s: 2420, h: 74 },
+    { k: 'cud', x: 655836.65, y: 7104670.05, ry: -0.7608, r: [-54, 54, -18, 18], s: 3143, h: 35 },
+    { k: 'reuze', x: 656270, y: 7104906, ry: 0, r: [-6, 6, -6, 6], s: 396, h: 88 },
+    { k: 'halle', x: 655420.95, y: 7104829.95, ry: -0.5002, r: [-22, 22, -120, 2], s: 4733, h: 20 },
+    { k: 'kursaal', x: 657039.75, y: 7106067, ry: 0.2893, r: [-82, 82, -100, 3], s: 8895, h: 27 },
+    { k: 'leughenaer', x: 656317.2, y: 7105113.7, ry: 0, r: [-3, 3, -3, 3], s: 48, h: 30 },
+    { k: 'bateau-feu', x: 656474.7, y: 7104742.95, ry: -0.0642, r: [-34, 34, -62, 3], s: 2999, h: 24 },
+  ];
+  /** Noms à afficher, absents de la BD TOPO ou mal écrits : nom, nature, Lambert 93. */
+  const NOMS = [
+    ['Hôtel de ville de Dunkerque', 'Mairie et beffroi, 1901', 656186, 7104836], ['Communauté urbaine de Dunkerque', 'Siège, rue du Pertuis de la Marine', 655836.6, 7104670],
+    ['Tour du Reuze', 'Tour, 1974', 656270, 7104906], ['Halle aux sucres', 'Learning center, Môle 1', 655445, 7104848], ['Kursaal', 'Palais des congrès et des expositions', 657030.6, 7106108.5],
+    ['Statue de Jean Bart', 'David d’Angers, 1845', 656238.7, 7104507.5], ['Théâtre Le Bateau Feu', 'Scène nationale', 656486.4, 7104791.6], ['LAAC', 'Lieu d’art et action contemporaine', 656602.9, 7105768.5],
+    ['Beffroi de Saint-Éloi', 'Beffroi et office de tourisme', 656145.9, 7104612.4], ['Plage de Malo-les-Bains', 'Plage', 657120, 7106190], ['Digue de Mer', 'Promenade', 657260, 7106190],
+  ];
+  const VILLAS = ['#d9cdb4', '#8c4535', '#c9b894', '#a4563f', '#cfd3cd', '#b98a72', '#d8b9a6', '#a9b7a6', '#7d3a30', '#d4c9a1'];
+  /**
+   * Lieux connus, corrigés d'après photos et relevés parce que la BD TOPO les décrit mal. Un nouveau lieu s'ajoute ici ; un modèle
+   * dessiné à part se place dans monuments3d.js. site : centre de la carte en Lambert 93.
+   */
+  const connus = (bats, env, site) => {
+    const zones = env.zones || [], nommee = (r) => zones.find((z) => r.test(z.n || ''));
+    if (site) {
+      const px = (X) => X - site.x + 320, py = (Y) => site.y + 240 - Y, noms = env.noms || [];
+      for (const l of LIEUX) {
+        const x = px(l.x), y = py(l.y), c = Math.cos(l.ry), q = Math.sin(l.ry);
+        const la = bats.filter((b) => { const u = (b.x0 + b.x1) / 2 - x, v = (b.y0 + b.y1) / 2 - y, a = u * c - v * q, z = u * q + v * c; return a > l.r[0] && a < l.r[1] && z > l.r[2] && z < l.r[3]; }).sort((a, b) => b.s - a.s);
+        if (!la.length || Math.abs(la[0].s / l.s - 1) > 0.2) continue; // bâtiment coupé par le bord du relevé, ou remplacé depuis
+        for (const b of la) b.mon = { k: 'compris' };
+        la[0].mon = { k: l.k, x, y, ry: l.ry };
+        la[0].h = l.h;
+      }
+      for (const [n, k, X, Y] of NOMS) {
+        const x = px(X), y = py(Y), d = noms.find((o) => o.n === n || (Math.hypot(o.x - x, o.y - y) < 45 && /Beffroi de l'Hôtel|^Statue|Art Contemporain|B[âa]teau Feu|Siège de la Comm|Beffroi de Saint|Halle aux|^Kursaal/i.test(o.n)));
+        if (d) d.n = n; else if (env.noms) noms.push({ n, k, d: '', i: 3, x, y, p: null });
+      }
+      // Monuments dont la BD TOPO ne donne que le point
+      for (const [k, n, X, Y, ry] of [['jean-bart', 'Statue de Jean Bart', 656238.7, 7104507.5, 0.222], ['allies', 'Mémorial des Alliés', 656487.7, 7106030.8, 1.35]]) for (const p of [...(env.pts || []), ...zones]) if (p.k === 'Monument' && Math.hypot(p.x - px(X), p.y - py(Y)) < 6) Object.assign(p, { mon: k, n, ry });
+      // Villas de la digue de Malo : enduits clairs, briques rouges et tons pastel des façades balnéaires
+      const digue = (env.r || []).filter((r) => /^Digue de Mer/i.test(r.n || ''));
+      if (digue.length) for (const b of bats) if (!b.g && !b.mon && b.s < 420 && b.h > 6) { const x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2; if (digue.some((r) => proche(x, y, r.p)[0] < 26)) b.teinte = VILLAS[Math.abs(Math.round(b.x0 * 7 + b.y0 * 3)) % VILLAS.length]; }
+    }
+    // Stade Tribut : la tribune ouest est à ciel ouvert
+    if (nommee(/^Stade Marcel Tribut$/)) for (const b of bats) if (b.g === 'tribune' && b.terrain) { const t = b.terrain, i = t.slice(1).map((p, k) => [(p[0] + t[k][0]) / 2, (p[1] + t[k][1]) / 2]).sort((p, q) => p[0] - q[0])[0]; b.nu = i; }
+    // Parc de Malo : fermé la nuit et par grand vent, une grille l'entoure et chaque allée a son portail
+    for (const z of zones) if (/^Jardin Public de Malo$/i.test(z.n || '')) { z.n = 'Parc de Malo'; z.clos = ['grille', 2.1]; }
+    return bats;
+  };
+  const genres = (bats, env) => {
     const zones = (env.zones || []).filter((z) => z.p?.[0]?.length > 2), libres = zones.filter((z) => !/^(Espace public|Zone industrielle|Divers commercial|Construction|Monument)/.test(z.k)).map((z) => { const X = z.p[0].map((p) => p[0]), Y = z.p[0].map((p) => p[1]); return { z, a: aire(z.p[0]), x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y), b: [], g: PAR_ZONE.find(([r]) => r.test(z.k))?.[1] }; }).sort((a, b) => a.a - b.a);
     for (const b of bats) {
       const g = PAR_NATURE.find(([r]) => r.test(b.n || ''))?.[1];
@@ -74,7 +128,7 @@ window.Edifices = (() => {
       if (b.g === 'tour' || (b.s < 260 && b.h > 14)) { b.g = 'beffroi'; b.nom = z.n; } else b.tour = { x: z.x, y: z.y, g: 'beffroi' };
     }
     for (const p of env.pts || []) if (p.k === 'Clocher' || /Clocher/.test(p.d)) { const b = la(p.x, p.y, 6).find((q) => /eglise|chapelle/.test(q.g || '')); if (b && !b.tour) b.tour = { x: p.x, y: p.y, g: 'clocher', sur: 1 }; }
-    for (const b of bats) if (b.g === 'tribune') { let m = 60; const c = cadre(b.p[0]); for (const s of env.sport || []) { const [d, q] = dans(c.x, c.y, s.p[0]) ? [0, [c.x, c.y]] : proche(c.x, c.y, s.p[0]); if (d < m) { m = d; b.vers = q; } } }
+    for (const b of bats) if (b.g === 'tribune') { let m = 60; const c = cadre(b.p[0]); for (const s of env.sport || []) { const [d, q] = dans(c.x, c.y, s.p[0]) ? [0, [c.x, c.y]] : proche(c.x, c.y, s.p[0]); if (d < m) { m = d; b.vers = q; b.terrain = s.p[0]; } } }
     return bats;
   };
 
