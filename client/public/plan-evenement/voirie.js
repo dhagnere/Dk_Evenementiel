@@ -78,12 +78,12 @@
     return memoire.get(cle);
   };
 
-  /** Relevé brut de la zone L, en mètres depuis le coin nord-ouest de la carte s ; null s'il manque. */
-  const charger = async (s, L) => {
+  /** Relevé brut de la zone L, en mètres depuis le coin nord-ouest de la carte s ; null s'il manque. Un carreau trop lent est laissé de côté. */
+  const charger = async (s, L, delai = 60000) => {
     const { W, H, versLambert } = window.LieuxIGN, X0 = s.x - W / 2, Y1 = s.y + H / 2, coins = [[L[0], L[1]], [L[2], L[1]], [L[0], L[3]], [L[2], L[3]]].map(([x, y]) => versDegres(X0 + x, Y1 - y));
     const lon = coins.map((c) => c[0]), lat = coins.map((c) => c[1]), cles = [];
     for (let i = Math.floor(Math.min(...lon) / PLON); i <= Math.floor(Math.max(...lon) / PLON); i++) for (let j = Math.floor(Math.min(...lat) / PLAT); j <= Math.floor(Math.max(...lat) / PLAT); j++) cles.push(`${i}_${j}`);
-    const tuiles = (await Promise.all(cles.map((c) => lireTuile(c).catch(() => null)))).filter(Boolean);
+    const tuiles = (await Promise.all(cles.map((c) => Promise.race([lireTuile(c).catch(() => null), new Promise((r) => setTimeout(r, delai, null))])))).filter(Boolean);
     if (!tuiles.length) return null;
     const vus = new Set(), R = { n: [], l: [], s: [] };
     for (const T of tuiles) {
@@ -302,9 +302,9 @@
   const connus = (s) => { const { W, H } = window.LieuxIGN, X = (x) => x - s.x + W / 2, Y = (y) => s.y + H / 2 - y; return PASSAGES.map(([n, a, b, c, d, w, h]) => ({ n, p: [[X(a), Y(b)], [X(c), Y(d)]], w, h: h || 3.5, est: h ? 0 : 1 })); };
 
   /** Voirie prête à dessiner pour la zone L de la carte s ; null si le relevé manque ou tarde. */
-  const relever = async (s, L, q, largeur, delai = 9000) => {
+  const relever = async (s, L, q, largeur, delai = 6000) => {
     try {
-      const R = await Promise.race([charger(s, L), new Promise((r) => setTimeout(r, delai, null))]);
+      const R = await charger(s, L, delai);
       return R && preparer(R, q, L, largeur);
     } catch (e) { console.warn('Voirie', e); return null; }
   };
