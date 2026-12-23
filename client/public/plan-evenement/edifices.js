@@ -72,6 +72,7 @@ window.Edifices = (() => {
     { k: 'centre-marine', x: 656030, y: 7104470, ry: 0, r: [-34, -10, -26, 1], s: 9436, h: 14 },
     { k: 'flandres', x: 657240, y: 7104603, ry: 0.604, r: [-57, 66, -20, 31], s: 4475, h: 17.2 },
     { k: 'flandres-bleue', x: 657240, y: 7104603, ry: 0.604, r: [-36, -24, -74, -61], s: 3035, h: 10.2 },
+    { k: 'compris', x: 655447, y: 7105778, ry: 0, r: [-6, 6, -9, 9], s: 92, h: 12.2 }, // portique du pont basculant Trystram, dessiné avec lui
     { k: 'laac', x: 656603.2, y: 7105767.3, ry: 0.2321, r: [-8, 8, -8, 8], s: 2296, h: 10.7 },
     { k: 'pole-marine', x: 655775, y: 7104380, ry: -0.3886, r: [-60, 10, -50, 10], s: 11278, h: 14 },
   ];
@@ -80,7 +81,7 @@ window.Edifices = (() => {
     ['passerelle', 656279, 7105991, 0], ['portail-malo', 657253.3, 7105827.3, 2.746], ['camping-licorne', 659240, 7106440, 0]];
   /** Garde-corps des ponts vus sur photo : Lambert 93, rayon, couleur ; 0 quand monuments3d-ponts.js dessine les poutres et les garde-corps ; -1 : pont à ne pas dessiner. */
   const PONTS = [
-    [656547, 7103938, 9, -1], // passerelle verte des Quatre Écluses, que l'IGN donne pour une route
+    [656555, 7103940, 5, -1], [656862, 7105225, 5, -1], [656862, 7105201, 5, -1], // passerelles des Quatre Écluses et du pont Carnot, que l'IGN donne pour des routes
     [656890, 7104492, 24, 0], [656866, 7105216, 26, 0], [656556, 7103949, 14, 0], [654095, 7103352, 14, 0], [655572, 7105478, 20, 0], [655467, 7105779, 14, 0], [655366, 7104540, 17, 0],
     [655440, 7103776, 32, '#1f5a4d'], [655290, 7103792, 34, '#1f5a4d'], [655870, 7103917, 14, '#20403a'], [655806, 7103974, 22, '#b9bcb8'], [656228, 7103958, 10, '#b4b8b2'], [656187, 7103968, 10, '#b4b8b2'],
     [656974, 7104779, 34, '#9aa0a0'], [658263, 7104541, 20, '#1f4a44'], [656234, 7103364, 22, '#a8352c'], [656782, 7105650, 46, '#8e9aa3'], [657719, 7104015, 12, '#d8ab2a'], [655634, 7104708, 16, '#23272b'], [655772, 7104694, 14, '#23272b'],

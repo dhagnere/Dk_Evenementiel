@@ -120,7 +120,7 @@
     }
     for (const z of [5.6, -7.4]) { D.boite('noirPont', 1.3, 6.4, 1, -23, 0, -z); D.boite('noirPont', 3.6, 0.7, 1.1, -23.4, 5.6, -z); balustrade(D, [-25.2, z + (z > 0 ? 0.8 : -0.8)], [-21, z + (z > 0 ? 0.8 : -0.8)], 'noirPont', 6.3, 1, 0.6); }
     D.boite('noirPont', 1.6, 1.1, 14, -23, 5.7, 0.9);
-    D.boite('betonUse', 4.4, 3.9, 10.6, -24.4, 7, 0.9, 0, 0, -0.16); D.boite('betonPont', 4.7, 0.3, 10.9, -24.8, 10.8, 0.9, 0, 0, -0.16);
+    D.boite('betonUse', 4.8, 4.6, 10.8, -24.8, 7, 0.9, 0, 0, -0.14); D.boite('betonPont', 5.1, 0.3, 11.1, -25.2, 11.5, 0.9, 0, 0, -0.14);
     for (const z of [9, -10.5]) { D.k.cyl(0.09, 9, mat('noirPont'), 9, 4.5, -z); D.boite('noirPont', 0.6, 1.4, 0.4, 9, 6.4, -z); } // feux
     return O.fusion(D.fin());
   };
