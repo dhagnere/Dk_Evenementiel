@@ -140,8 +140,8 @@ window.Facades3D = (() => {
     if (st === 'ville') {
       // Une façade large réunit plusieurs maisons de 5 à 6 mètres : chacune a sa porte, et sa nuance sur les anciennes
       const nm = vieux && L > 9.5 ? Math.max(1, Math.round(L / 5.6)) : 1, lm = L / nm, k = Math.max(1, Math.round(lm / (vieux ? 2.05 : 2.7))), lt = lm / k, w = vieux ? Math.min(1.05, lt - 0.7) : Math.min(1.5, lt - 0.9);
-      const S = vieux ? rgb(['#cfc7b5', '#d8d3c6', '#b9a98a', '#a9553f'][Math.floor(hasard(n, 13) * 4)]) : BL, nuance = (i) => (nm > 1 && !b.vu ? mele(T, hasard(n, 40 + i) < 0.5 ? [0, 0, 0] : BL, hasard(n, 50 + i) * 0.22) : T), bandes = vieux && hasard(n, 14) < 0.55, oriel = vieux && rue && et > 1 && w > 0.7 && hasard(n, 15) < 0.24;
-      const encadre = (q, i) => { if (vieux) { V(q[0] - 0.12, q[1] + 0.12, q[3], q[3] + 0.26, 0, 0.05, S); if (hasard(n, 16) < 0.6) V(q[0] + (q[1] - q[0]) / 2 - 0.1, q[0] + (q[1] - q[0]) / 2 + 0.1, q[3], q[3] + 0.33, 0, 0.09, S); } V(q[0] - 0.08, q[1] + 0.08, q[2] - 0.1, q[2], 0, 0.11, vieux ? S : GR); fenetre(q, { m: 2, traverse: vieux ? 0.28 : 0, volet: volet(i), tableau: vieux ? nuance(0) : PR }); };
+      const S = vieux ? rgb(['#cfc7b5', '#d8d3c6', '#b9a98a', '#a9553f'][Math.floor(hasard(n, 13) * 4)]) : BL, nuance = (i) => (nm > 1 && !b.vu ? mele(T, hasard(n, 40 + i) < 0.5 ? [0, 0, 0] : BL, hasard(n, 50 + i) * 0.22) : T), bandes = vieux && hasard(n, 14) < 0.55, fer = vieux && rue && (b.vu ? b.vu.fer : hasard(n, 28) < 0.35), raies = vieux && rue && b.mat === 'brique' && (b.vu ? b.vu.raies : hasard(n, 29) < 0.3), blanc = vieux && rue && b.mat === 'brique' && (b.vu ? b.vu.pied : hasard(n, 30) < 0.32), oriel = vieux && rue && et > 1 && w > 0.7 && hasard(n, 15) < 0.24;
+      const encadre = (q, i, tb) => { if (vieux) { V(q[0] - 0.12, q[1] + 0.12, q[3], q[3] + 0.26, 0, 0.05, S); if (hasard(n, 16) < 0.6) V(q[0] + (q[1] - q[0]) / 2 - 0.1, q[0] + (q[1] - q[0]) / 2 + 0.1, q[3], q[3] + 0.33, 0, 0.09, S); } V(q[0] - 0.08, q[1] + 0.08, q[2] - 0.1, q[2], 0, 0.11, vieux ? S : GR); fenetre(q, { m: 2, traverse: vieux ? 0.28 : 0, volet: volet(i), tableau: tb || (vieux ? nuance(0) : PR) }); };
       const logis = (s0, s1) => {
         for (let m = 0; m < nm; m++) {
           const a0 = Math.max(s0, m * lm), a1 = Math.min(s1, (m + 1) * lm), t = [], g = [];
@@ -153,8 +153,8 @@ window.Facades3D = (() => {
             if (x - 0.75 < a0 || x + 0.75 > a1 || vois(x)) continue;
             if (i === ip) { t.push([x - 0.48, x + 0.48, 0.08, h]); g.push('p'); } else if (i === auto) { t.push([x - 1.2, x + 1.2, 0, Math.min(2.2, h)]); g.push('g'); } else if (w > 0.5 && (rue || hasard(n, 60 + i + m) < 0.6)) { t.push([x - w / 2, x + w / 2, 0.95, h]); g.push('f'); }
           }
-          etage(0, rez, t, nuance(m), M, a0, a1);
-          t.forEach((q, i) => { if (g[i] === 'p') { porte(q[0], q[1], q[3], PORTES[Math.floor(hasard(n, 70 + m) * PORTES.length)]); if (vieux) V(q[0] - 0.14, q[1] + 0.14, q[3], q[3] + 0.26, 0, 0.06, S); } else if (g[i] === 'g') garage(q[0], q[1], q[3], BL); else encadre(q, i + m * 5); });
+          etage(0, rez, t, blanc ? mele(T, BL, 0.86) : nuance(m), blanc ? F.crep : M, a0, a1);
+          t.forEach((q, i) => { if (g[i] === 'p') { porte(q[0], q[1], q[3], PORTES[Math.floor(hasard(n, 70 + m) * PORTES.length)]); if (vieux) V(q[0] - 0.14, q[1] + 0.14, q[3], q[3] + 0.26, 0, 0.06, S); } else if (g[i] === 'g') garage(q[0], q[1], q[3], BL); else encadre(q, i + m * 5, blanc && BL); });
           // Soubassement, interrompu devant les portes
           let s = a0; const ks = vieux ? mele(GR, SO, 0.35) : GR, hs = vieux ? 0.55 : 0.35;
           for (const [q, z] of [...t.filter((_, i) => g[i] !== 'f'), [a1, a1]]) { if (q - s > 0.05) V(s, q, 0, hs, 0, 0.035, ks); s = z; }
@@ -167,7 +167,9 @@ window.Facades3D = (() => {
           const t = [], h = Math.min(vieux ? 1.95 : 1.4, hf - 1);
           for (let i = 0; i < k; i++) { const x = m * lm + (i + 0.5) * lt; if (w > 0.5 && h > 0.7 && !vois(x) && (rue || hasard(n, 80 + i + m * 3) < 0.7)) t.push([x - w / 2, x + w / 2, y + (vieux ? 0.62 : 0.88), y + (vieux ? 0.62 : 0.88) + h]); }
           etage(y, y + hf, t, nuance(m), M, m * lm, (m + 1) * lm);
-          t.forEach((q, i) => encadre(q, i + f * 7 + m * 3));
+          t.forEach((q, i) => { encadre(q, i + f * 7 + m * 3); if (fer) { c.garde(q[0] - 0.06, q[1] + 0.06, q[2] - 0.02, 0.14); V(q[0] - 0.08, q[1] + 0.08, q[2] + 0.92, q[2] + 0.96, 0.11, 0.16, SO); } });
+          // Bandes de pierre ou de brique claire, interrompues par les fenêtres
+          if (raies) for (const e of [0.18, 0.5, 0.82]) { let s = m * lm; const u = y + hf * e; for (const [q, z, d, h] of [...t.filter((o) => u + 0.13 > o[2] - 0.12 && u < o[3] + 0.26), [(m + 1) * lm, 0, 0, 0]]) { if (q - 0.13 - s > 0.1) Q(s, Math.min((m + 1) * lm, q - (z ? 0.13 : 0)), u, u + 0.13, 0.012, F.cad, S); s = z + 0.13; } }
           if (oriel && f === 0 && t.length > 1) { const q = t[0], z = t[1]; V(q[0] - 0.15, z[1] + 0.15, y + 0.1, y + 0.62, 0, 0.62, nuance(m)); V(q[0] - 0.22, z[1] + 0.22, y + 0.62 + h + 0.05, y + 0.62 + h + 0.24, 0, 0.72, S); for (const s of [q[0] - 0.15, q[1], z[0] - 0.12, z[1] + 0.03]) V(s, s + 0.12, y + 0.62, y + 0.67 + h, 0.5, 0.62, BL); Q(q[0] - 0.05, z[1] + 0.05, y + 0.62, y + 0.67 + h, 0.55, F.vit, [1, 1, 1]); }
         }
         if (bandes) V(0, L, y - 0.08, y + 0.1, 0, 0.05, S);

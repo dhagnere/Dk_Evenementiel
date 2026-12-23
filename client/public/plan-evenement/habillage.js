@@ -1,6 +1,6 @@
 /*
  * Habille le relevé de l'IGN avec ce que d'autres sources savent de chaque lieu : matériau, étages et année des bâtiments (BD TOPO),
- * couleur des murs mesurée sur des photos de rue (facades-relevees.js), commerces, parcs, statues et navires d'OpenStreetMap (voirie.js).
+ * façades reconnues à l'œil sur des photos de rue (facades-relevees.js), commerces, parcs, statues et navires d'OpenStreetMap (voirie.js).
  * Ne dessine rien : le résultat est fait de nombres et de textes, pour passer de ville-atelier.js à la page. Dessin : facades3d.js, parcs3d.js.
  */
 (typeof window === 'undefined' ? self : window).Habillage = (() => {
@@ -10,18 +10,18 @@
   const surLigne = (x, y, l) => { let m = 1e9, r = null; for (let i = 1; i < l.length; i++) { const [d, q] = surSegment(x, y, l[i - 1], l[i]); if (d < m) { m = d; r = q; } } return [m, r]; };
 
   // ————— Matériaux et couleurs —————
-  /** Codes des fichiers fonciers repris par la BD TOPO : deux chiffres, le second quand le premier vaut 0 (indéterminé). */
+  /** Codes des fichiers fonciers repris par la BD TOPO, un ou deux chiffres. « 34 », béton et brique, est l'immeuble rouge à cadres de béton de la Reconstruction. */
   const MATIERES = { 1: 'pierre', 2: 'pierre', 3: 'beton', 4: 'brique', 5: 'enduit', 6: 'bois' };
-  const matiere = (code) => { for (const c of String(code || '')) if (MATIERES[c]) return MATIERES[c]; return ''; };
+  const matiere = (code) => { if (/4/.test(code || '')) return 'brique'; for (const c of String(code || '')) if (MATIERES[c]) return MATIERES[c]; return ''; };
   const PALETTES = {
     brique: ['#75594c', '#6a4d43', '#7d6454', '#6f5147', '#887261', '#644840', '#7a6151', '#8a5a49', '#94614c', '#7e4a3d', '#9a7a5e', '#a08a6c'],
     enduit: ['#cfc8b9', '#dad4c7', '#c6baa2', '#d2c4a4', '#c2beb4', '#dedad0', '#bfae92', '#d6cdbf', '#c9b8a6', '#cbc3ae'],
     beton: ['#b5b0a5', '#c2bdb1', '#a9a59b', '#bdb5a4'], pierre: ['#c1b390', '#b7a785', '#cabd9f'], bois: ['#7d6148', '#574b44', '#8f7657'],
   };
-  /** Teinte mesurée au point X, Y (Lambert 93), à un mètre près ; undefined ailleurs. */
-  const mesuree = (X, Y) => { const T = (typeof window === 'undefined' ? self : window).FACADES_RELEVEES; if (!T) return undefined; for (const a of [0, -1, 1]) for (const b of [0, -1, 1]) { const c = T.get((Math.round(X) + a) * 1e7 + Math.round(Y) + b); if (c !== undefined) return c; } return undefined; };
-  /** Clarté de 0 à 1, chaleur (rouge moins bleu) et saturation d'une teinte #rrggbb. */
-  const lire = (c) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255), M = Math.max(r, g, b), m = Math.min(r, g, b); return { v: 0.3 * r + 0.59 * g + 0.11 * b, chaud: r - b, sat: M ? (M - m) / M : 0 }; };
+  /** Briques rouges à orangées du centre reconstruit, relevées place Jean-Bart, rue Clemenceau et boulevard Alexandre III. */
+  const RECONSTRUCTION = ['#96573f', '#a5644a', '#8a5040', '#a87055', '#7c4b3c', '#9a6a50', '#8f5c49'];
+  /** Façade vue au point X, Y (Lambert 93), à deux mètres près : { teinte, mat, pied, raies, fer } ; undefined ailleurs. */
+  const vue = (X, Y) => ((typeof window === 'undefined' ? self : window).FACADES_RELEVEES || []).find((f) => Math.abs(f[0] - X) < 2 && Math.abs(f[1] - Y) < 2)?.[2];
 
   /**
    * Donne à chaque bâtiment ordinaire sa matière (mat), sa teinte, son genre de façade (st) et ses commerces (com), rangés sur le mur
@@ -36,15 +36,12 @@
       const X = (b.x0 + b.x1) / 2 + X0, Y = Y1 - (b.y0 + b.y1) / 2, n = Math.abs(Math.round(X * 3.7) + Math.round(Y * 1.9)), a = b.an || 0, v = (n * 0.6180339) % 1;
       let m = matiere(b.mm);
       if (!m) m = a && a < 1945 ? (v < 0.84 ? 'brique' : 'enduit') : a >= 1945 && a < 1963 ? (v < 0.76 ? 'brique' : 'enduit') : a >= 1963 && a < 1985 ? (v < 0.5 ? 'brique' : v < 0.7 ? 'beton' : 'enduit') : a ? (v < 0.42 ? 'brique' : 'enduit') : b.u === 'Annexe' ? (v < 0.5 ? 'brique' : 'enduit') : v < 0.72 ? 'brique' : 'enduit';
-      const c = mesuree(X, Y);
-      if (c !== undefined) {
-        b.teinte ??= '#' + c.toString(16).padStart(6, '0'); b.vu = 1;
-        const q = lire(b.teinte);
-        if (m === 'brique' ? q.v > 0.66 && q.sat < 0.24 : m !== 'pierre' && m !== 'bois' && q.chaud > 0.13 && q.sat > 0.24 && q.v < 0.56) m = m === 'brique' ? 'enduit' : 'brique'; // brique peinte, ou enduit qui n'en est pas un
-      }
+      if (/^3/.test(b.mm || '') && a >= 1945 && a < 1966 && v < 0.65) m = 'brique'; // « béton » seul : l'ossature, sous un parement le plus souvent de brique
+      const c = vue(X, Y);
+      if (c) { b.teinte = c.teinte; m = c.mat; b.vu = c; } else if (m === 'brique' && !b.g && (!a || a < 1945) && b.h > 5 && v < 0.2) m = 'enduit'; // brique peinte, courante à Malo et Rosendaël
       b.mat = m;
       if (b.g) continue; // seule la matière sert aux bâtiments typés
-      if (!b.teinte) b.teinte = PALETTES[m][Math.floor(v * 997) % PALETTES[m].length];
+      if (!b.teinte) { const l = m === 'brique' && a >= 1945 && a < 1966 && b.h > 9 ? RECONSTRUCTION : PALETTES[m]; b.teinte = l[Math.floor(v * 997) % l.length]; }
       const lg = b.lg || 0, l = b.s || 0;
       b.st = b.u === 'Annexe' || l < 24 || b.h < 2.9 ? 'annexe'
         : (b.u === 'Commercial et services' || b.u === 'Industriel') && l > 330 && b.h < 9 ? 'commerce'
@@ -109,5 +106,5 @@
     for (const b of voi.navires) if (b.n && !env.noms.some((o) => o.n === b.n)) env.noms.push({ n: b.n, k: 'Navire du port-musée ou navire historique', d: '', i: 4, x: b.x, y: b.y, p: null });
     return env;
   };
-  return { vetir, jardins, matiere, mesuree };
+  return { vetir, jardins, matiere };
 })();
