@@ -95,12 +95,13 @@
     const faits = new Set((await r.json()).cles), total = AGGLOMERATION.length, manquants = AGGLOMERATION.map((c) => c.join('_')).filter((c) => !faits.has(c));
     let rates = 0;
     suivi(total - manquants.length, total);
-    while (manquants.length && actif() && rates < 6) {
-      await attendre(Math.max(2500, pauseJusqua - Date.now() + 500));
+    while (manquants.length && actif()) {
+      // Après plusieurs refus de suite, on espace les essais, sans jamais abandonner : la page peut rester ouverte des heures
+      await attendre(Math.max(rates > 5 ? Math.min(600000, 60000 * (rates - 4)) : 2500, Math.min(pauseJusqua - Date.now() + 500, 3600000)));
       if (!actif()) return;
       const cle = manquants.shift(), p = file.then(() => interroger(cle));
       file = p.catch(() => null);
-      try { await p; memoire.delete(cle); suivi(total - manquants.length, total); } catch { rates++; manquants.push(cle); }
+      try { await p; rates = 0; memoire.delete(cle); suivi(total - manquants.length, total); } catch { rates++; manquants.push(cle); }
     }
   };
 
