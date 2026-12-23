@@ -134,8 +134,8 @@ window.Ouvrages3D = (() => {
     /** Tablier : dessus, rives, dessous ; hauteur h(s) le long du tracé. */
     const pres = (l, x, y) => { let d = 1e9; for (let i = 1; i < l.length; i++) { const p = l[i - 1], q = l[i], u = q.x - p.x, v = q.y - p.y, t = borne(((x - p.x) * u + (y - p.y) * v) / (u * u + v * v || 1), 0, 1), k = Math.hypot(x - p.x - u * t, y - p.y - v * t); if (k < d) d = k; } return d; }, borne = (v, a, b) => Math.max(a, Math.min(b, v));
     /** Vrai si un autre tablier, à la même hauteur, continue de ce côté : ni bordure ni garde-corps entre deux chaussées. */
-    const suivi = (r, x, y, h) => seg.some((s) => s.r !== r && Math.abs((s.haut || 0) - h) < 0.05 && s.r.t !== 'Voie ferrée' && x > s.b[0] && x < s.b[2] && y > s.b[1] && y < s.b[3] && pres(s.l, x, y) < larg(s.r) / 2 - 0.05);
-    for (const s of seg) { const X0 = s.l.map((p) => p.x), Y0 = s.l.map((p) => p.y), m = larg(s.r); s.b = [Math.min(...X0) - m, Math.min(...Y0) - m, Math.max(...X0) + m, Math.max(...Y0) + m]; }
+    const suivi = (r, x, y, h) => seg.some((s) => s.r !== r && Math.abs((s.haut || 0) - h) < 0.05 && s.r.t !== 'Voie ferrée' && x > s.bb[0] && x < s.bb[2] && y > s.bb[1] && y < s.bb[3] && pres(s.l, x, y) < larg(s.r) / 2 - 0.05);
+    for (const s of seg) { const X0 = s.l.map((p) => p.x), Y0 = s.l.map((p) => p.y), m = larg(s.r); s.bb = [Math.min(...X0) - m, Math.min(...Y0) - m, Math.max(...X0) + m, Math.max(...Y0) + m]; }
     const ruban = (r, l, h, talus) => {
       const GC = r.gc ? teinte(r.gc) : ACIER, nu = r.gc === 0, marque = r.t !== 'Voie ferrée' && (r.l || 0) >= 5 && r.d;
       if (l.some((p) => h(p.s) > 1)) { const m = larg(r) / 2; env.releves.push({ l: l.map((p) => ({ x: p.x, y: p.y, h: h(p.s) })), e: m, plein: !!talus, b: [Math.min(...l.map((p) => p.x)) - m, Math.min(...l.map((p) => p.y)) - m, Math.max(...l.map((p) => p.x)) + m, Math.max(...l.map((p) => p.y)) + m] }); }
@@ -205,6 +205,7 @@ window.Ouvrages3D = (() => {
           fait.add(r);
           const p = cle(r.p[0]) === k ? r.p : [...r.p].reverse(), l = suivre(p, 3), bout = l[l.length - 1].s, hb = h - bout * pente;
           ruban(r, l, (t) => Math.max(0, h - t * pente), true);
+          if (h > HAUT - 0.1) { const o = l[0], e = larg(r) / 2, at = (z, y) => P(o.x - o.v * z, o.y + o.u * z, y), b = e + h * 1.2; F.q(at(-e, -0.1), at(e, -0.1), at(e, h), at(-e, h), BETON); for (const z of [-1, 1]) F.q(at(z * e, -0.1), at(z * b, -0.1), at(z * e, h), at(z * e, h), BETON); } // culée
           if (hb > 0.1) libre.push([cle(p[p.length - 1]), null, hb, fer]);
         }
       }
