@@ -311,7 +311,7 @@ window.LieuxIGN = (() => {
     q.descentes = window.Tunnels?.descentes(s.x - W / 2, s.y + H / 2, L) || []; // au-delà du cadre détaillé aussi
     if (window.Habillage) { await window.Habillage.lireCorrections(); window.Habillage.corrigerTous(q.b, s); }
     // Les bâtiments de la carte reçoivent la nature et le nom trouvés dans les couches détaillées
-    for (const r of G.b) { const o = q.b.find((e) => meme(r, e)); if (o) for (const c of ['n', 'u', 'g', 's', 'k', 'kd', 'nom', 'tour', 'vers', 'site', 'mon', 'terrain', 'nu', 'teinte', 'digue', 'et', 'lg', 'mm', 'mt', 'an', 'mat', 'st', 'com', 'vu', 'cor', 'cle', 'origine']) if (o[c] !== undefined) r[c] ??= o[c]; if (o?.mon) r.h = o.h; }
+    for (const r of G.b) { const o = q.b.find((e) => meme(r, e)); if (o) for (const c of ['n', 'u', 'g', 's', 'k', 'kd', 'nom', 'tour', 'vers', 'site', 'mon', 'terrain', 'nu', 'teinte', 'digue', 'rel', 'et', 'lg', 'mm', 'mt', 'an', 'mat', 'st', 'com', 'vu', 'cor', 'cle', 'origine']) if (o[c] !== undefined) r[c] ??= o[c]; if (o?.mon) r.h = o.h; }
     return { ...q, L, b, voi, ...tapis(L, large, photo, q.r) };
   };
 

@@ -200,6 +200,8 @@ window.Edifices = (() => {
     }
     // Stades de Flandres : parvis ouvert sur l'avenue, sans clôture devant l'accueil
     if (site) for (const z of zones) if (/^(Complexe Sportif de Flandres|Stade Marcel Tribut)$/i.test(z.n || '')) z.entree = [657257.6 - site.x + 320, site.y + 240 - 7104577.5, 64];
+    // Centre Romain-Rolland : esplanade ouverte sur l'avenue Maurice-Berteaux, le mur du stade commence derrière la halle
+    if (site) for (const z of zones) if (z.p?.[0] && !z.entree && /Stade|sport|Gymnase/i.test(z.k + z.n) && dans(654295 - site.x + 320, site.y + 240 - 7104250, z.p[0])) z.entree = [654276 - site.x + 320, site.y + 240 - 7104224, 66];
     for (const z of zones) if (/^Batterie de/i.test(z.n || '')) z.ouvert = 1; // ruines dans la dune, sans enceinte
     return bats;
   };

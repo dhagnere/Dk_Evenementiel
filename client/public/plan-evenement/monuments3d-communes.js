@@ -7,7 +7,7 @@
   const { X, O, PI, Dessin, matiere, MAT, m, deux, bloc, lettres, drapeau, FR, EU } = Monuments3D.outils, { MODELES } = Monuments3D;
   const maconnerie = (c) => () => m(c, { ...deux, roughness: 0.92, map: MAT.briqueJaune().map });
   Object.assign(MAT, {
-    briqueSable: maconnerie('#a88f60'), briqueOrangee: maconnerie('#a56b42'), briqueGrise: maconnerie('#4a4a50'), briqueSang: maconnerie('#8c4033'),
+    briqueSable: maconnerie('#957f57'), briqueOrangee: maconnerie('#a56b42'), briqueGrise: maconnerie('#4a4a50'), briqueSang: maconnerie('#8c4033'),
     betonBanche: () => m('#aba397', { ...deux, roughness: 0.95 }), betonOmbre: () => m('#8f887c', { ...deux, roughness: 0.95 }), betonClair: () => m('#c9c1b2', { ...deux, roughness: 0.9 }),
     turquoiseMenuiserie: () => m('#4f9a92', { ...deux, roughness: 0.6 }), bardagePale: () => m('#a4aab0', { ...deux, roughness: 0.55, metalness: 0.15 }), jauneAuvent: () => m('#e8b52a', { ...deux, roughness: 0.5 }),
     zincNoir: () => m('#34383c', { ...deux, roughness: 0.65, metalness: 0.15 }), brunToit: () => m('#6b4a3a', { ...deux, roughness: 0.85 }), creme2: () => m('#dccf9f', { ...deux, roughness: 0.85 }), vertPanneau: () => m('#6d8580', { ...deux, roughness: 0.5 }),
