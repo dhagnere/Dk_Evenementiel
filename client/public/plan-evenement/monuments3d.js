@@ -925,7 +925,7 @@ window.Monuments3D = (() => {
 
   const MODELES = { 'mairie-dunkerque': mairie, cud, halle, reuze, patinoire, kursaal, leughenaer, 'grand-hotel': grandHotel, 'saint-eloi': saintEloi, 'bateau-feu': bateauFeu, soeurs, bib, college, lamartine };
   /** Monuments posés sur une place : la BD TOPO n'en donne que le point. */
-  const statue = (k) => ({ 'jean-bart': jeanBart, allies })[k]?.();
+  const statue = (k) => STATUES[k]?.();
 
   /** Modèle d'un bâtiment connu, placé sur la scène ; null quand un autre bâtiment le porte déjà. */
   const dessiner = (b, { P, loin = false }) => {
@@ -935,5 +935,8 @@ window.Monuments3D = (() => {
     R.add(g); R.position.set(...P(b.mon.x, b.mon.y, 0)); R.rotation.y = b.mon.ry;
     return R;
   };
-  return { dessiner, tribunes, statue, villa, MODELES };
+  /** Ajoutés par monuments3d-malo.js et monuments3d-marine.js. */
+  const STATUES = { 'jean-bart': jeanBart, allies };
+  const outils = { X, O, OU, PI, Dessin, matiere, MAT, m, texture, deux, bloc, rideau, croupes, croupesX, lettres, drapeau, FR, EU, DK };
+  return { dessiner, tribunes, statue, villa, MODELES, STATUES, outils };
 })();

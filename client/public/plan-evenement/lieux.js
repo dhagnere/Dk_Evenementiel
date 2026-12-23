@@ -189,6 +189,7 @@ window.LieuxIGN = (() => {
     const M = window.Tunnels && (await sol);
     q.dalles = M ? window.Tunnels.couvertures(rou.filter(auSol).flatMap((f) => T.hautes(f).map((p) => ({ p, r: route(f.properties) }))), M, Z, (x, y) => q.b.some((b) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && dansContour(x, y, b.p[0]))) : [];
     window.Tunnels?.amenager(q.dalles, s.x - W / 2, s.y + H / 2, Z);
+    if (window.Tunnels?.passerelleDans(s.x - W / 2, s.y + H / 2, Z)) q.passerelle = [s.x - W / 2, s.y + H / 2];
     window.Edifices?.typer(q.b, q, s);
     return q;
   };

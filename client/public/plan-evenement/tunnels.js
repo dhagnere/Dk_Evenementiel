@@ -102,5 +102,28 @@ window.Tunnels = (() => {
     }
     return dalles;
   };
-  return { couvertures, amenager };
+  /**
+   * Passerelle du Grand Large, de la digue des Alliés au FRAC. p : axe en Lambert 93 et hauteur du tablier au-dessus de la rue ; mats :
+   * distance depuis la digue et hauteur de chaque paire de mâts ; butte : distance et rayon ; marches : haut et pied de l'escalier.
+   */
+  const PASSERELLE = {
+    o: [656279, 7105991], l: 4.1,
+    p: [[656459.8, 7106032.9, 0.08], [656316.3, 7105995.2, 5.2], [656304.6, 7105992.6, 5.5], [656281.9, 7105991.4, 5.6], [656275.9, 7105991.1, 5.6], [656169.2, 7105986.5, 5.6]],
+    mats: [[20, 23], [36, 16.5], [52, 12], [68, 9.7], [84, 9.7], [100, 12], [116, 16.5], [132, 23]],
+    piles: [158, 205, 226, 247, 268, 289], butte: [184, 4], marches: [656279.6, 7105987.4, 656274, 7105973.4],
+  };
+  /** Hauteur de la passerelle, de sa butte ou de son escalier en ce point de la carte ; null à côté. x0, y1 : coin nord-ouest de la carte. */
+  const surPasserelle = (x0, y1) => (x, y) => {
+    const G = PASSERELLE, X = x + x0, Y = y1 - y;
+    if (X < 656160 || X > 656465 || Y < 7105968 || Y > 7106038) return null;
+    let n = null, d0 = G.l / 2;
+    for (let i = 1; i < G.p.length; i++) { const a = G.p[i - 1], b = G.p[i], u = b[0] - a[0], v = b[1] - a[1], t = Math.max(0, Math.min(1, ((X - a[0]) * u + (Y - a[1]) * v) / (u * u + v * v))), d = Math.hypot(X - a[0] - u * t, Y - a[1] - v * t); if (d < d0) { d0 = d; n = a[2] + (b[2] - a[2]) * t; } }
+    if (n !== null) return n;
+    if (Math.hypot(X - 656280, Y - 7105991.3) < G.butte[1]) return 5.6;
+    const [a, b, c, d] = G.marches, u = c - a, v = d - b, t = ((X - a) * u + (Y - b) * v) / (u * u + v * v), e = Math.abs((X - a) * v - (Y - b) * u) / Math.hypot(u, v);
+    return t > -0.12 && t < 1 && e < 1.25 ? 5.6 * (1 - Math.max(0, t)) : null;
+  };
+  /** Vrai si la passerelle touche la zone Z. */
+  const passerelleDans = (x0, y1, Z) => 656465 - x0 > Z[0] && 656160 - x0 < Z[2] && y1 - 7105968 > Z[1] && y1 - 7106038 < Z[3];
+  return { couvertures, amenager, PASSERELLE, surPasserelle, passerelleDans };
 })();

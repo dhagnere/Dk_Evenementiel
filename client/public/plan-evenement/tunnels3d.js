@@ -230,24 +230,26 @@ window.Tunnels3D = (() => {
 
     const surDalle = (x, y) => dalles.find((d) => x > d.b[0] && x < d.b[2] && y > d.b[1] && y < d.b[3] && OU.dans(x, y, d.c));
     const lieu = (x, y) => { let r = null; for (const v of voies) { const q = pres(v.s, x, y); if (q.e < v.e && (!r || q.e < r.e)) { const a = v.s[q.i], b = v.s[q.i + 1]; r = { e: q.e, y: a.f + (b.f - a.f) * q.t, couvert: b.couvert, bord: v.e - q.e }; } } return r; };
-    const montees = dalles.filter((d) => d.K), rampe = (x, y) => { for (const d of montees) if (Math.abs(x - (d.b[0] + d.b[2]) / 2) < 70 && Math.abs(y - (d.b[1] + d.b[3]) / 2) < 70) { const n = d.K.niveau(x, y); if (n !== null) return n; } return null; };
+    const pont = env.passerelle && Tunnels.surPasserelle(...env.passerelle), montees = pont ? [...dalles.filter((d) => d.K), { b: [1e9, 1e9, 1e9, 1e9] }] : dalles.filter((d) => d.K);
+    /** Niveau d'une rampe ou de la passerelle. avant : niveau d'où l'on vient ; de la rue, on passe sous le tablier. */
+    const rampe = (x, y, avant) => { const h = pont && pont(x, y); if (h !== null && h !== undefined && (avant === undefined || Math.abs(h - avant) < 1.1)) return h; for (const d of montees) if (Math.abs(x - (d.b[0] + d.b[2]) / 2) < 70 && Math.abs(y - (d.b[1] + d.b[3]) / 2) < 70) { const n = d.K.niveau(x, y); if (n !== null) return n; } return null; };
     /** Sol sous les pieds, pour qui vient du niveau avant : rampe, descente, dessus de la dalle, sinon la rue. Une descente file sous la dalle. */
-    const sol = (x, y, avant) => { const n = rampe(x, y), d = surDalle(x, y); if (d?.K && avant > d.h / 2) return d.h; return n ?? 0; };
+    const sol = (x, y, avant) => { const n = rampe(x, y, avant), d = surDalle(x, y); if (d?.K && avant > d.h / 2) return d.h; return n ?? 0; };
     const CORPS = Array.from({ length: 8 }, (_, k) => [Math.cos((k * Math.PI) / 4) * 0.32, Math.sin((k * Math.PI) / 4) * 0.32]);
     return {
       g, trous, voies, dalles, obstacles: mU,
       /** Niveau du dessus de la dalle ou d'une rampe, pour les objets posés dessus. */
       dalle: (x, y) => surDalle(x, y)?.h || (montees.length && rampe(x, y)) || 0,
       /** Vrai si le promeneur, au niveau donné, marche sur une dalle ou une rampe : ce qui est posé dans la rue ne l'arrête plus. */
-      perche: (x, y, niv) => montees.length > 0 && Math.abs(niv) > 0.02 && niv > -1.5 && (!!surDalle(x, y)?.K || rampe(x, y) !== null),
+      perche: (x, y, niv) => montees.length > 0 && Math.abs(niv) > 0.02 && niv > -1.5 && (!!surDalle(x, y)?.K || rampe(x, y, niv) !== null),
       /** Niveau de départ : le dessus, quand la dalle a un accès à pied. */
-      depart: (x, y) => (surDalle(x, y)?.K ? surDalle(x, y).h : 0),
+      depart: (x, y) => (surDalle(x, y)?.K ? surDalle(x, y).h : (pont && pont(x, y)) || 0),
       /** Niveau du promeneur : celui de la galerie s'il y est descendu, sinon la rue. */
       niveau: (x, y, avant) => { if (montees.length) { const n = sol(x, y, avant); if (n) return n; } const q = voies.length ? lieu(x, y) : null; return !q || (q.couvert && avant > -1.5) ? 0 : q.y; },
       /** Vrai si le promeneur, au niveau donné, toucherait une paroi de tunnel ou entrerait dans la masse d'une dalle. */
-      bloque: (x, y, niv) => { if (niv < -1.5) return !((lieu(x, y)?.bord ?? 0) > 0.4); const d = dalles.length && surDalle(x, y), n = montees.length ? rampe(x, y) : null;
+      bloque: (x, y, niv) => { if (niv < -1.5) return !((lieu(x, y)?.bord ?? 0) > 0.4); const d = dalles.length && surDalle(x, y), n = montees.length ? rampe(x, y, niv) : null;
         // Près d'une dalle où l'on monte, on ne franchit ni mur ni vide : le sol doit rester à hauteur de pas tout autour des pieds
-        if (montees.length && (n !== null || d?.K || CORPS.some(([a, b]) => rampe(x + a, y + b) !== null)) && [[0, 0], ...CORPS].some(([a, b]) => Math.abs(sol(x + a, y + b, niv) - niv) > 0.4)) return true;
+        if (montees.length && (n !== null || d?.K || CORPS.some(([a, b]) => rampe(x + a, y + b, niv) !== null)) && [[0, 0], ...CORPS].some(([a, b]) => Math.abs(sol(x + a, y + b, niv) - niv) > 0.4)) return true;
         if (d?.K && (niv > d.h / 2 || n !== null)) return false;
         return !!d && pres(d.axe, x, y).e > d.e - 0.35; },
       /** Ni arbre ni buisson au-dessus d'une rampe ouverte ou sur une dalle. */
@@ -263,7 +265,7 @@ window.Tunnels3D = (() => {
       },
       /** Pas de lampadaire dans une trémie ni sous une dalle. */
       lampeGenee: (x, y) => !!surDalle(x, y) || (montees.length > 0 && rampe(x, y) !== null) || !!(voies.length && lieu(x, y)),
-      vide: !voies.length && !dalles.length,
+      vide: !voies.length && !dalles.length && !pont,
     };
   };
   return { creer };

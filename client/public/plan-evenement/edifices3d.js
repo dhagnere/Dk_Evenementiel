@@ -277,21 +277,22 @@ window.Edifices3D = (() => {
       if (!portes.length) { let m0 = 40, best = null; for (const p of pts) { if (bati(...p)) continue; for (const v of voies) if (v.a) { const e = proche(p[0], p[1], v.p)[0]; if (e < m0) { m0 = e; best = p; } } } if (best) portes.push([...best, 4]); }
       // Un site voisin partage sa limite : une seule clôture
       const pris = (x, y) => faits.some((f) => proche(x, y, f)[0] < 1.2);
+      const libre = z.entree ? (x, y, m) => Math.hypot(x - z.entree[0], y - z.entree[1]) < z.entree[2] + m : () => false; // entrée dessinée à part
       const cote = accentClair(z);
       const n = pts.length;
       for (let i = 0; i < n; i++) {
         const a = pts[i], b = pts[(i + 1) % n], x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, L = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (L < 0.2 || L > 6 || !garde(x, y)) continue;
         const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], contre = [-1.3, 0, 1.3].some((e) => bati(x - u[1] * e, y + u[0] * e));
-        if (contre || portes.some((p) => Math.hypot(p[0] - x, p[1] - y) < p[2] / 2 + L * 0.35) || voies.some((v) => v.a && proche(x, y, v.p)[0] < largeur(v) / 2 - 0.6) || eau(x, y) || pris(x, y)) continue;
+        if (contre || libre(x, y, 0) || portes.some((p) => Math.hypot(p[0] - x, p[1] - y) < p[2] / 2 + L * 0.35) || voies.some((v) => v.a && proche(x, y, v.p)[0] < largeur(v) / 2 - 0.6) || eau(x, y) || pris(x, y)) continue;
         piece(k, modele, h, L, x, y, Math.atan2(-u[1], u[0]), P);
       }
       for (const p of portes) {
-        if (!garde(p[0], p[1]) || pris(p[0], p[1]) || bati(p[0], p[1])) continue;
+        if (!garde(p[0], p[1]) || pris(p[0], p[1]) || bati(p[0], p[1]) || libre(p[0], p[1], 3)) continue;
         let u = [1, 0], m0 = 1e9; for (let i = 1; i < l.length; i++) { const e = proche(p[0], p[1], [l[i - 1], l[i]])[0]; if (e < m0) { m0 = e; const d = Math.hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1]) || 1; u = [(l[i][0] - l[i - 1][0]) / d, (l[i][1] - l[i - 1][1]) / d]; } }
         const g = new Kit(), w = p[2] + 1, pi = m(modele === 'grillage' ? '#2f6b45' : '#d5cbb6', { roughness: 0.9 }), hp = Math.min(h + 0.35, 3.4);
         for (const v of [-1, 1]) { g.box(modele === 'grillage' ? 0.14 : 0.5, hp, modele === 'grillage' ? 0.14 : 0.5, pi, (v * w) / 2, hp / 2, 0); if (modele !== 'grillage') g.box(0.62, 0.12, 0.62, m('#eee7d8'), (v * w) / 2, hp + 0.06, 0); if (w > 3.4) { const e = new Kit(), lv = w / 2 - 0.3; for (let s = 0.06; s < lv; s += 0.16) e.box(0.03, h * 0.85, 0.03, m('#2b4a3a'), s, h * 0.5, 0); e.box(lv, 0.06, 0.05, m('#2b4a3a'), lv / 2, h * 0.92, 0); e.box(lv, 0.06, 0.05, m('#2b4a3a'), lv / 2, h * 0.1, 0); e.g.position.set((v * w) / 2, 0, 0); e.g.rotation.y = v < 0 ? 1.25 : PI - 1.25; g.g.add(e.g); } }
-        if (z.n && w > 4 && p === portes.reduce((s, q) => (q[2] > s[2] ? q : s))) { const t = Math.min(w + 0.4, 1.2 + z.n.length * 0.26); g.box(w + 0.5, 0.75, 0.12, m(cote), 0, hp + 0.95, 0); for (const v of [-1, 1]) { g.cyl(0.06, 0.8, m('#3d4c58'), (v * w) / 2, hp + 0.3, 0); g.plane(t, 0.5, sign(z.n.toUpperCase(), cote, '#fff', 1024, Math.max(48, Math.round((1024 * 0.5) / t))), 0, hp + 0.95, v * 0.07, v < 0 ? PI : 0); } }
+        if (z.n && !z.entree && w > 4 && p === portes.reduce((s, q) => (q[2] > s[2] ? q : s))) { const t = Math.min(w + 0.4, 1.2 + z.n.length * 0.26); g.box(w + 0.5, 0.75, 0.12, m(cote), 0, hp + 0.95, 0); for (const v of [-1, 1]) { g.cyl(0.06, 0.8, m('#3d4c58'), (v * w) / 2, hp + 0.3, 0); g.plane(t, 0.5, sign(z.n.toUpperCase(), cote, '#fff', 1024, Math.max(48, Math.round((1024 * 0.5) / t))), 0, hp + 0.95, v * 0.07, v < 0 ? PI : 0); } }
         g.g.position.set(...P(p[0], p[1], 0)); g.g.rotation.y = Math.atan2(-u[1], u[0]); k.g.add(g.g);
       }
       faits.push(l);

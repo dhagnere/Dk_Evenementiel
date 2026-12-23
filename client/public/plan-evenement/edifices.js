@@ -60,13 +60,23 @@ window.Edifices = (() => {
     { k: 'bib', x: 656518.55, y: 7104676.55, ry: 3.0313, r: [-18, 28, -53, 3], s: 1719, h: 13 },
     { k: 'college', x: 656407.3, y: 7104637.3, ry: 3.087, r: [-10, 20, -20, -5], s: 983, h: 22 },
     { k: 'lamartine', x: 656380.2, y: 7104652.9, ry: 1.5172, r: [0, 42, -17, 3], s: 450, h: 17 },
+    { k: 'casino', x: 656973.1, y: 7106005.2, ry: 1.8888, r: [-27, 27, -52, 4], s: 2254, h: 14.6 },
+    { k: 'allies-ouest', x: 656691.5, y: 7106056, ry: -2.8785, r: [-19, 19, -40, 18], s: 462, h: 14 },
+    { k: 'allies-centre', x: 656750.5, y: 7106068, ry: -2.8785, r: [-25, 42, -40, 17], s: 503, h: 14 },
+    { k: 'allies-est', x: 656816.5, y: 7106090, ry: -2.8785, r: [-29, 44, -46, 18], s: 507, h: 14 },
+    { k: 'poste-secours', x: 657874.3, y: 7106339, ry: 0.2386, r: [-9, 9, -14, 3], s: 92, h: 6 },
+    { k: 'mairie-malo', x: 657724, y: 7105819.5, ry: 0.3773, r: [-12, 12, -40, -14], s: 1466, h: 19 },
+    { k: 'sacre-coeur', x: 657449.5, y: 7105975, ry: 0.3734, r: [-16, 17, -55, 2], s: 1206, h: 23 },
+    { k: 'kiosque-turenne', x: 657467.7, y: 7105927.2, ry: 0.3734, r: [-3, 3, -3, 3], s: 84, h: 6.2 },
   ];
+  /** Ouvrages dessinés à part et posés en un point : modèle, Lambert 93, orientation. */
+  const OUVRAGES = [['passerelle', 656279, 7105991, 0], ['portail-malo', 657253.3, 7105827.3, 2.746]];
   /** Noms à afficher, absents de la BD TOPO ou mal écrits : nom, nature, Lambert 93. */
   const NOMS = [
     ['Hôtel de ville de Dunkerque', 'Mairie et beffroi, 1901', 656186, 7104836], ['Communauté urbaine de Dunkerque', 'Siège, rue du Pertuis de la Marine', 655836.6, 7104670],
     ['Tour du Reuze', 'Tour, 1974', 656270, 7104906], ['Halle aux sucres', 'Learning center, Môle 1', 655445, 7104848], ['Patinoire Michel-Raffoux', 'Deux pistes, 2019', 655376, 7104761], ['Kursaal', 'Palais des congrès et des expositions', 657030.6, 7106108.5],
     ['Statue de Jean Bart', 'David d’Angers, 1845', 656238.7, 7104507.5], ['Théâtre Le Bateau Feu', 'Scène nationale', 656486.4, 7104791.6], ['Halles des Sœurs Blanches', 'Halles alimentaires, 2025', 656278, 7104727], ['Bibliothèque B!B', 'Ancien musée des Beaux-Arts, 1973 et 2019', 656516, 7104651], ['Ancien collège Lamartine', 'École puis collège, 1914', 656407, 7104631], ['Bâtiment Lamartine', 'Université du Littoral, 1993', 656374, 7104676], ['LAAC', 'Lieu d’art et action contemporaine', 656602.9, 7105768.5],
-    ['Beffroi de Saint-Éloi', 'Beffroi et office de tourisme', 656145.9, 7104612.4], ['Plage de Malo-les-Bains', 'Plage', 657120, 7106190], ['Digue de Mer', 'Promenade', 657260, 7106190], ['Grand Hôtel de Malo', 'Radisson Blu, 2022', 656591, 7106031], ['Hôtel Le Merveilleux', '77, digue de Mer', 657763, 7106292],
+    ['Beffroi de Saint-Éloi', 'Beffroi et office de tourisme', 656145.9, 7104612.4], ['Plage de Malo-les-Bains', 'Plage', 657120, 7106190], ['Digue de Mer', 'Promenade', 657260, 7106190], ['Casino de Dunkerque', 'Reichen et Robert, 2002', 656955, 7105998], ['Îlots bleus', 'Reconstruction, 1956', 656748, 7106052], ['Poste central de secours', 'André Neuville, 1955', 657873, 7106345], ['Mairie de Malo-les-Bains', '1899-1903', 657713, 7105842], ['Église Notre-Dame du Sacré-Cœur', 'Paul Destombes, 1903', 657441, 7105998], ['Kiosque de la place Turenne', 'Kiosque à musique', 657467.7, 7105927.2], ['Passerelle du Grand Large', 'Brigit de Kosmi, 2015', 656388, 7106014], ['Grand Hôtel de Malo', 'Radisson Blu, 2022', 656591, 7106031], ['Hôtel Le Merveilleux', '77, digue de Mer', 657763, 7106292],
   ];
   /** Teinte des murs de côté, pour chacun des styles de façade de la digue. */
   const VILLAS = ['#8c4a38', '#c4b892', '#8c4a38', '#cfc7ae', '#d2d0ca', '#cbc2a6', '#c9c7c1', '#86aabb', '#c2b384', '#d8d5cd', '#b98f47', '#86aabb', '#5a2b2d'];
@@ -89,11 +99,14 @@ window.Edifices = (() => {
         la[0].h = l.h;
       }
       for (const [n, k, X, Y] of NOMS) {
-        const x = px(X), y = py(Y), d = noms.find((o) => o.n === n || (Math.hypot(o.x - x, o.y - y) < 45 && /Beffroi de l'Hôtel|^Statue|Art Contemporain|B[âa]teau Feu|Siège de la Comm|Beffroi de Saint|Halle aux|^Kursaal|Biblioth[èe]que Municipale/i.test(o.n)));
+        const x = px(X), y = py(Y), d = noms.find((o) => o.n === n || (Math.hypot(o.x - x, o.y - y) < 45 && /Mairie de Quartier de Malo|Poste de secours|Sacr[ée]-C|^Passerelle du Grand|^Kiosque|Beffroi de l'Hôtel|^Statue|Art Contemporain|B[âa]teau Feu|Siège de la Comm|Beffroi de Saint|Halle aux|^Kursaal|Biblioth[èe]que Municipale/i.test(o.n)));
         if (d) d.n = n; else if (env.noms) noms.push({ n, k, d: '', i: 3, x, y, p: null });
       }
       // Monuments dont la BD TOPO ne donne que le point
       for (const [k, n, X, Y, ry] of [['jean-bart', 'Statue de Jean Bart', 656238.7, 7104507.5, 0.222], ['allies', 'Mémorial des Alliés', 656487.7, 7106030.8, 1.35]]) for (const p of [...(env.pts || []), ...zones]) if (p.k === 'Monument' && Math.hypot(p.x - px(X), p.y - py(Y)) < 6) Object.assign(p, { mon: k, n, ry });
+      if (env.pts) for (const [k, X, Y, ry] of OUVRAGES) env.pts.push({ k: 'Ouvrage', d: '', n: '', h: 0, x: px(X), y: py(Y), ry, mon: k });
+      // La passerelle du Grand Large remplace le pont type tiré de la carte
+      if (env.ponts) env.ponts = env.ponts.filter((o) => !o.p.some((p) => Math.hypot(p[0] - px(656316.3), p[1] - py(7105995.2)) < 6 || Math.hypot(p[0] - px(656169.2), p[1] - py(7105986.5)) < 6));
       // Digue de Malo : chaque maison ou commerce tourné vers la mer reçoit un style balnéaire (villa() de monuments3d.js), et ses autres murs la même teinte
       const digue = (env.r || []).filter((r) => /^Digue de Mer/i.test(r.n || ''));
       if (digue.length) for (const b of bats) {
@@ -110,7 +123,9 @@ window.Edifices = (() => {
     // Stade Tribut : la tribune ouest est à ciel ouvert
     if (nommee(/^Stade Marcel Tribut$/)) for (const b of bats) if (b.g === 'tribune' && b.terrain) { const t = b.terrain, i = t.slice(1).map((p, k) => [(p[0] + t[k][0]) / 2, (p[1] + t[k][1]) / 2]).sort((p, q) => p[0] - q[0])[0]; b.nu = i; }
     // Parc de Malo : fermé la nuit et par grand vent, une grille l'entoure et chaque allée a son portail
-    for (const z of zones) if (/^Jardin Public de Malo$/i.test(z.n || '')) { z.n = 'Parc de Malo'; z.clos = ['grille', 2.1]; }
+    for (const z of zones) if (/^Jardin Public de Malo$/i.test(z.n || '')) { z.n = 'Parc de Malo'; z.clos = ['grille', 2.1]; if (site) z.entree = [657253.3 - site.x + 320, site.y + 240 - 7105827.3, 5.9]; }
+    // Dans un parc ou un jardin, une voie sans nom est une allée, pas une rue
+    for (const z of zones) if (z.k === 'Espace public' && /parc|jardin|square/i.test(z.n || '') && z.p?.[0]) for (const r of env.r || []) if (!r.n && (r.l || 0) < 6 && r.p.filter((p) => dans(p[0], p[1], z.p[0]) || proche(p[0], p[1], z.p[0])[0] < 3).length === r.p.length) r.jardin = 1;
     return bats;
   };
   const genres = (bats, env) => {
