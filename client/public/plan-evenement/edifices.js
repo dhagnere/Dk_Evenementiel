@@ -75,7 +75,8 @@ window.Edifices = (() => {
   /** Ouvrages dessinés à part et posés en un point : modèle, Lambert 93, orientation. */
   const OUVRAGES = [['passerelle', 656279, 7105991, 0], ['portail-malo', 657253.3, 7105827.3, 2.746], ['camping-licorne', 659240, 7106440, 0]];
   /** Sols que la photo rend mal : contour en Lambert 93, matière, et part de la photo ou d'herbe mêlée dessus. */
-  const SOLS = [{ m: 'sable', photo: 0.5, p: [[660560, 7107250], [660800, 7107350], [661050, 7107470], [661200, 7107560], [661420, 7107625], [661420, 7107330], [661000, 7107180], [660640, 7107120]] }];
+  const SOLS = [{ m: 'sable', photo: 0.5, p: [[660560, 7107250], [660800, 7107350], [661050, 7107470], [661200, 7107560], [661420, 7107625], [661420, 7107330], [661000, 7107180], [660640, 7107120]] },
+    { m: 'sable', dessus: 1, p: Array.from({ length: 28 }, (_, i) => [655929.3 + 12.5 * Math.cos((i * Math.PI) / 14), 7104380.9 + 12.5 * Math.sin((i * Math.PI) / 14)]) }]; // rond du kiosque de la Marine
   const MIROIRS = [660844, 7107354];
   /** Noms à afficher, absents de la BD TOPO ou mal écrits : nom, nature, Lambert 93. */
   const NOMS = [
@@ -115,6 +116,7 @@ window.Edifices = (() => {
       for (const b of bats) if (!b.mon && /blockhaus/i.test(b.n || '') && b.s < 420) { const x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2; b.mon = { k: 'blockhaus', x, y, ry: 0, X: Math.round(x + site.x), Y: Math.round(site.y - y) }; if (Math.hypot(x - px(MIROIRS[0]), y - py(MIROIRS[1])) < 9) b.mon.m = 1; }
       env.sols = SOLS.map((o) => ({ ...o, p: o.p.map(([X, Y]) => [px(X), py(Y)]) }));
       for (const z of zones) if (z.k === 'Camping' && z.p?.[0]) env.sols.push({ m: 'sable', herbe: 0.42, p: z.p[0] });
+      for (const z of zones) if (z.k === 'Espace public' && /parc|jardin/i.test(z.n || '') && z.p?.[0]) env.sols.push({ m: 'pelouse', photo: 0.22, p: z.p[0] });
       // La passerelle du Grand Large remplace le pont type tiré de la carte
       if (env.ponts) env.ponts = env.ponts.filter((o) => !o.p.some((p) => Math.hypot(p[0] - px(656316.3), p[1] - py(7105995.2)) < 6 || Math.hypot(p[0] - px(656169.2), p[1] - py(7105986.5)) < 6));
       // Digue de Malo : chaque maison ou commerce tourné vers la mer reçoit un style balnéaire (villa() de monuments3d.js), et ses autres murs la même teinte
