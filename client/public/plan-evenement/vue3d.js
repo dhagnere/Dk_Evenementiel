@@ -69,7 +69,7 @@ const open=async(a,x)=>{
  // Tunnels et dalles, et niveau du sol sur lequel un objet se pose
  await pause();env0.souterrain=Tunnels3D.creer(env0,P,{largeur:r=>Math.max(4,r.l||0)+3.7,bati:(u,v)=>B.some(b=>u>b.x0&&u<b.x1&&v>b.y0&&v<b.y1&&OU.dans(u,v,b.p[0])),garde:(u,v)=>u>=L[0]&&u<L[2]&&v>=L[1]&&v<L[3]});const pose0=(u,v)=>alt(u,v)+env0.souterrain.dalle(u,v);
  // Sol
-const carross=r=>r.a&&r.t!=='Route empierrée'||/^(Bretelle|Rond|Type)/.test(r.t),lg=r=>Math.max(4,r.l||0)+3.7;
+const carross=r=>!r.parc&&(r.a&&r.t!=='Route empierrée'||/^(Bretelle|Rond|Type)/.test(r.t)),lg=r=>Math.max(4,r.l||0)+3.7;
   // genre : au lieu des couleurs, la nature du sol (rouge macadam, vert herbe, bleu gazon ras), pour le grain vu de près
  const peintSol=(Z,k,o,w,d,fin,genre)=>cv(w*k,d*k,(c,cw,ch)=>{const{env:env0,RT,B}=Z,L=env0.L,pose=n=>{const q=c.createPattern(motif(n),'repeat'),e=k>5?2.4/384*k:4/384*k;q.setTransform(new DOMMatrix([e,0,0,e,0,0]));return q};
   const mac=genre?'#f00':TR.pose(c,'macadam',k,o);c.fillStyle=pose('dalle');c.fillRect(0,0,cw,ch);c.lineCap='round';c.lineJoin='round';
@@ -99,8 +99,8 @@ const carross=r=>r.a&&r.t!=='Route empierrée'||/^(Bretelle|Rond|Type)/.test(r.t
   // Voies : allées, puis chaussées bordées d'un trait clair, enfin l'axe des rues à double sens
   const voit=RT.filter(r=>r.p.some(p=>p[0]>o[0]-150&&p[0]<o[0]+w+150&&p[1]>o[1]-150&&p[1]<o[1]+d+150)).map(r=>env0.souterrain?.rogner(r)||r),ch1=voit.filter(carross),al=voi?[]:voit.filter(r=>/^(Sentier|Chemin|Escalier|Piste)|empierr/.test(r.t));
   for(const r of al)tr(r,/^Sentier|^Escal/.test(r.t)?2:3,genre?'#000':'#a79a80');for(const r of al)tr(r,/^Sentier|^Escal/.test(r.t)?1.7:2.7,genre?'#000':'#c9bea5');
-  for(const r of ch1)tr(r,lg(r)+.5,genre?'#000':'#dedbd2');for(const r of ch1)tr(r,lg(r),mac);if(genre){if(voi)VR.dessus(voi,c,k,o,w,d,true);return}
-  c.lineCap='butt';c.setLineDash([2.5*k,2.5*k]);for(const r of ch1){if(!r.d||(r.l||0)<5)continue;const l=x.along(r.p,1);if(l.length>20)tr({p:l.slice(8,-8)},.13,'#e9e7e0')}c.setLineDash([]);if(voi)VR.dessus(voi,c,k,o,w,d);c.lineJoin='round';
+  for(const r of ch1)tr(r,lg(r)+.5,genre?'#000':'#dedbd2');for(const r of ch1)if(!r.clair)tr(r,lg(r),mac);for(const r of ch1)if(r.clair)tr(r,lg(r),genre?'#000':VR.motif(c,'dalle',k,o));if(genre){if(voi)VR.dessus(voi,c,k,o,w,d,true);return}
+  c.lineCap='butt';c.setLineDash([2.5*k,2.5*k]);for(const r of ch1){if(!r.d||r.clair||(r.l||0)<5)continue;const l=x.along(r.p,1);if(l.length>20)tr({p:l.slice(8,-8)},.13,'#e9e7e0')}c.setLineDash([]);if(voi)VR.dessus(voi,c,k,o,w,d);c.lineJoin='round';
   for(const r of env0.fer){tr(r,3.2,'#7b7368');c.setLineDash([.25*k,.4*k]);tr(r,2.3,'#4f4842');c.setLineDash([]);tr(r,1.55,'#c3c5c6');tr(r,1.38,'#6d655b')}
   c.lineCap='round';
   if(fin){c.setTransform(1,0,0,1,0,0);c.fillStyle='#fff';if(x.carnaval)for(let i=0;i<w*d*3;i++){c.fillStyle=['#c4161c','#ffd21f','#1d4f9c','#2a9d5c','#e96a1c','#ffffff','#d14b96'][rnd()*7|0];c.globalAlpha=.75;c.fillRect(rnd()*cw,rnd()*ch,k*.03,k*.03)}c.globalAlpha=1;}

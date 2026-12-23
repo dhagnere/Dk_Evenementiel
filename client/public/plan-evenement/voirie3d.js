@@ -110,8 +110,7 @@ window.Voirie3D = (() => {
     // Places : côtés pleins, entrée et fond en tirets courts
     if (k > 1.6) { c.lineWidth = Math.max(0.1, 0.5 / k); for (const [x, y, a, l, h] of V.baies) if (D.vu([[x, y]])) D.local(x, y, a, (g) => { g.strokeStyle = BLANC; g.lineWidth = Math.max(0.1, 0.55 / k); g.beginPath(); for (const s of [-1, 1]) { g.moveTo((s * l) / 2, -h / 2); g.lineTo((s * l) / 2, h / 2); } g.stroke(); g.setLineDash([0.5, 0.45]); g.beginPath(); for (const s of [-1, 1]) { g.moveTo(-l / 2, (s * h) / 2); g.lineTo(l / 2, (s * h) / 2); } g.stroke(); g.setLineDash([]); }); }
     for (const z of V.zebres) if (D.vu([[z.x, z.y]], 9)) {
-      const mac = pose(c, 'macadam', k, o);
-      D.local(z.x, z.y, z.a, (g) => { g.beginPath(); g.rect(-z.l / 2 - 0.5, -z.w / 2 + 0.15, z.l + 1, z.w - 0.3); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = mac; g.fill(); g.restore(); const n = Math.max(3, Math.round((z.w - 0.6) / 1.05)), p = (z.w - 0.6) / n; g.fillStyle = BLANC; for (let i = 0; i < n; i++) g.fillRect(-z.l / 2, -z.w / 2 + 0.3 + p * (i + 0.25), z.l, p * 0.5); });
+      D.local(z.x, z.y, z.a, (g) => { const n = Math.max(3, Math.round((z.w - 0.6) / 1.05)), p = (z.w - 0.6) / n; g.fillStyle = BLANC; for (let i = 0; i < n; i++) g.fillRect(-z.l / 2, -z.w / 2 + 0.3 + p * (i + 0.25), z.l, p * 0.5); });
     }
     for (const t of V.traits) if (D.vu([[t[0], t[1]]])) { D.trait([[t[0], t[1]], [t[2], t[3]]], 0.32, BLANC); }
     c.restore();
@@ -186,5 +185,5 @@ window.Voirie3D = (() => {
     G.userData.voitures = true; G.visible = false;
     return G;
   };
-  return { fond, dessus, mobilier, voitures };
+  return { fond, dessus, mobilier, voitures, motif: pose };
 })();

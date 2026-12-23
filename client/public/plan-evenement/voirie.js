@@ -128,7 +128,10 @@
    * Tout le résultat est fait de nombres et de textes, pour passer d'un atelier à la page.
    */
   const preparer = (R, q, L, largeur) => {
-    const carross = (r) => (r.a && r.t !== 'Route empierrée') || /^(Bretelle|Rond|Type)/.test(r.t), I = index(q.r.filter(carross), largeur), ici = (x, y) => x > L[0] && y > L[1] && x < L[2] && y < L[3];
+    // L'IGN décrit parfois les allées d'un parking comme des rues : le parking suffit
+    const surfaceP = R.s.filter((o) => /^parking$/.test(o.t.amenity || '') && !/street_side|lane|multi|underground|rooftop/.test(o.t.parking || '')).map((o) => o.p);
+    if (surfaceP.length) for (const r of q.r) { const j = jalons(r.p, 4); if (r.l < 7 && j.length && j.filter((e) => surfaceP.some((p) => dedans(e.x, e.y, p))).length > j.length * 0.62) r.parc = 1; }
+    const carross = (r) => !r.parc && ((r.a && r.t !== 'Route empierrée') || /^(Bretelle|Rond|Type)/.test(r.t)), I = index(q.r.filter(carross), largeur), ici = (x, y) => x > L[0] && y > L[1] && x < L[2] && y < L[3];
     const bat = q.b || [], enBat = (x, y) => bat.find((b) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && dans(x, y, b.p[0]));
     const eau = q.e || [], mouille = (x, y) => eau.some((r) => dedans(x, y, r)), souterrain = (t) => t.tunnel === 'yes' || +t.layer < 0 || t.indoor === 'yes', leve = (t) => t.bridge && t.bridge !== 'no';
     const V = { bandes: [], bus: [], pistes: [], allees: [], places: [], herbe: [], massifs: [], parcs: [], baies: [], zebres: [], arrets: [], feux: [], traits: [], bornes: [], barrieres: [], haies: [], clotures: [], bancs: [], arceaux: [], corbeilles: [], panneaux: [], pas: [], paves: [] };

@@ -194,13 +194,20 @@ window.LieuxIGN = (() => {
   };
 
   /** Photo d'une zone L à deux points par mètre, et ses pelouses : points verts, lissés pour ne garder que les surfaces d'un seul tenant. */
-  const tapis = (L, large, photo) => {
+  const tapis = (L, large, photo, rues = []) => {
     const w = (L[2] - L[0]) * 2, h = (L[3] - L[1]) * 2, [vue, vc] = toileDe(w, h);
     vc.fillStyle = '#77736b';
     vc.fillRect(0, 0, w, h);
     if (large) vc.drawImage(large, 0, 0, w, h);
     if (photo?.naturalWidth) { vc.imageSmoothingQuality = 'high'; vc.drawImage(photo, -L[0] * 2, -L[1] * 2, W * 2, H * 2); }
-    const d = vc.getImageData(0, 0, w, h).data, v = new Uint8Array(w * h), li = new Uint8Array(w * h);
+    const d = vc.getImageData(0, 0, w, h).data;
+    // Rue dallée ou pavée de clair : la photo la montre nettement plus claire qu'un enrobé (150 sur 255), ombres et voitures sombres mises à part
+    for (const r of rues) {
+      const t = [];
+      for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = Math.ceil(l / 1.5); for (let k = 0; k <= n; k++) for (const e of [-1.6, 0, 1.6]) { const x = Math.floor((a[0] + ((b[0] - a[0]) * k) / n - ((b[1] - a[1]) / l) * e - L[0]) * 2), y = Math.floor((a[1] + ((b[1] - a[1]) * k) / n + ((b[0] - a[0]) / l) * e - L[1]) * 2); if (x < 0 || y < 0 || x >= w || y >= h) continue; const o = (y * w + x) * 4, c = (d[o] + d[o + 1] + d[o + 2]) / 3; if (c > 118) t.push(c); } }
+      if (t.length > 11 && t.sort((a, b) => a - b)[t.length >> 1] > 187) r.clair = 1;
+    }
+    const v = new Uint8Array(w * h), li = new Uint8Array(w * h);
     for (let i = 0, k = 0; i < v.length; i++, k += 4) v[i] = d[k + 1] > d[k] * 1.02 && d[k + 1] > d[k + 2] * 1.04 ? 1 : 0;
     const R = 4, N = 2 * R + 1;
     for (let y = 0; y < h; y++) for (let x = 0, t = 0, o = y * w; x < w; x++) { t += v[o + x] - (x >= N ? v[o + x - N] : 0); if (x >= R) li[o + x - R] = t; }
@@ -227,7 +234,7 @@ window.LieuxIGN = (() => {
     // Les bâtiments de la carte reçoivent la nature et le nom trouvés dans les couches détaillées
     for (const r of G.b) { const o = q.b.find((e) => meme(r, e)); if (o) for (const c of ['n', 'u', 'g', 's', 'k', 'kd', 'nom', 'tour', 'vers', 'site', 'mon', 'terrain', 'nu', 'teinte', 'digue']) if (o[c] !== undefined) r[c] ??= o[c]; if (o?.mon) r.h = o.h; }
     const voi = await window.Voirie?.relever(s, L, q, LARGEUR);
-    return { ...q, L, b, voi, ...tapis(L, large, photo) };
+    return { ...q, L, b, voi, ...tapis(L, large, photo, q.r) };
   };
 
   /** Zone relevée en détail autour de la carte. */
@@ -459,7 +466,7 @@ window.LieuxIGN = (() => {
       b.m = x >= L[0] && x < L[2] && y >= L[1] && y < L[3] && !(b.x1 > -AUTOUR && b.x0 < W + AUTOUR && b.y1 > -AUTOUR && b.y0 < H + AUTOUR);
     }
     const voi = await window.Voirie?.relever(s, L, q, LARGEUR);
-    const env = { ...q, L, voi, ...tapis(L, large, null) }, veg = vegetation({ b: [], a: [] }, env, m, false, L);
+    const env = { ...q, L, voi, ...tapis(L, large, null, q.r) }, veg = vegetation({ b: [], a: [] }, env, m, false, L);
     const rel = m ? relief(q.b, m, L) : null;
     window.Edifices?.mesurer(q.b.filter((b) => b.m), rel);
     if (rel) { self.Toits3D?.poser(q.b.filter((b) => b.m), rel); delete rel.brut; }
