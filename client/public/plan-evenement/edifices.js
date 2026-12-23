@@ -67,7 +67,7 @@ window.Edifices = (() => {
   /** Teinte des murs de côté, pour chacun des styles de façade de la digue. */
   const VILLAS = ['#8c4a38', '#c4b892', '#8c4a38', '#cfc7ae', '#d2d0ca', '#cbc2a6', '#c9c7c1', '#86aabb', '#c2b384', '#d8d5cd', '#b98f47', '#86aabb', '#5a2b2d'];
   /** Maisons de la digue reconnues sur photo : un point de l'emprise en Lambert 93, façade (rang dans RECONNUES, à la suite des styles, ou style), hauteur d'égout. */
-  const MAISONS = [[657762.8, 7106295.2, 8, 9.7], [657772.5, 7106297.2, 9, 10.2], [657777.4, 7106298.2, 10, 10.9], [657783, 7106299.3, 6], [657751.2, 7106292.8, 11, 12.9], [657744.1, 7106291.3, 12, 10], [657738.8, 7106290, 5]];
+  const MAISONS = [[657762, 7106299.2, 8, 9.3], [657762.8, 7106295.2, -1], [657772.5, 7106297.2, 9, 10.2], [657777.4, 7106298.2, 10, 10.9], [657783, 7106299.3, 6], [657751.2, 7106292.8, 11, 12.9], [657744.1, 7106291.3, 12, 10], [657738.8, 7106290, 5]];
   /**
    * Lieux connus, corrigés d'après photos et relevés parce que la BD TOPO les décrit mal. Un nouveau lieu s'ajoute ici ; un modèle
    * dessiné à part se place dans monuments3d.js. site : centre de la carte en Lambert 93.
@@ -101,7 +101,7 @@ window.Edifices = (() => {
         b.digue = { v, st: b.h > 15.5 && l > 9 ? [6, 2, 6, 7][n % 4] : b.s > 420 ? 6 : [0, 1, 2, 3, 4, 5, 6, 3, 0, 4, 1, 2, 5, 6, 7, 4][n % 16], n };
         b.teinte = VILLAS[b.digue.st];
       }
-      for (const [X, Y, st, e] of MAISONS) { const b = bats.find((o) => o.digue && dans(px(X), py(Y), o.p[0])); if (b) { Object.assign(b.digue, { st, e }); b.teinte = VILLAS[st]; } }
+      for (const [X, Y, st, e] of MAISONS) { const b = bats.find((o) => o.digue && dans(px(X), py(Y), o.p[0])); if (b && st < 0) { delete b.digue; b.teinte = '#3a3738'; } else if (b) { Object.assign(b.digue, { st, e }); b.teinte = VILLAS[st]; } } // -1 : corps arrière du Merveilleux, sous sa toiture noire
     }
     // Stade Tribut : la tribune ouest est à ciel ouvert
     if (nommee(/^Stade Marcel Tribut$/)) for (const b of bats) if (b.g === 'tribune' && b.terrain) { const t = b.terrain, i = t.slice(1).map((p, k) => [(p[0] + t[k][0]) / 2, (p[1] + t[k][1]) / 2]).sort((p, q) => p[0] - q[0])[0]; b.nu = i; }
