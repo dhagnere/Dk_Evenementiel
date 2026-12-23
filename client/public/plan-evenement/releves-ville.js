@@ -24,6 +24,8 @@
   [656011.8, 7105030.6, { dir: 148, b: 'brique:#9a4a3a', p: '#d5dade', m: '#7f95a6', r: '#e9e7e1|f18 p9/gris f18 f18', e: ['t28 t28 t28'], c: 'plat' }],
   [656024.6, 7105028.7, { dir: 148, b: 'brique:#8f4032', p: '#d9d8d3', r: 'f14 f14 g24/gris f14', e: ['l28/gris f12 f12 l28/gris'], c: 'attique' }],
   [656045.8, 7105045.4, { dir: 149, b: 'brique:#8f4032', p: '#d9d8d3', r: 'f8 f8 p6/noir f8 f8 g14/gris f8', e: ['l17/gris f7 f7 l17/gris f7 f7 l17/gris'], c: 'attique' }],
+  // Place Jean-Bart : étages du Grand Morien, au-dessus de son rez-de-chaussée avancé
+  [656193.3, 7104558.75, { dir: 275, b: 'brique:#9a5a45', p: '#e9e6dd', nv: 4, r: 'f0', e: ['t24 f9 f9 t24'], c: 'plat' }],
   // ————— Centre commercial, côté parc de la Marine —————
   [655927.85, 7104516, { dir: 193, b: 'brique:#b06a48', p: '#eceae5', m: '#33383c', nv: 1, r: 'y2 c15/noir y2 c15/noir y2 c14/noir y2 c15/noir y2 c17/noir y2', e: ['#eceae5|t94/noir'], c: 'plat', n: [['BOHÉBON', '#2f3438', '#f0ede4', 14, 48], ['POINT B', '#2a2d31', '#f5f5f2', 62, 88]], d: ['E. LECLERC', 1] }],
 ];
