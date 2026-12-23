@@ -162,7 +162,8 @@ window.LieuxIGN = (() => {
    */
   const couches = async (T, s, Z) => {
     const sol = altitudes(s, Z);
-    const lit = (n, champs) => Promise.race([T.couche(n, champs), new Promise((r) => setTimeout(r, 12000, []))]).catch(() => []);
+    let manque = false; // une couche restée sans réponse : le quartier s'affiche, mais ne sera pas gardé tel quel
+    const lit = (n, champs) => Promise.race([T.couche(n, champs), new Promise((r) => setTimeout(r, 12000, null))]).catch(() => null).then((l) => l ?? ((manque = true), []));
     const [bat, rou, eau, veg, equ, spo, fer, lin, sur, pon, hyd, zon] = await Promise.all([
       lit('batiment', 'hauteur,nature,usage_1,nombre_d_etages,nombre_de_logements,materiaux_des_murs,materiaux_de_la_toiture,date_d_apparition'), lit('troncon_de_route'), lit('surface_hydrographique'), lit('zone_de_vegetation'),
       lit('equipement_de_transport'), lit('terrain_de_sport'), lit('troncon_de_voie_ferree'),
@@ -194,6 +195,7 @@ window.LieuxIGN = (() => {
     window.Tunnels?.amenager(q.dalles, s.x - W / 2, s.y + H / 2, Z);
     if (window.Tunnels?.passerelleDans(s.x - W / 2, s.y + H / 2, Z)) q.passerelle = [s.x - W / 2, s.y + H / 2];
     window.Edifices?.typer(q.b, q, s);
+    if (manque) q.manque = true;
     return q;
   };
 
@@ -479,7 +481,7 @@ window.LieuxIGN = (() => {
     const rel = m ? relief(q.b, m, L) : null;
     window.Edifices?.mesurer(q.b.filter((b) => b.m), rel);
     if (rel) { self.Toits3D?.poser(q.b.filter((b) => b.m), rel); delete rel.brut; }
-    return { env, relief: rel, a: veg.a, buissons: veg.b, vide: !q.b.length && !q.r.length && !q.e.length && !large };
+    return { env, relief: rel, a: veg.a, buissons: veg.b, vide: !q.b.length && !q.r.length && !q.e.length && !large, entier: !q.manque && !!large && !!m?.complet };
   };
 
   return { relance, carreaux, eclaircir, vegetation, W, H, CENTRE, estCentre, versLambert, siteDe, chercher, fonds, quartier, emprises, environs, lidar, relief, voisin, vueLarge, AUTRE, AUTOUR };

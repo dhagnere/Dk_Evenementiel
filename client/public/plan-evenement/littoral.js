@@ -255,6 +255,18 @@ window.Littoral = (() => {
     };
     /** Vrai là où rien ne pousse : la mer et l'estran. */
     const nu = (x, y) => ds(x, y) < 0 || dSable(x, y) < 1;
+    /**
+     * Vrai là où aucun arbre ne pousse : l'eau, la plage, le bord de mer et les jetées. Le LiDAR relève les enrochements
+     * à trois ou quatre mètres de haut, et les algues les verdissent sur la photo : ils passaient pour des arbres bas et larges.
+     */
+    const nue = (k) => k < 0 || mer[k] || bassin[k] || seche[k];
+    const sterile = (x, y) => {
+      if (nu(x, y) || ds(x, y) < 10) return true;
+      if (ds(x, y) > 120) return false;
+      let n = 0;
+      for (let a = 0; a < 12; a++) if (nue(caseDe(x + Math.cos((a * Math.PI) / 6) * 36, y + Math.sin((a * Math.PI) / 6) * 36))) n++;
+      return n >= 8;
+    };
     /** Vrai si l'eau de ce contour monte et descend avec la mer, d'après la part qui tombe dans la zone L. */
     const suitMaree = (p, L) => {
       const x = p[0].map((q) => q[0]), y = p[0].map((q) => q[1]);
@@ -264,7 +276,7 @@ window.Littoral = (() => {
     };
     /** Part de l'estran sous l'eau, comptée depuis la basse mer. */
     const part = (m) => (1 - SEC) * (1 - niveau(m) / BASSE);
-    return { zone, plan, altitude, niveau, part, recouvert, suitMaree, nu, profond, ds, mer: (x, y) => ds(x, y) < 0, image, N, OX, OY, COTE, BASSE, HAUTE, lignes, digues, platiers, sable, galets };
+    return { zone, plan, altitude, niveau, part, recouvert, suitMaree, nu, sterile, profond, ds, mer: (x, y) => ds(x, y) < 0, image, N, OX, OY, COTE, BASSE, HAUTE, lignes, digues, platiers, sable, galets };
   };
 
   /** Un seul calcul par lieu ; null loin des côtes ou si l'IGN ne répond pas. */

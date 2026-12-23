@@ -131,7 +131,7 @@ window.Ville3D = (() => {
     const poser = async (q, d) => {
       q.donnees = d;
       const env = d.env;
-      if (x.env.mer) { env.mer = x.env.mer; const sec = (t) => !env.mer.nu(t[0], t[1]); d.a = d.a.filter(sec); d.buissons = d.buissons.filter(sec); }
+      if (x.env.mer) { env.mer = x.env.mer; const sec = (t) => !env.mer.sterile(t[0], t[1]); d.a = d.a.filter(sec); d.buissons = d.buissons.filter(sec); }
       const Z = (q.Z = { env, RT: env.r, B: env.b }), L = env.L;
       q.rel = d.relief;
       env.b.forEach((b, i) => { b.id = 1e5 + i + Math.round(Math.abs(L[0] * 7 + L[1])); });
