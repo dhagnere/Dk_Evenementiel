@@ -212,9 +212,12 @@ window.LieuxIGN = (() => {
   const vueLarge = (s, L, n = 1) =>
     `${SERVEUR}/wms-r?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&STYLES=&CRS=EPSG:2154&FORMAT=image/jpeg&WIDTH=${(L[2] - L[0]) * n}&HEIGHT=${(L[3] - L[1]) * n}&LAYERS=HR.ORTHOIMAGERY.ORTHOPHOTOS&BBOX=${s.x - W / 2 + L[0]},${s.y + H / 2 - L[3]},${s.x - W / 2 + L[2]},${s.y + H / 2 - L[1]}`;
 
+  /** Largeur dessinée d'une chaussée : la même que lg() dans vue3d.js. */
+  const LARGEUR = (r) => Math.max(4, r.l || 0) + 3.7;
   /** Environs du lieu pour la 3D : les couches ci-dessus, où b ne garde que les bâtiments absents de la carte, avec la photo et les pelouses. */
   const environs = async (s, G, attente) => {
     const L = [-AUTOUR, -AUTOUR, W + AUTOUR, H + AUTOUR];
+    window.Voirie?.charger(s, L).catch(() => null); // demandé tout de suite, relu plus bas quand les bâtiments sont là
     const [q, large, photo] = await Promise.all([
       couches(topo(s, L), s, CADRE), Promise.race([relance((bis) => charger(vueLarge(s, L) + bis)), new Promise((r) => setTimeout(r, 12000))]).catch(() => null), attente,
     ]);
@@ -223,7 +226,8 @@ window.LieuxIGN = (() => {
     const b = q.b.filter((o) => !(o.x0 >= 0 && o.y0 >= 0 && o.x1 <= W && o.y1 <= H) && !bord.some((r) => meme(r, o)));
     // Les bâtiments de la carte reçoivent la nature et le nom trouvés dans les couches détaillées
     for (const r of G.b) { const o = q.b.find((e) => meme(r, e)); if (o) for (const c of ['n', 'u', 'g', 's', 'k', 'kd', 'nom', 'tour', 'vers', 'site', 'mon', 'terrain', 'nu', 'teinte', 'digue']) if (o[c] !== undefined) r[c] ??= o[c]; if (o?.mon) r.h = o.h; }
-    return { ...q, L, b, ...tapis(L, large, photo) };
+    const voi = await window.Voirie?.relever(s, L, q, LARGEUR);
+    return { ...q, L, b, voi, ...tapis(L, large, photo) };
   };
 
   /** Zone relevée en détail autour de la carte. */
@@ -454,7 +458,8 @@ window.LieuxIGN = (() => {
       const x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2;
       b.m = x >= L[0] && x < L[2] && y >= L[1] && y < L[3] && !(b.x1 > -AUTOUR && b.x0 < W + AUTOUR && b.y1 > -AUTOUR && b.y0 < H + AUTOUR);
     }
-    const env = { ...q, L, ...tapis(L, large, null) }, veg = vegetation({ b: [], a: [] }, env, m, false, L);
+    const voi = await window.Voirie?.relever(s, L, q, LARGEUR);
+    const env = { ...q, L, voi, ...tapis(L, large, null) }, veg = vegetation({ b: [], a: [] }, env, m, false, L);
     const rel = m ? relief(q.b, m, L) : null;
     window.Edifices?.mesurer(q.b.filter((b) => b.m), rel);
     if (rel) { self.Toits3D?.poser(q.b.filter((b) => b.m), rel); delete rel.brut; }

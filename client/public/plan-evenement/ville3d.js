@@ -111,7 +111,7 @@ window.Ville3D = (() => {
         await souffle();
         g.add(o.toiture(l, Z.env));
         await souffle();
-        g.add(await o.habiller(l, { hAt, enB, PAS: [], RT: Z.RT.filter((v) => { const X0 = v.p.map((p) => p[0]), Y0 = v.p.map((p) => p[1]); return Math.max(...X0) > e[0] - 15 && Math.min(...X0) < e[2] + 15 && Math.max(...Y0) > e[1] - 15 && Math.min(...Y0) < e[3] + 15; }) }, souffle));
+        g.add(await o.habiller(l, { hAt, enB, PAS: o.traversees(Z.env).filter((p) => p.m[0] > e[0] && p.m[0] < e[2] && p.m[1] > e[1] && p.m[1] < e[3]), RT: Z.RT.filter((v) => { const X0 = v.p.map((p) => p[0]), Y0 = v.p.map((p) => p[1]); return Math.max(...X0) > e[0] - 15 && Math.min(...X0) < e[2] + 15 && Math.max(...Y0) > e[1] - 15 && Math.min(...Y0) < e[3] + 15; }) }, souffle));
         await souffle();
       }
       if (!(c.r[0] >= box[0] && c.r[1] >= box[1] && c.r[2] <= box[2] && c.r[3] <= box[3])) { g.add(o.sol(Z, [c.r[0], c.r[1]], PAS, PAS, 8, -0.02, false, 4)); await souffle(); }
@@ -146,6 +146,7 @@ window.Ville3D = (() => {
         if (!vif()) return;
         ajout(OU.poser(env, P, { largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] }));
         ajout(TR.buts(env.sport, P));
+        for (const g of o.garer(env, (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), (px, py) => (env.mer ? env.mer.altitude(px, py) : 0))) ajout(g);
         ajout(o.solide(Edifices3D.enceintes(env, P, { RT: env.r, largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] })));
         await pause();
         if (!vif()) return;
@@ -265,7 +266,7 @@ window.Ville3D = (() => {
       batis: () => [...quartiers.values()].flatMap((q) => (q === base ? B : (q.Z?.B || []).filter((b) => b.m))),
       /** Tunnels du quartier voisin où se trouve ce point. */
       souterrain: (px, py) => { for (const q of quartiers.values()) { const L = q.Z?.env.L; if (q.cle !== '0' && L && q.Z.env.souterrain && px >= L[0] && px < L[2] && py >= L[1] && py < L[3]) return q.Z.env.souterrain; } return null; },
-      dedans: (px, py) => { const E0 = px > E[0] && py > E[1] && px < E[2] && py < E[3]; return !E0 && [...B, ...proches(px, py)].some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])); },
+      dedans: (px, py) => { for (const q of quartiers.values()) if (q.Z) for (const p of (q.passages ||= o.traversees(q.Z.env))) { const a = px - p.A[0], b = py - p.A[1], t = a * p.u[0] + b * p.u[1]; if (t > -0.5 && t < p.L + 0.5 && Math.abs(a * p.n[0] + b * p.n[1]) < p.w / 2 - 0.12) return false; } const E0 = px > E[0] && py > E[1] && px < E[2] && py < E[3]; return !E0 && [...B, ...proches(px, py)].some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])); },
       get etat() { const q = [...quartiers.values()]; return { quartiers: q.length, poses: q.filter((n) => n.etat === 'pose').length, detail: q.flatMap((n) => n.cases || []).filter((c) => c.fin).length, encours, pris, foyer }; },
       fermer: () => { ferme = true; clearTimeout(minuteur); atelier?.terminate(); for (const a of attente.values()) a.ko(new Error('Fermé')); attente.clear(); },
     };

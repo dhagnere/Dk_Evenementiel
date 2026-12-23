@@ -1,6 +1,6 @@
 // Prépare un quartier voisin à l'écart de la page, pour que la vue 3D reste fluide pendant le calcul.
 self.window = self;
-importScripts('toits3d.js', 'edifices.js', 'tunnels.js', 'lieux.js');
+importScripts('toits3d.js', 'edifices.js', 'tunnels.js', 'lieux.js', 'voirie.js');
 self.onmessage = async ({ data: { n, site, i, j } }) => {
   try {
     const q = await LieuxIGN.voisin(site, i, j);

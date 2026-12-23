@@ -740,7 +740,190 @@ window.Monuments3D = (() => {
     },
   ];
 
-  const MODELES = { 'mairie-dunkerque': mairie, cud, halle, reuze, patinoire, kursaal, leughenaer, 'grand-hotel': grandHotel, 'saint-eloi': saintEloi, 'bateau-feu': bateauFeu };
+  // ————— Place du Général-de-Gaulle et Halles des Sœurs Blanches —————
+  const marbre = () => texture('marbre-monument', 512, 512, (g) => { g.fillStyle = '#b9bcbd'; g.fillRect(0, 0, 512, 512); for (let y = 0; y < 6; y++) for (let x = -1; x < 4; x++) { const v = 226 + Math.floor(26 * Math.abs((Math.sin((x & 3) * 91.7 + y * 47.3) * 43758.5) % 1)); g.fillStyle = `rgb(${v},${v},${v + 1})`; g.fillRect(x * 128 + (y % 2) * 64 + 1, y * 85.33 + 1, 126, 83.4); } }, 1);
+  Object.assign(MAT, {
+    marbre: () => m('#e9ebeb', { ...deux, roughness: 0.55, map: marbre() }),
+    verreVert: () => m('#5f8583', { ...deux, roughness: 0.08, metalness: 0.6, emi: '#ffe2b0', emissiveIntensity: 0.6 }),
+    toleBrune: () => m('#5b3d31', { ...deux, roughness: 0.5, metalness: 0.35 }),
+    tuileBrune: () => m('#6b463c', { ...deux, roughness: 0.8, map: ardoise() }),
+    briqueRouge: () => m('#8e3d2d', { ...deux, roughness: 0.9, map: briques() }),
+    briqueNoire: () => m('#3a383b', { ...deux, roughness: 0.6, map: briques() }),
+    briqueBrune: () => m('#8a5440', { ...deux, roughness: 0.92, map: briques() }),
+    faience: () => m('#dcdfe2', { ...deux, roughness: 0.3, map: briques() }),
+    creme: () => m('#d9cfb6', { ...deux, roughness: 0.85 }),
+    bleu: () => m('#1c67c2', { ...deux, roughness: 0.5 }),
+    vertMenuiserie: () => m('#5f8a55', { ...deux, roughness: 0.6 }),
+    solaire: () => m('#1d2b45', { ...deux, roughness: 0.2, metalness: 0.5 }),
+    betonBrut: () => m('#94897a', { ...deux, roughness: 0.95 }),
+    plinthe: () => m('#c9c8c4', { ...deux, roughness: 0.9 }),
+  });
+  /** Lettres découpées posées sur une façade, sur fond transparent. */
+  const lettres = (E, t, w, h, x, y, z, c = '#f2f2ef', police = 'bold') => { const mat = m('#ffffff', { ...deux, transparent: true, alphaTest: 0.4, roughness: 0.6, map: texture(`lettres-${t}-${c}`, 512, Math.round((512 * h) / w), (g, W, H) => { g.clearRect(0, 0, W, H); g.fillStyle = c; g.font = `${police} ${H * 0.94}px "Barlow Condensed","Arial Narrow",Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, W / 2, H * 0.53, W * 0.98); }) }); return E.k.plane(w, h, mat, x, y, z); };
+
+  /** Halles des Sœurs Blanches (Basalt Architecture, 2025) : grand toit brun à faible pente d'où sortent deux nefs de tuile. z vers le parvis, au sud. */
+  const soeurs = (loin) => {
+    const D = new Dessin(), W = 10.2, w = 9.6, Z = -64.4, y = (x, d = 0) => 5.9 - (Math.abs(x) / W) * 2 - d;
+    for (const s of [-1, 1]) {
+      D.pan(...(s < 0 ? [[-W, 3.9, Z], [-W, 3.9, 0], [0, 5.9, 0], [0, 5.9, Z]] : [[W, 3.9, 0], [W, 3.9, Z], [0, 5.9, Z], [0, 5.9, 0]]), 'toleBrune'); // toit bas
+      D.pan(...(s < 0 ? [[-W, 3.35, Z], [-W, 3.35, 0], [0, 5.35, 0], [0, 5.35, Z]] : [[W, 3.35, 0], [W, 3.35, Z], [0, 5.35, Z], [0, 5.35, 0]]), 'toleBrune'); // sous-face
+      D.boite('toleBrune', 0.14, 0.56, -Z, s * W, 3.34, Z / 2);
+      if (!loin) for (let z = -0.6; z > Z; z -= 1.2) D.boite('noir', 0.16, 0.5, 0.03, s * W, 3.37, z);
+    }
+    const bandeau = [[-W, 3.34], [0, 5.34], [W, 3.34], [W, 3.92], [0, 5.92], [-W, 3.92]]; D.plaque('toleBrune', bandeau, 0.02); D.plaque('toleBrune', bandeau, Z - 0.02);
+    if (!loin) for (let x = -W + 0.6; x < W; x += 0.6) for (const z of [0.04, Z - 0.04]) D.boite('noir', 0.03, 0.56, 0.03, x, y(x) - 0.56, z);
+    // Les deux nefs, avec leur pignon creux à lames
+    for (const [z0, z1] of [[-6.2, -30.6], [-35, -62.8]]) {
+      const r = 6.4, e = 5.1, f = 8.7;
+      D.pan([-r, e, z1], [-r, e, z0], [0, f, z0], [0, f, z1], 'tuileBrune'); D.pan([r, e, z0], [r, e, z1], [0, f, z1], [0, f, z0], 'tuileBrune');
+      for (const s of [-1, 1]) D.mur('toleBrune', [s * r, z0], [s * r, z1], 4.4, e);
+      for (const [z, d] of [[z0, 1], [z1, -1]]) {
+        for (const s of [-1, 1]) D.k.bar([s * r, e - 0.2, z], [0, f - 0.2, z], 0.3, MAT.toleBrune(), 4);
+        D.plaque('noir', [[-r, 4.4], [r, 4.4], [r, e], [0, f], [-r, e]], z - d * 1.1);
+        if (!loin) for (let v = 5.3; v < f - 0.5; v += 0.28) D.boite('toleBrune', 2 * r * (1 - (v - e) / (f - e)) - 0.5, 0.06, 0.1, 0, v, z - d * 1);
+      }
+      for (const s of [-1, 1]) D.k.box(1.7, 0.08, z0 - z1 - 6, MAT.solaire(), s * 8.3, y(8.3) + 0.1, (z0 + z1) / 2, 0, 0, -s * 0.194); // panneaux solaires
+    }
+    // Façade vitrée du parvis, en retrait sous l'avancée du toit
+    const zf = -2.6; D.plaque('verre', [[-w, 0], [w, 0], [w, y(w, 0.55)], [0, 5.35], [-w, y(w, 0.55)]], zf);
+    for (let i = 0; i <= 12; i++) { const x = -w + i * 1.6; D.boite('noir', 0.12, y(x, 0.6), 0.2, x, 0, zf + 0.05); }
+    D.boite('noir', 2 * w, 0.14, 0.2, 0, 2.7, zf + 0.05); for (const s of [-1, 1]) D.boite('plinthe', 4.6, 1.05, 0.3, s * 7.3, 0, zf + 0.05);
+    lettres(D, 'HALLES', 3.4, 0.95, -1.4, 3.35, zf + 0.25); lettres(D, 'DES SŒURS BLANCHES', 3.4, 0.36, -1.4, 2.72, zf + 0.25);
+    // Longs côtés : soubassement clair et verrière, puis béton brut vers le nord
+    const zb = -48, zn = -62;
+    for (const s of [-1, 1]) {
+      const a = [s * w, zf], b = [s * w, zb], E = rideau(D, s > 0 ? a : b, s > 0 ? b : a, 1.05, 3.6, 1.75, 1, loin, 'verre', 'noir'); E.boite('plinthe', zf - zb, 1.05, 0.24, (zf - zb) / 2, 0, 0);
+      D.mur('betonBrut', [s * w, zb], [s * w, zn], 0, 3.6); D.boite('plinthe', 0.12, 1.05, zb - zn, s * w, 0, (zb + zn) / 2);
+      for (const z of [-20, -36]) D.boite('noir', 0.3, 2.5, 1.9, s * w, 0, z);
+      if (s < 0) for (const z of [-56.5, -59]) D.boite('inox', 0.3, 2.1, 1.2, s * w, 0.05, z);
+    }
+    // Pignon nord : béton brut, fendu par l'entrée vitrée
+    D.plaque('betonBrut', [[-w, 0], [w, 0], [w, y(w, 0.55)], [0, 5.35], [-w, y(w, 0.55)]], zn);
+    { const E = D.sous(2.2, zn, PI); E.boite('plinthe', 2 * w, 1.05, 0.12, 2.2, 0, 0); E.boite('verre', 4.4, 4.3, 0.2, 0, 0, 0.05); for (let i = 0; i <= 4; i++) E.boite('noir', 0.1, 4.4, 0.3, -2.2 + i * 1.1, 0, 0.08); E.boite('noir', 4.4, 0.1, 0.3, 0, 2.6, 0.08); lettres(E, 'HALLES', 2.4, 0.7, 0, 3.3, 0.3); lettres(E, 'DES SŒURS BLANCHES', 2.4, 0.26, 0, 2.8, 0.3); }
+    // Terrasse, massifs de graminées et parasols
+    if (!loin) {
+      for (let i = 0; i < 2; i++) D.boite('plinthe', 13.4, 0.15, 9.6 + (1 - i) * 0.4, 0, i * 0.15, 2.2 + (1 - i) * 0.2);
+      for (const s of [-1, 1]) { D.boite('socle', 3.2, 0.5, 5, s * 8.4, 0, 4.8); D.boite('herbe', 2.8, 0.22, 4.6, s * 8.4, 0.42, 4.8); for (let i = 0; i < 9; i++) D.k.add(new X.ConeGeometry(0.42, 0.9, 6), m('#a8955c', { roughness: 1 }), s * 8.4 + ((i % 3) - 1) * 0.85, 0.95, 3.1 + Math.floor(i / 3) * 1.6, PI); }
+      for (const [x, z] of [[-4.2, 2.2], [0.2, 3.4], [4.4, 2]]) { D.k.cyl(0.04, 2.5, MAT.metal(), x, 1.55, z, 'y', 0.04, 6); D.k.add(new X.ConeGeometry(1.9, 0.6, 4), m('#d8d0c0', { ...deux, roughness: 0.9 }), x, 2.75, z, 0, PI / 4); D.k.cyl(0.4, 0.04, MAT.noir(), x + 0.9, 1.05, z, 'y', 0.4, 10); D.k.cyl(0.03, 0.75, MAT.noir(), x + 0.9, 0.67, z, 'y', 0.03, 5); }
+    }
+    return O.fusion(D.fin());
+  };
+
+  /** Bibliothèque B!B, ancien musée des Beaux-Arts (1973, transformé par D'Houndt + Bajart en 2019) : cube de marbre blanc. z vers le théâtre, au nord. */
+  const bib = (loin) => {
+    const D = new Dessin(), W = 16.85, Z = -51.4, H = 12.9;
+    bloc(D, [[-W, 0], [W, 0], [W, Z], [-W, Z]], 0, H, 'marbre', 'socle');
+    for (const [a, b] of [[[-W, 0], [W, 0]], [[W, 0], [W, Z]], [[W, Z], [-W, Z]], [[-W, Z], [-W, 0]]]) { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), E = D.sous(a[0], a[1], Math.atan2(-(b[1] - a[1]), b[0] - a[0])); E.boite('blanc', l, 0.35, 0.5, l / 2, H - 0.1, -0.1); }
+    if (!loin) for (const [x, z] of [[-8, -6], [6, -6], [-13, -14], [-13, -22], [13, -14], [13, -26], [8, -41], [-2, -42]]) D.boite('verriere', Math.abs(x) > 12 ? 1.4 : 2.2, 0.5, Math.abs(x) > 12 ? 7 : 2, x, H, z);
+    // Entrée : grande baie, auvent, lettres, aile basse à parement en chevrons
+    rideau(D, [-6.1, 0.12], [5.2, 0.12], 5.2, 10.3, 1.6, 1, loin, 'verreVert', 'inox'); for (const [w, h, x, y] of [[11.9, 0.25, -0.45, 10.3], [0.3, 5.2, -6.2, 5.2], [0.3, 5.2, 5.3, 5.2]]) D.boite('blanc', w, h, 0.5, x, y, 0.15);
+    D.boite('marbre', 32.4, 0.95, 4, -4.3, 3.95, 2); D.boite('marbre', 13.1, 3.95, 3.7, -13.9, 0, 1.85); if (!loin) for (let i = 0; i < 24; i++) D.k.box(0.05, 4.6, 0.05, MAT.blanc(), -19.6 + i * 0.5, 2.1, 3.73, 0, 0, i < 12 ? 0.7 : -0.7).scale.y = 0.6;
+    rideau(D, [-7.4, 3], [5, 3], 0, 3.95, 1.55, 2, loin, 'verreVert', 'inox'); rideau(D, [5, 3], [5, 0], 0, 3.95, 1.5, 2, loin, 'verreVert', 'inox');
+    lettres(D, 'B!B', 4.8, 3.1, 8.5, 7.2, 0.4, '#d5d8da'); lettres(D, 'B!B', 1.5, 0.8, -2.2, 1.9, 3.12, '#ffffff');
+    if (!loin) for (const x of [-9, -1, 6.5]) { D.k.cyl(0.42, 1.1, MAT.blanc(), x, 0.55, 7.5, 'y', 0.62, 12); D.k.add(new X.ConeGeometry(0.5, 1.4, 8), m('#3f6a33', { roughness: 1 }), x, 1.8, 7.5); }
+    // Côté place, à l'ouest : pavillon de musique sous son toit de pagode, grande baie verticale
+    { const E = D.sous(W, 0, PI / 2); // x vers le nord de cette façade : z négatif du bâtiment → x positif
+      rideau(E, [36.2, 0.45], [40.8, 0.45], 0.5, 11, 1.55, 3, loin, 'verreVert', 'inox'); E.boite('blanc', 0.25, 10.9, 0.7, 36, 0.3, 0.25); E.boite('blanc', 0.25, 10.9, 0.7, 41, 0.3, 0.25); E.boite('blanc', 5.2, 0.25, 0.7, 38.5, 11, 0.25);
+      const x0 = 12.6, x1 = 23.4, p = 10.2; rideau(E, [x0, p], [x1, p], 0.35, 3.5, 1.35, 1, loin, 'verreVert', 'inox'); rideau(E, [x1, p], [x1, 0], 0.35, 3.5, 1.6, 1, loin, 'verreVert', 'inox'); rideau(E, [x0, 0], [x0, p], 0.35, 3.5, 1.6, 1, loin, 'verreVert', 'inox'); E.boite('blanc', x1 - x0 + 0.6, 0.35, p + 0.3, (x0 + x1) / 2, 0, p / 2);
+      // Toit relevé aux deux bouts, comme une aile
+      const n = 14, X0 = x0 - 2.4, X1 = x1 + 3.4, h = (t) => 3.6 + 1.5 * Math.pow(Math.max(0, (t - 0.72) / 0.28), 2) + 0.8 * Math.pow(Math.max(0, (0.18 - t) / 0.18), 2);
+      for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, xa = X0 + (X1 - X0) * a, xb = X0 + (X1 - X0) * b; for (const [d, mat] of [[0.55, 'blanc'], [0, 'toleBrune']]) E.face(mat, [xa, h(a) + d, p + 1.4], [xb, h(b) + d, p + 1.4], [xb, h(b) + d, 0], [xa, h(a) + d, 0]); for (const z of [p + 1.4]) E.face('blanc', [xa, h(a), z], [xb, h(b), z], [xb, h(b) + 0.55, z], [xa, h(a) + 0.55, z]); }
+      for (const [x, t] of [[X0, 0], [X1, 1]]) E.face('blanc', [x, h(t), p + 1.4], [x, h(t), 0], [x, h(t) + 0.55, 0], [x, h(t) + 0.55, p + 1.4]);
+    }
+    // Côté jardin, à l'est : rez-de-chaussée tout en verre
+    { const E = D.sous(-W, Z, -PI / 2); rideau(E, [3, 0.12], [50.6, 0.12], 0, 4.1, 1.7, 2, loin, 'verreVert', 'inox'); E.boite('blanc', 47.8, 0.2, 0.4, 26.8, 4.1, 0.1); rideau(E, [17, 0.1], [26.5, 0.1], 6.3, 8.5, 1.6, 1, loin, 'verre', 'toleBrune'); E.boite('blanc', 1.3, 2.3, 0.15, 44.6, 5.8, 0.05); lettres(E, 'B!B', 2.1, 1.2, 44.6, 4.9, 0.35, '#d5d8da'); for (const x of [22, 24.4, 46]) E.boite('blanc', 2.2, 2.6, 0.12, x, 0, 0.16); }
+    // Arrière, au sud : fenêtre en boîte, escalier de secours dans un cylindre ajouré
+    { const E = D.sous(0, Z, PI); E.boite('blanc', 10.4, 1.9, 1, 1.5, 6.6, 0.4); E.boite('verre', 9.6, 1.2, 1.1, 1.5, 6.95, 0.42); E.boite('verre', 9, 1.6, 0.12, 3, 1.4, 0.05); if (!loin) for (let i = 0; i < 22; i++) E.boite('blanc', 0.06, 1.6, 0.2, -1.3 + i * 0.41, 1.4, 0.08); E.boite('blanc', 1.2, 2.4, 0.1, -13.5, 0.8, 0.05); E.boite('blanc', 11, 1.8, 0.1, -3, 0, 3.4);
+      const c = [9.6, 5.4]; E.k.cyl(2.5, 7.4, m('#e8eae8', { ...deux, roughness: 0.6, map: texture('ajoure', 256, 256, (g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#5d6468'; for (let y = 0; y < 16; y++) for (let x = -1; x < 12; x++) { g.beginPath(); g.ellipse(x * 22 + (y % 2) * 11 + 11, y * 16 + 8, 7.5, 4, 0, 0, 7); g.fill(); } }) }), c[0], 3.9, c[1], 'y', 2.5, 24); E.boite('blanc', 1.2, 1.1, 3.2, c[0], 5.6, 1.5); }
+    return O.fusion(D.fin());
+  };
+
+  /** Ancien collège Lamartine (Arthur Gontier, 1914) : brique rouge, frise de céramique, fronton à volutes. z vers le parking, au nord ; x vers l'ouest. */
+  const college = (loin) => {
+    const D = new Dessin(), E0 = -33.1, W0 = 31.4, H = 15.4;
+    /** Baie cintrée : arc de pierre, clé, appui, menuiserie verte. */
+    const baie = (E, x, y, w, h, mat = 'verre') => {
+      E.boite('vertMenuiserie', w + 0.12, h, 0.1, x, y, 0.02); E.boite(mat, w - 0.16, h - 0.16, 0.12, x, y + 0.08, 0.03);
+      E.boite('pierre', w + 0.7, 0.16, 0.34, x, y - 0.18, 0.1); if (loin) return;
+      for (const u of [-1, 1]) { E.k.box(w * 0.6, 0.42, 0.26, MAT.pierre(), x + u * w * 0.3, y + h + 0.16, 0.08, 0, 0, -u * 0.24); E.boite('pierre', 0.34, 0.75, 0.24, x + u * (w / 2 + 0.2), y + h - 0.6, 0.06); }
+      E.boite('pierre', 0.34, 0.72, 0.38, x, y + h - 0.02, 0.1); for (const v of w > 1.6 ? [-0.25, 0, 0.25] : [0]) E.boite('vertMenuiserie', 0.07, h, 0.16, x + v * w, y, 0.05); E.boite('vertMenuiserie', w, 0.08, 0.16, x, y + h * 0.68, 0.05);
+    };
+    const losange = (E, x, y) => { for (const [a, b, c] of [[0, 0, '#b9ac84'], [0, 0.5, '#4f7a5c'], [0, -0.5, '#4f7a5c'], [0.33, 0, '#8f7a45'], [-0.33, 0, '#8f7a45'], [0, 0.95, '#b9ac84'], [0, -0.95, '#b9ac84']]) E.k.box(0.3, 0.3, 0.06, m(c, { roughness: 0.4 }), x + a, y + b, 0.04, 0, 0, PI / 4); };
+    const frise = (E, a, b) => {
+      const l = b - a, c = (a + b) / 2; E.boite('socle', l, 0.9, 0.3, c, 0, 0.05); E.boite('pierre', l, 0.5, 0.12, c, 13, 0.02);
+      E.k.box(l, 0.42, 0.1, m('#4f7a5c', { roughness: 0.4 }), c, 13.7, 0.03); E.k.box(l, 0.5, 0.12, m('#b9ac84', { roughness: 0.5 }), c, 14.15, 0.04); E.boite('pierre', l + 0.2, 0.4, 0.5, c, 14.4, 0.15); E.boite('pierre', l + 0.4, 0.45, 1, c, 14.95, 0.3); E.boite('toleBrune', l + 0.5, 0.16, 1.15, c, 15.4, 0.35);
+      if (!loin) for (let x = a + 0.3; x < b; x += 0.62) E.boite('pierre', 0.2, 0.3, 0.7, x, 14.7, 0.25);
+    };
+    const lucarne = (E, x, w = 1.7) => { E.boite('toleBrune', w, 2.3, 2.6, x, 15.7, -1.6); E.boite('vertMenuiserie', w - 0.5, 1.6, 0.08, x, 16, -0.28); E.boite('verre', w - 0.66, 1.44, 0.1, x, 16.08, -0.27); if (!loin) E.boite('vertMenuiserie', 0.07, 1.5, 0.14, x, 16.05, -0.26); const t = E.k.add(new X.ConeGeometry(w * 0.95, 0.95, 4), MAT.tuileBrune(), x, 18.45, -1.4); t.rotation.y = PI / 4; };
+    /** Façade de brique, de a à b. axes : [abscisse, deux baies par étage, rez-de-chaussée]. */
+    const facade = (E, a, b, axes, luc = axes.map((q) => q[0])) => {
+      E.mur('briqueRouge', [a, 0], [b, 0], 0, 14.6); frise(E, a, b);
+      for (const [x, n, rez] of axes) {
+        for (const [y, h] of [[5.7, 2.7], [9.7, 2.6]]) if (n === 2) { baie(E, x - 1.05, y, 1.25, h); baie(E, x + 1.05, y, 1.25, h); } else baie(E, x, y, 1.45, h);
+        if (rez === 'porte') { baie(E, x, 0.1, 1.8, 3.6, 'vertMenuiserie'); } else if (rez === 'deux') { baie(E, x - 1.05, 1.3, 1.2, 2.4); baie(E, x + 1.05, 1.3, 1.2, 2.4); } else if (rez !== 'non') baie(E, x, 1.2, 2.2, 2.6);
+      }
+      for (const x of luc) lucarne(E, x);
+      if (!loin) for (let i = 1; i < axes.length; i++) { const x = (axes[i - 1][0] + axes[i][0]) / 2; losange(E, x, 11.2); }
+    };
+    // Façade du parking, onze travées autour du portail
+    facade(D, E0, W0, [[-29.3, 2, 'deux'], [-24.6, 1, 'porte'], [-20, 2], [-14, 2], [-7.8, 2], [0, 2, 'non'], [8.1, 2], [15.2, 2], [22.2, 2], [28.4, 1]], [-29, -24.2, -19.9, -14.2, -8.4, 7.8, 14.3, 21, 27.2]);
+    D.boite('pierre', 3.4, 4.7, 0.5, 0, 0, 0.12); D.boite('vertMenuiserie', 1.9, 3.7, 0.2, 0, 0, 0.35); D.boite('pierre', 5, 0.3, 1.3, 0, 4.9, 0.6); D.boite('pierre', 4.8, 0.7, 0.16, 0, 5.2, 1.1); for (const s of [-1, 1]) { D.boite('pierre', 0.4, 0.9, 0.9, s * 1.9, 4.05, 0.4); D.boite('ombre', 0.35, 2.4, 0.06, s * 3, 1.2, 0.02); }
+    // Fronton : cartouche « Collège Lamartine » entre deux volutes
+    { const c = [[-4.6, 14.4], [4.6, 14.4], [4.5, 15.6], [3.7, 17.4], [2.7, 18.5], [2.3, 19.6], [1.2, 20.5], [0, 20.8], [-1.2, 20.5], [-2.3, 19.6], [-2.7, 18.5], [-3.7, 17.4], [-4.5, 15.6]]; D.plaque('pierre', c, 0.55); D.plaque('pierre', c, -0.4); c.forEach((a, i) => { const b = c[(i + 1) % c.length]; D.face('pierre', [a[0], a[1], 0.55], [b[0], b[1], 0.55], [b[0], b[1], -0.4], [a[0], a[1], -0.4]); });
+      D.boite('briqueRouge', 6.2, 1.6, 0.1, 0, 12.9, 0.05); D.boite('pierre', 5.8, 2.1, 0.3, 0, 15.3, 0.6); lettres(D, 'COLLÈGE', 3, 0.7, 0, 16.75, 0.78, '#5b4f3a'); lettres(D, 'LAMARTINE', 4.6, 0.8, 0, 15.95, 0.78, '#5b4f3a');
+      for (const s of [-1, 1]) { D.k.add(new X.TorusGeometry(0.75, 0.22, 6, 16), MAT.pierre(), s * 3.7, 16.2, 0.6); D.k.bar([s * 4.5, 15.6, 0.6], [s * 2.6, 18.5, 0.6], 0.24, MAT.pierre(), 5); D.k.add(new X.SphereGeometry(0.35, 8, 6), MAT.pierre(), s * 2.4, 19.7, 0.4); } D.k.add(new X.SphereGeometry(0.85, 12, 8), MAT.pierre(), 0, 19.3, 0.5).scale.z = 0.5; }
+    // Aile est, le long de la place ; son bout, la cour, et le pignon ouest
+    { const E = D.sous(E0, 0, -PI / 2); E.g.position.set(-32.5, 0, -29.6); facade(E, 0, 29.6, [[5.2, 2, 'deux'], [10.3, 1], [13.5, 1], [16.7, 1], [19.9, 1], [25.3, 2, 'deux']], [4.4, 10.1, 13.2, 16.4, 19.8, 25.6]); }
+    { const E = D.sous(-32.5, -29.6, PI); E.g.position.x = -21; facade(E, 0, 11.5, [[3, 1], [8.4, 1]], [5.7]); }
+    { const E = D.sous(-21, -29.6, PI / 2); E.g.position.set(-21, 0, -11.6); E.g.rotation.y = PI / 2; facade(E, 0, 18, [[3, 1, 'non'], [7.5, 1, 'non'], [12, 1], [15.8, 1]], [5, 11]); }
+    { const E = D.sous(W0, -11.6, PI); facade(E, 0, W0 + 21, Array.from({ length: 11 }, (_, i) => [2.6 + i * 4.7, 1, 'non']), [6, 15, 24, 33, 42]); }
+    { const E = D.sous(W0, 0, PI / 2); facade(E, 0, 11.6, [[3, 1], [8.6, 1]], [5.8]); }
+    // Galerie vitrée de la cour et annexe basse
+    bloc(D, [[W0 + 2.8, -11.6], [-21, -11.6], [-21, -15.8], [W0 + 2.8, -15.8]], 0, 4.6, 'creme', 'plomb'); { const E = D.sous(W0 + 2.8, -15.85, PI); rideau(E, [0.6, 0], [W0 + 23, 0], 0.7, 4.1, 1.5, 2, loin, 'verre', 'vertMenuiserie'); } bloc(D, [[W0, -0.6], [34.6, -1.2], [34.6, -11.6], [W0, -11.6]], 0, 4.4, 'briqueRouge', 'plomb');
+    // Grands combles de tuile brune, noues à la rencontre des deux ailes, souches de brique
+    { const y0 = 15.5, y1 = 22.4, zf = -5.8, xe = -26.8; croupesX(D, E0 - 0.3, W0 + 0.3, 0.3, -11.9, y0, y1, zf, 5.5, 5.5); const A = [[-32.9, y0, -29.8], [-20.7, y0, -29.8]]; D.pan([-32.9, y0, -29.8], [-33.3, y0, 0.2], [xe, y1, zf], [xe, y1, -24.2], 'tuileBrune'); D.pan([-20.7, y0, 0], [-20.7, y0, -29.8], [xe, y1, -24.2], [xe, y1, zf], 'tuileBrune'); D.pan(A[1], A[0], [xe, y1, -24.2], [xe, y1, -24.2], 'tuileBrune');
+      for (const [x, z] of [[-26.8, -9.5], [-26.8, -20.5], [14, -8]]) { D.boite('briqueBrune', 2.2, 3.6, 1, x, 20.4, z); D.boite('toleBrune', 2.6, 0.2, 1.4, x, 24, z); } }
+    return O.fusion(D.fin());
+  };
+  /** Toit à croupes dont le faîte court dans le sens x, à la profondeur zf. */
+  const croupesX = (D, x0, x1, z0, z1, y0, y1, zf, r0, r1, mat = 'tuileBrune') => {
+    const a = x0 + r0, b = x1 - r1;
+    D.pan([x0, y0, z0], [x1, y0, z0], [b, y1, zf], [a, y1, zf], mat); D.pan([x1, y0, z1], [x0, y0, z1], [a, y1, zf], [b, y1, zf], mat);
+    D.pan([x0, y0, z1], [x0, y0, z0], [a, y1, zf], [a, y1, zf], mat); D.pan([x1, y0, z0], [x1, y0, z1], [b, y1, zf], [b, y1, zf], mat);
+  };
+
+  /** Bâtiment Lamartine de l'université (Atelier 3A, 1993, repris en 2021) : barre claire, rotonde noire et bleue, grande arche de brique. z vers la place, x vers le nord. */
+  const lamartine = (loin) => {
+    const D = new Dessin();
+    // Barre : bloc sud haut, puis lame nord et son versant de tuile côté rue
+    bloc(D, [[2.4, 0], [17, 0], [17, -16.2], [2.4, -16.2]], 0, 15.9, 'creme', 'plomb'); bloc(D, [[17, 0], [41.4, 0], [41.4, -8.4], [17, -8.4]], 0, 15.9, 'creme', 'plomb');
+    D.pan([41.4, 3.6, -12.6], [17, 3.6, -12.6], [17, 14.6, -8.4], [41.4, 14.6, -8.4], 'tuile'); bloc(D, [[17, -12.6], [41.4, -12.6], [41.4, -16.2], [17, -16.2]], 0, 3.5, 'creme', 'plomb'); D.face('creme', [41.4, 0, -8.4], [41.4, 0, -12.6], [41.4, 3.6, -12.6], [41.4, 14.6, -8.4]);
+    D.boite('creme', 3, 3, 2.4, 20.5, 15.9, -4); D.boite('noir', 38, 0.2, 0.3, 22, 15.9, 0.1);
+    // Dernier étage : bandes de fenêtres
+    for (const [a, b] of [[8.5, 14], [15.2, 21.4], [22.6, 28.8], [30, 35.6]]) { D.boite('noir', b - a, 1.35, 0.12, (a + b) / 2, 13, 0.05); const n = Math.round((b - a) / 1.3); for (let i = 0; i < n; i++) D.boite('verre', (b - a) / n - 0.12, 1.15, 0.14, a + ((i + 0.5) * (b - a)) / n, 13.1, 0.06); } D.boite('verre', 1.1, 1.1, 0.14, 37, 13.1, 0.06);
+    // Deux niveaux vitrés derrière l'arche, quadrillés de carreaux blancs, et avancée de verre
+    D.boite('faience', 23, 9.2, 0.1, 27, 0, 0.02); for (let i = 0; i < 7; i++) for (const y of [0.7, 5]) { const x = 17.4 + i * 3.2; D.boite('verre', 2.7, 3.7, 0.14, x, y, 0.04); if (!loin) { for (const v of [-0.67, 0, 0.67]) D.boite('noir', 0.07, 3.7, 0.2, x + v, y, 0.05); for (const v of [1.2, 2.4]) D.boite('noir', 2.7, 0.07, 0.2, x, y + v, 0.05); } }
+    { const c = [[13, 0], [14.5, 3], [26, 1.8], [26, 0]]; for (let i = 0; i < 3; i++) rideau(D, c[i], c[i + 1], 9.1, 11.4, 1.35, 2, loin, 'vitrage', 'noir'); const s = new X.Shape(c.map((p) => new X.Vector2(p[0], -p[1]))); D.k.add(new X.ShapeGeometry(s), MAT.noir(), 0, 9.1, 0, -PI / 2); D.k.add(new X.ShapeGeometry(s), MAT.noir(), 0, 11.4, 0, -PI / 2); }
+    // Rotonde de brique noire, bandeaux clairs, panneaux bleus
+    { const E = D.sous(7.4, -6.5), r = 10.3, N = 34; E.k.add(new X.CylinderGeometry(r, r, 10, 48, 1, true), MAT.briqueNoire(), 0, 5, 0); E.k.cyl(r - 0.05, 0.1, MAT.plomb(), 0, 10, 0, 'y', r - 0.05, 48);
+      for (const y of [0.25, 1.35, 2.7, 3.85, 5.95, 7, 8.9, 9.95]) E.k.add(new X.CylinderGeometry(r + 0.07, r + 0.07, 0.2, 48, 1, true), MAT.creme(), 0, y, 0);
+      E.k.add(new X.CylinderGeometry(r + 0.03, r + 0.03, 1.1, 48, 1, true), MAT.bleu(), 0, 2.02, 0);
+      for (let i = 0; i < N; i++) { const a = (i * 2 * PI) / N, F = E.sous(Math.sin(a) * r, Math.cos(a) * r, a), l = ((2 * PI * r) / N) * 0.99; for (const y of [3.97, 7.1]) F.boite(i % 2 ? 'bleu' : 'verre', i % 2 ? l * 0.72 : l * 1.24, 1.8, 0.12, 0, y, -0.02); if (!loin && i % 2 === 0) for (const y of [3.97, 7.1]) F.boite('noir', 0.08, 1.8, 0.16, 0, y, 0); }
+      const t = (s, h, y, a0, mat) => { [...s].forEach((c, i) => { const a = a0 + i * (h * 0.055); if (c !== ' ') lettres(E.sous(Math.sin(a) * (r + 0.16), Math.cos(a) * (r + 0.16), a), c, h * 0.55, h, 0, y, 0, mat); }); };
+      if (!loin) { t('INTERNATIONAL BUSINESS SCHOOL', 0.8, 6.5, -0.35, '#e8e8e6'); t('ISCID-CO', 1.15, 9.42, 0.1, '#2f7bd6'); } }
+    // Mur sud de brique, percé d'un porche entre la rotonde et la pile
+    D.mur('briqueBrune', [2.3, -16.4], [2.3, -16.2], 0, 15.4); { const E = D.sous(0.4, -16.6, -PI / 2); for (const [x0, x1, y0, y1, e] of [[0, 27, 11.8, 15.4, 0.6], [0, 4, 0, 11.8, 0.6], [24.4, 27, 0, 11.8, 0.8]]) { for (const z of [e, -e]) E.mur('briqueBrune', [x0, z], [x1, z], y0, y1); for (const x of [x0, x1]) E.mur('briqueBrune', [x, e], [x, -e], y0, y1); if (y0) E.face('betonBrut', [x0, y0, e], [x1, y0, e], [x1, y0, -e], [x0, y0, -e]); } E.boite('blanc', 27.2, 0.2, 1.4, 13.5, 15.4, 0); }
+    // Grande arche : mur courbe en plan, dont le dessus plonge du sud vers le nord
+    { const zc = (x) => (x < 27 ? 10.4 * Math.pow(1 - x / 27, 2.1) + 0.25 : 0.25), haut = (x) => 11 + 6 * Math.pow(Math.max(0, 1 - x / 24), 1.9), bas = (x) => { const t = (x - 18.5) / 16.2; return Math.abs(t) >= 1 ? 0 : 9.3 * Math.sqrt(1 - Math.pow(Math.abs(t), 2.3)); }, n = 42, ep = 1.05;
+      for (let i = 0; i < n; i++) { const a = (i * 37.4) / n, b = ((i + 1) * 37.4) / n, A = bas(a), B = bas(b), za = zc(a), zb = zc(b); for (const e of [0.35, 0.35 - ep]) { const u = [[a, A], [b, B], [b, haut(b)], [a, haut(a)]]; D.face('briqueBrune', [a, A, za + e], [b, B, zb + e], [b, haut(b), zb + e], [a, haut(a), za + e], u); } D.face('briqueBrune', [a, haut(a), za + 0.35], [b, haut(b), zb + 0.35], [b, haut(b), zb + 0.35 - ep], [a, haut(a), za + 0.35 - ep]); if (A + B > 0.1) D.face('betonBrut', [a, A, za + 0.35 - ep], [b, B, zb + 0.35 - ep], [b, B, zb + 0.35], [a, A, za + 0.35]); }
+      D.face('briqueBrune', [0, 0, zc(0) + 0.35], [0, haut(0), zc(0) + 0.35], [0, haut(0), zc(0) - 2.6], [0, 0, zc(0) - 2.6]); }
+    // Tour d'escalier carrelée de blanc
+    D.k.cyl(2.35, 16.6, m('#dfe3e6', { ...deux, roughness: 0.3, map: texture('carreaux', 256, 256, (g) => { g.fillStyle = '#59606a'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#ffffff'; for (let y = 0; y < 32; y++) for (let x = -1; x < 16; x++) g.fillRect(x * 16 + (y % 2) * 8 + 1, y * 8 + 1, 14, 6); }, 1) }), 39.3, 8.3, 0.4, 'y', 2.35, 28).geometry.attributes.uv.array.forEach((v, i, t) => { t[i] = v * (i % 2 ? 8 : 5); }); D.k.cyl(2.5, 0.25, MAT.plomb(), 39.3, 16.7, 0.4, 'y', 2.5, 28);
+    if (!loin) for (const [i, c] of [[0, EU], [1, DK], [2, FR]]) drapeau(D, 31 + i * 2.6, 0, 12, 7.5, c);
+    return O.fusion(D.fin());
+  };
+
+  const MODELES = { 'mairie-dunkerque': mairie, cud, halle, reuze, patinoire, kursaal, leughenaer, 'grand-hotel': grandHotel, 'saint-eloi': saintEloi, 'bateau-feu': bateauFeu, soeurs, bib, college, lamartine };
   /** Monuments posés sur une place : la BD TOPO n'en donne que le point. */
   const statue = (k) => ({ 'jean-bart': jeanBart, allies })[k]?.();
 

@@ -57,7 +57,7 @@ const script = (fichier: string) =>
   });
 /** L'éditeur ne se charge qu'à l'ouverture d'un premier plan ; un échec peut être retenté. */
 const chargerEditeur = () =>
-  (chargement ??= Promise.all(['edifices.js', 'tunnels.js', 'lieux.js', 'littoral.js', 'catalogue.js', 'icones-materiel.js'].map(script))
+  (chargement ??= Promise.all(['edifices.js', 'tunnels.js', 'lieux.js', 'voirie.js', 'littoral.js', 'catalogue.js', 'icones-materiel.js'].map(script))
     .then(() => script('plan.js'))
     .catch((err) => {
       chargement = null;

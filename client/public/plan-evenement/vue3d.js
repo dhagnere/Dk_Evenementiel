@@ -1,6 +1,6 @@
 // Vue 3D : bâtiments et arbres d'après le LiDAR HD de l'IGN, façades et sols reconstitués.
 window.Vue3D=(()=>{
-const X=THREE,O=Objets,TR=Terrain3D,OU=Ouvrages3D,TO=Toits3D,ED=Edifices3D,{Kit,lin,texture}=O,W=640,H=480;let relief=null,R=null;/* recul maximal de la vue aérienne, en mètres */const LOINTAIN=1400;
+const X=THREE,O=Objets,TR=Terrain3D,OU=Ouvrages3D,TO=Toits3D,ED=Edifices3D,VR=Voirie3D,{Kit,lin,texture}=O,W=640,H=480;let relief=null,R=null;/* recul maximal de la vue aérienne, en mètres */const LOINTAIN=1400;
 /* rend la main à la page entre deux étapes lourdes de l'ouverture, sans minuteur (ralenti à une fois par seconde quand la page n'est pas au premier plan) ; page cachée : on enchaîne */const pause=()=>(typeof document !== 'undefined' && document.hidden)?Promise.resolve():self.scheduler?.yield?self.scheduler.yield():new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });/* même chose au fil d'une boucle, toutes les 12 ms */const tranches=()=>{let t=performance.now();return async()=>{if(performance.now()-t>12){await pause();t=performance.now()}}};
 const chargeRelief=b=>relief||=new Promise((ok,ko)=>{const i=new Image;i.onload=()=>{const c=document.createElement('canvas');c.width=1280;c.height=960;const g=c.getContext('2d');g.drawImage(i,0,0);ok(g.getImageData(0,0,1280,960).data)};i.onerror=ko;i.src=b+'hauteurs.png'}).catch(e=>{relief=null;throw e});
 const cv=(w,h,f)=>{const c=document.createElement('canvas');c.width=Math.round(w);c.height=Math.round(h);f(c.getContext('2d'),c.width,c.height);return c};
@@ -43,7 +43,10 @@ const open=async(a,x)=>{
  const cxm=(a[0]+a[2])/2,cym=(a[1]+a[3])/2,aw=a[2]-a[0],ad=a[3]-a[1],MG=32;
  const box=[Math.max(E[0],a[0]-MG),Math.max(E[1],a[1]-MG),Math.min(E[2],a[2]+MG),Math.min(E[3],a[3]+MG)];
  // Passages sous immeubles : axe, largeur et hauteur libre
- const PAS=S.items.filter(i=>i.t==='pas'&&i.p.length>1).map(i=>{const A=i.p[0],B=i.p[i.p.length-1],L=Math.hypot(B[0]-A[0],B[1]-A[1])||1,u=[(B[0]-A[0])/L,(B[1]-A[1])/L];return{i,A,B,L,u,n:[-u[1],u[0]],w:i.w,h:i.h,v:i.f==='voute',m:[(A[0]+B[0])/2,(A[1]+B[1])/2],g:[],d:[]}}),
+ const traversees=env=>{const l=[];for(const q of[...Voirie.connus(S.site),...(env.voi?.pas||[])].map(passage))if(q.m[0]>env.L[0]&&q.m[0]<env.L[2]&&q.m[1]>env.L[1]&&q.m[1]<env.L[3]&&!l.some(p=>Math.hypot(p.m[0]-q.m[0],p.m[1]-q.m[1])<6))l.push(q);return l},passage=i=>{const A=i.p[0],B=i.p[i.p.length-1],L=Math.hypot(B[0]-A[0],B[1]-A[1])||1,u=[(B[0]-A[0])/L,(B[1]-A[1])/L];return{i,A,B,L,u,n:[-u[1],u[0]],w:i.w,h:i.h,v:i.f==='voute',m:[(A[0]+B[0])/2,(A[1]+B[1])/2],g:[],d:[]}},
+  // Aux passages posés sur le plan s'ajoutent ceux qu'OpenStreetMap relève sous les immeubles
+  PAS=S.items.filter(i=>i.t==='pas'&&i.p.length>1).map(passage);for(const q of[...Voirie.connus(S.site),...(env0.voi?.pas||[])].map(passage))if(!PAS.some(p=>Math.hypot(p.m[0]-q.m[0],p.m[1]-q.m[1])<6))PAS.push(q);
+ const
   sous=(px,py)=>PAS.some(q=>{const a=px-q.A[0],b=py-q.A[1],t=a*q.u[0]+b*q.u[1];return t>-.5&&t<q.L+.5&&Math.abs(a*q.n[0]+b*q.n[1])<q.w/2-.12}),
   // Hauteur du plafond, f allant de -1 à 1 d'un mur à l'autre
   plafond=(q,f)=>{if(!q.v)return q.h;const r=Math.min(q.w/2,q.h*.45);return q.h-r+r*Math.sqrt(Math.max(0,1-f*f))};
@@ -89,14 +92,15 @@ const carross=r=>r.a&&r.t!=='Route empierrée'||/^(Bretelle|Rond|Type)/.test(r.t
     g.fillStyle=TR.pose(g,n,k,o);g.fillRect(0,0,cw,ch);if(m!==cote.sous){g.globalAlpha=n==='sable'?.4:.5;g.filter='saturate(.95) brightness(.88)';g.drawImage(env0.photo,(o[0]-L[0])*2,(o[1]-L[1])*2,w*2,d*2,0,0,cw,ch);g.filter='none';g.globalAlpha=1}else{g.fillStyle='rgba(158,148,124,.45)';g.fillRect(0,0,cw,ch)}});
    if(cote.eau){axe();c.globalCompositeOperation='destination-out';fin1();place(c,cote.coupe);c.globalCompositeOperation='source-over'}}
   // Eau, stationnements, terrains de sport
+  const voi=env0.voi;if(voi){if(env0.parc.length){surf(env0.parc);c.fillStyle=mac;c.fill('evenodd')}VR.fond(voi,c,k,o,w,d,genre,RT.filter(carross),lg)}
   const eau=env0.e;if(eau.length&&!genre){surf(eau);c.globalCompositeOperation='destination-out';c.fill('evenodd');c.lineWidth=.3*k;c.stroke();c.globalCompositeOperation='source-over'}
-  if(env0.parc.length){surf(env0.parc);c.lineWidth=.4*k;c.strokeStyle='#d6d2c8';c.stroke();c.fillStyle=mac;c.fill('evenodd')}
+  if(env0.parc.length&&!voi){surf(env0.parc);c.lineWidth=.4*k;c.strokeStyle='#d6d2c8';c.stroke();c.fillStyle=mac;c.fill('evenodd')}
   for(const s of env0.sport){if(genre){surf([s.p]);c.fillStyle='#00f';c.fill('evenodd')}else TR.sport(c,s,k,o)}
   // Voies : allées, puis chaussées bordées d'un trait clair, enfin l'axe des rues à double sens
-  const voit=RT.filter(r=>r.p.some(p=>p[0]>o[0]-150&&p[0]<o[0]+w+150&&p[1]>o[1]-150&&p[1]<o[1]+d+150)).map(r=>env0.souterrain?.rogner(r)||r),ch1=voit.filter(carross),al=voit.filter(r=>/^(Sentier|Chemin|Escalier|Piste)|empierr/.test(r.t));
+  const voit=RT.filter(r=>r.p.some(p=>p[0]>o[0]-150&&p[0]<o[0]+w+150&&p[1]>o[1]-150&&p[1]<o[1]+d+150)).map(r=>env0.souterrain?.rogner(r)||r),ch1=voit.filter(carross),al=voi?[]:voit.filter(r=>/^(Sentier|Chemin|Escalier|Piste)|empierr/.test(r.t));
   for(const r of al)tr(r,/^Sentier|^Escal/.test(r.t)?2:3,genre?'#000':'#a79a80');for(const r of al)tr(r,/^Sentier|^Escal/.test(r.t)?1.7:2.7,genre?'#000':'#c9bea5');
-  for(const r of ch1)tr(r,lg(r)+.5,genre?'#000':'#dedbd2');for(const r of ch1)tr(r,lg(r),mac);if(genre)return;
-  c.lineCap='butt';c.setLineDash([2.5*k,2.5*k]);for(const r of ch1){if(!r.d||(r.l||0)<5)continue;const l=x.along(r.p,1);if(l.length>20)tr({p:l.slice(8,-8)},.13,'#e9e7e0')}c.setLineDash([]);
+  for(const r of ch1)tr(r,lg(r)+.5,genre?'#000':'#dedbd2');for(const r of ch1)tr(r,lg(r),mac);if(genre){if(voi)VR.dessus(voi,c,k,o,w,d,true);return}
+  c.lineCap='butt';c.setLineDash([2.5*k,2.5*k]);for(const r of ch1){if(!r.d||(r.l||0)<5)continue;const l=x.along(r.p,1);if(l.length>20)tr({p:l.slice(8,-8)},.13,'#e9e7e0')}c.setLineDash([]);if(voi)VR.dessus(voi,c,k,o,w,d);c.lineJoin='round';
   for(const r of env0.fer){tr(r,3.2,'#7b7368');c.setLineDash([.25*k,.4*k]);tr(r,2.3,'#4f4842');c.setLineDash([]);tr(r,1.55,'#c3c5c6');tr(r,1.38,'#6d655b')}
   c.lineCap='round';
   if(fin){c.setTransform(1,0,0,1,0,0);c.fillStyle='#fff';if(x.carnaval)for(let i=0;i<w*d*3;i++){c.fillStyle=['#c4161c','#ffd21f','#1d4f9c','#2a9d5c','#e96a1c','#ffffff','#d14b96'][rnd()*7|0];c.globalAlpha=.75;c.fillRect(rnd()*cw,rnd()*ch,k*.03,k*.03)}c.globalAlpha=1;}
@@ -105,13 +109,17 @@ const carross=r=>r.a&&r.t!=='Route empierrée'||/^(Bretelle|Rond|Type)/.test(r.t
   // Ombre de contact au pied des murs
   c.setTransform(1,0,0,1,0,0);c.save();c.shadowColor='rgba(20,16,10,.75)';c.shadowBlur=k*1.6;plan(c,k,o,B);c.setTransform(1,0,0,1,0,0);c.fillStyle='#4d4840';c.fill('evenodd');c.restore();
   // Sol des passages couverts, plus sombre que la rue
-  if(Z===Z0)for(const q of PAS)for(const st of[pose('dalle'),'rgba(28,26,24,.42)']){c.setTransform(k,0,0,k,-o[0]*k,-o[1]*k);c.beginPath();c.moveTo(...q.A);c.lineTo(...q.B);c.setTransform(1,0,0,1,0,0);c.lineCap='butt';c.lineWidth=q.w*k;c.strokeStyle=st;c.stroke()}});
+  for(const q of Z===Z0?PAS:traversees(env0))for(const st of[pose('dalle'),'rgba(28,26,24,.42)']){c.setTransform(k,0,0,k,-o[0]*k,-o[1]*k);c.beginPath();c.moveTo(...q.A);c.lineTo(...q.B);c.setTransform(1,0,0,1,0,0);c.lineCap='butt';c.lineWidth=q.w*k;c.strokeStyle=st;c.stroke()}});
  const sol=(Z,o,w,d,k,y,fin,kg=8)=>{const cote=Z.env.mer?.zone(Z.env.L),pas=cote&&cote.sec?Math.max(3,Math.min(8,w/40)):0,g=new X.PlaneGeometry(w,d,pas?Math.ceil(w/pas):1,pas?Math.ceil(d/pas):1);g.rotateX(-Math.PI/2);if(pas){epouser(g,o[0]+w/2,o[1]+d/2);g.computeVertexNormals()}const m=new X.Mesh(g,TR.matSol(tx(peintSol(Z,k,o,w,d,fin)),new X.CanvasTexture(peintSol(Z,Math.min(kg,2048/Math.max(w,d)),o,w,d,false,true))));m.material.userData.propre=true;m.position.set(o[0]+w/2-cxm,y,o[1]+d/2-cym);m.receiveShadow=true;return m};
  await pause();sc.add(sol(Z0,[L[0],L[1]],LW,LD,Math.min(2.5,rn.capabilities.maxTextureSize/LW),-.05,false));const fo=box.map(Math.round),fw=fo[2]-fo[0],fd=fo[3]-fo[1],mt=Math.min(4096,rn.capabilities.maxTextureSize);await pause();sc.add(sol(Z0,fo,fw,fd,Math.min(28,mt/Math.max(fw,fd)),0,true));
  // Obstacles du promeneur : décor d'un côté, éléments du plan de l'autre, qui changent avec lui
  const decor=Obstacles.couche(),poses=Obstacles.couche(),solide=o=>{decor.ajouter(o);return o};
  const enTout=(px,py)=>enB(px,py)||B.some(b=>px>b.x0&&px<b.x1&&py>b.y0&&py<b.y1&&x.inside([px,py],b.p[0]));
  await pause();const ouvrages0=OU.poser(env0,P,{largeur:lg,bati:enB});await pause();sc.add(ouvrages0,solide(ED.enceintes(env0,P,{RT,bati:enTout,largeur:lg,garde:(px,py)=>px>=L[0]&&px<L[2]&&py>=L[1]&&py<L[3]})));
+
+ // Feux, arrêts, bornes et haies d'OpenStreetMap ; voitures garées, éteintes au départ
+ const garer=(env,bati,niveau)=>{const o={alt:niveau,libre:(u,v)=>!bati(u,v)&&!env.e.some(r=>OU.dans(u,v,r[0])&&!r.slice(1).some(t=>OU.dans(u,v,t)))},r=[];if(!env.voi)return r;const b=VR.mobilier(env.voi,P,o);if(b)r.push(solide(b.g));const a=VR.voitures(env.voi,P,o);if(a){a.visible=!!R?.autos;r.push(a)}return r};
+ await pause();for(const g of garer(env0,enTout,pose0)){TR.eclairer(g);sc.add(g)}
  await pause();if(mer)sc.add(Mer3D.poser(mer,P));
  if(!env0.souterrain.vide){TR.eclairer(env0.souterrain.g);sc.add(env0.souterrain.g);if(env0.souterrain.obstacles)decor.ajouter(env0.souterrain.obstacles)}
  sc.add(solide(TR.buts(env0.sport,P)));const ruesL=RT.filter(carross),lampes=TR.eclairage(sc,P,lg),allumer=lampes.ajouter;lampes.ajouter=(c,l,r)=>{allumer(c,l,r);decor.poteaux(l.filter(e=>e.pied).map(e=>[e.pied[0]-cxm,e.pied[1]-cym,.14]))};lampes.ajouter('0',TR.lampadaires(ruesL,lg,B,(u,v)=>!enB(u,v)&&!env0.souterrain.lampeGenee(u,v),L),ruesL);lampes.centrer(cxm,cym);
@@ -301,7 +309,7 @@ float vitreF=smoothstep(.25,.45,metalnessFactor);${nuit}`)};return q};
  // Bâtiment touché : première entrée du rayon dans un volume. Les prismes ont la hauteur de la BD TOPO
  const viserB=e=>{const r=vers(e),o=r.origin,d=r.direction,l=[];for(const b of ville?ville.batis():B){const t=coupe({x:(b.x0+b.x1)/2,y:(b.y0+b.y1)/2,r:0,w:b.x1-b.x0,d:b.y1-b.y0,h:b.h},o,d,.3);if(t!==null||o.x+cxm>b.x0&&o.x+cxm<b.x1&&o.z+cym>b.y0&&o.z+cym<b.y1)l.push([t||0,b])}l.sort((p,q)=>p[0]-q[0]);let best=null;for(const[t0,b]of l.slice(0,60)){if(best&&t0>best.t)break;for(let t=t0;t<t0+250;t+=.5){const h=o.y+d.y*t,px=o.x+d.x*t+cxm,py=o.z+d.z*t+cym;if(h<0||best&&t>best.t)break;if(h<=b.h+.5&&x.inside([px,py],b.p[0])){best={b,x:px,y:py,t};break}}}return best};
  const textes=Reperes3D.creer({sc,cam,P,ecran,viser:viserB,nomsRues:x.nomsRues,reperes:x.reperes,memoire:x.memoire,garder:x.garder});textes.ajouter('0',{...env0,r:RT},B);
- R={rn,sc,cam,foule,textes,marques:()=>textes.maj(R,S.noms!==false),feuiller:()=>sc.traverse(o=>{if(o.userData.feuilles)o.visible=R.ete}),lumiere,maj,viser,sol2,ecran,cadre,taille,get poignees(){return poignees},cam0:cam,cx:cxm,cy:cym,mer:!!mer||env0.e.length>0,alt:(u,w)=>alt(u+cxm,w+cym),eclaire:()=>{for(const l of spots)l.intensity=(R.nn||0)*2.6},env:()=>env?.dispose(),pm,om:[0,0],c0:[0,0],redessine:()=>vue(),occupe:()=>false,h:14.5,ete:!!x.ete,maree:0,niv:0,souterrain:env0.souterrain,mode:'orbite',th:.42,ph:.98,r:Math.max(aw,ad*1.4)*.92,c:new X.Vector3(0,3,0),z0:[0,0],max:Math.max(aw,ad),p:new X.Vector3(0,1.68,0),ya:0,pi:0,enB:(px,pz)=>enB(px+cxm,pz+cym)||!!ville?.dedans(px+cxm,pz+cym)};
+ R={rn,sc,cam,foule,textes,marques:()=>textes.maj(R,S.noms!==false),feuiller:()=>sc.traverse(o=>{if(o.userData.feuilles)o.visible=R.ete}),autos:false,garees:()=>{R.autos=!R.autos;sc.traverse(o=>{if(o.userData.voitures)o.visible=R.autos});rn.shadowMap.needsUpdate=true;return R.autos},lumiere,maj,viser,sol2,ecran,cadre,taille,get poignees(){return poignees},cam0:cam,cx:cxm,cy:cym,mer:!!mer||env0.e.length>0,alt:(u,w)=>alt(u+cxm,w+cym),eclaire:()=>{for(const l of spots)l.intensity=(R.nn||0)*2.6},env:()=>env?.dispose(),pm,om:[0,0],c0:[0,0],redessine:()=>vue(),occupe:()=>false,h:14.5,ete:!!x.ete,maree:0,niv:0,souterrain:env0.souterrain,mode:'orbite',th:.42,ph:.98,r:Math.max(aw,ad*1.4)*.92,c:new X.Vector3(0,3,0),z0:[0,0],max:Math.max(aw,ad),p:new X.Vector3(0,1.68,0),ya:0,pi:0,enB:(px,pz)=>enB(px+cxm,pz+cym)||!!ville?.dedans(px+cxm,pz+cym)};
  if(mer)Mer3D.regler(mer,R.maree,sc);
  // Marée, de 0 (basse mer) à 1 (haute). pose : le curseur est relâché, bateaux et public reprennent leur place
  R.flot=flot;R.cote=!!mer?.zone(L);R.mareer=(m,pose)=>{if(!mer)return;R.maree=m;Mer3D.regler(mer,m,sc);if(pose){cleF=cleV=cleS='';maj();if(R.mode==='pied'&&heurte(R.p.x,R.p.z))placer(R.p.x,R.p.z)}vue()};
@@ -311,7 +319,7 @@ float vitreF=smoothstep(.25,.45,metalnessFactor);${nuit}`)};return q};
   heurte=R.heurte=(u,w)=>{const t=sst(u,w);if(!t.vide&&t.bloque(u+cxm,w+cym,R.niv))return true;if(!t.vide&&t.perche(u+cxm,w+cym,R.niv))return R.enB(u,w)||TOUR.some(([a,b])=>R.enB(u+a,w+b));return R.niv>-1.5&&heurteSol(u,w)},heurteSol=(u,w)=>!!mer?.profond(u+cxm,w+cym,R.maree)||decor.touche(u,w,.3)||poses.touche(u,w,.3)||R.enB(u,w)||TOUR.some(([a,b])=>R.enB(u+a,w+b)),
   // Point libre le plus proche, pour ne pas commencer dans un mur ou sous un objet qu'on vient de poser
   libre=(u,w)=>{for(let d=0;d<90;d+=d<4?.25:1)for(let k=0;k<(d?20:1);k++){const a=u+Math.cos(k*.31416)*d,b=w+Math.sin(k*.31416)*d;if(!heurte(a,b))return[a,b]}return[u,w]},placer=(u,w)=>{const t=sst(u,w);R.niv=t.vide?0:t.depart(u+cxm,w+cym);const[a,b]=libre(u,w);R.p.set(a,1.68,b);niveler()},niveler=()=>{const t=sst(R.p.x,R.p.z);R.niv=t.vide?0:t.niveau(R.p.x+cxm,R.p.z+cym,R.niv)};
- ville=Ville3D.creer({sc,P,x,Z0,B,nset,box,E,rel,Gb:x.buissons.filter(t=>!env0.souterrain.ouvert(t[0],t[1])),Ga:G.a.filter(t=>!dans(t,25)&&!env0.souterrain.ouvert(t[0],t[1])),cxm,cym,R,rn,cam,sz,textes,lampes,ombrer,outils:{sol,toiture,habiller,lointains,planter,buissonner,plan,cv,carross,lg,solide,oublier:decor.oublier}});R.ville=ville;
+ ville=Ville3D.creer({sc,P,x,Z0,B,nset,box,E,rel,Gb:x.buissons.filter(t=>!env0.souterrain.ouvert(t[0],t[1])),Ga:G.a.filter(t=>!dans(t,25)&&!env0.souterrain.ouvert(t[0],t[1])),cxm,cym,R,rn,cam,sz,textes,lampes,ombrer,outils:{sol,toiture,habiller,lointains,planter,buissonner,plan,cv,carross,lg,solide,garer,traversees,oublier:decor.oublier}});R.ville=ville;
  {const v=S.items.find(i=>i.t==='voie'&&i.p.some(p=>p[0]>a[0]&&p[0]<a[2]&&p[1]>a[1]&&p[1]<a[3]));const l=v?x.along(v.p,2).filter(p=>p[0]>a[0]+4&&p[0]<a[2]-4&&p[1]>a[1]&&p[1]<a[3]):[];if(l.length>3){const p=l[2],q=l[Math.min(l.length-1,14)];R.p.set(p[0]-cxm,1.68,p[1]-cym);R.ya=Math.atan2(q[0]-p[0],q[1]-p[1])}placer(R.p.x,R.p.z)}
  // Changer de vue garde l'endroit où l'on est ; recentrer ramène à la zone de départ
  const p0=R.p.clone();

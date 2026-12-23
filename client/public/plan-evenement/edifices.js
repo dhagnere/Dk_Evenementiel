@@ -56,12 +56,16 @@ window.Edifices = (() => {
     { k: 'leughenaer', x: 656317.2, y: 7105113.7, ry: 0, r: [-3, 3, -3, 3], s: 48, h: 30 },
     { k: 'saint-eloi', x: 656146.2, y: 7104612.2, ry: 1.4759, r: [-4, 4, -4, 4], s: 174, h: 64 },
     { k: 'bateau-feu', x: 656474.7, y: 7104742.95, ry: -0.0642, r: [-34, 34, -62, 3], s: 2999, h: 24 },
+    { k: 'soeurs', x: 656276, y: 7104695.75, ry: -0.0555, r: [-5, 5, -40, -22], s: 1228, h: 8.7 },
+    { k: 'bib', x: 656518.55, y: 7104676.55, ry: 3.0313, r: [-18, 28, -53, 3], s: 1719, h: 13 },
+    { k: 'college', x: 656407.3, y: 7104637.3, ry: 3.087, r: [-10, 20, -20, -5], s: 983, h: 22 },
+    { k: 'lamartine', x: 656380.2, y: 7104652.9, ry: 1.5172, r: [0, 42, -17, 3], s: 450, h: 17 },
   ];
   /** Noms à afficher, absents de la BD TOPO ou mal écrits : nom, nature, Lambert 93. */
   const NOMS = [
     ['Hôtel de ville de Dunkerque', 'Mairie et beffroi, 1901', 656186, 7104836], ['Communauté urbaine de Dunkerque', 'Siège, rue du Pertuis de la Marine', 655836.6, 7104670],
     ['Tour du Reuze', 'Tour, 1974', 656270, 7104906], ['Halle aux sucres', 'Learning center, Môle 1', 655445, 7104848], ['Patinoire Michel-Raffoux', 'Deux pistes, 2019', 655376, 7104761], ['Kursaal', 'Palais des congrès et des expositions', 657030.6, 7106108.5],
-    ['Statue de Jean Bart', 'David d’Angers, 1845', 656238.7, 7104507.5], ['Théâtre Le Bateau Feu', 'Scène nationale', 656486.4, 7104791.6], ['LAAC', 'Lieu d’art et action contemporaine', 656602.9, 7105768.5],
+    ['Statue de Jean Bart', 'David d’Angers, 1845', 656238.7, 7104507.5], ['Théâtre Le Bateau Feu', 'Scène nationale', 656486.4, 7104791.6], ['Halles des Sœurs Blanches', 'Halles alimentaires, 2025', 656278, 7104727], ['Bibliothèque B!B', 'Ancien musée des Beaux-Arts, 1973 et 2019', 656516, 7104651], ['Ancien collège Lamartine', 'École puis collège, 1914', 656407, 7104631], ['Bâtiment Lamartine', 'Université du Littoral, 1993', 656374, 7104676], ['LAAC', 'Lieu d’art et action contemporaine', 656602.9, 7105768.5],
     ['Beffroi de Saint-Éloi', 'Beffroi et office de tourisme', 656145.9, 7104612.4], ['Plage de Malo-les-Bains', 'Plage', 657120, 7106190], ['Digue de Mer', 'Promenade', 657260, 7106190], ['Grand Hôtel de Malo', 'Radisson Blu, 2022', 656591, 7106031], ['Hôtel Le Merveilleux', '77, digue de Mer', 657763, 7106292],
   ];
   /** Teinte des murs de côté, pour chacun des styles de façade de la digue. */
@@ -85,7 +89,7 @@ window.Edifices = (() => {
         la[0].h = l.h;
       }
       for (const [n, k, X, Y] of NOMS) {
-        const x = px(X), y = py(Y), d = noms.find((o) => o.n === n || (Math.hypot(o.x - x, o.y - y) < 45 && /Beffroi de l'Hôtel|^Statue|Art Contemporain|B[âa]teau Feu|Siège de la Comm|Beffroi de Saint|Halle aux|^Kursaal/i.test(o.n)));
+        const x = px(X), y = py(Y), d = noms.find((o) => o.n === n || (Math.hypot(o.x - x, o.y - y) < 45 && /Beffroi de l'Hôtel|^Statue|Art Contemporain|B[âa]teau Feu|Siège de la Comm|Beffroi de Saint|Halle aux|^Kursaal|Biblioth[èe]que Municipale/i.test(o.n)));
         if (d) d.n = n; else if (env.noms) noms.push({ n, k, d: '', i: 3, x, y, p: null });
       }
       // Monuments dont la BD TOPO ne donne que le point
