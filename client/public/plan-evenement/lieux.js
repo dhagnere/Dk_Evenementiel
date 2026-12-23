@@ -115,6 +115,8 @@ window.LieuxIGN = (() => {
       b.x1 = Math.max(...x);
       b.y0 = Math.min(...y);
       b.y1 = Math.max(...y);
+      // Un édicule de quelques mètres carrés n'a pas trois étages : l'IGN lui a donné la hauteur de l'arbre qui le couvre
+      if (!b.n && b.h > 4 && Math.abs(b.p[0].reduce((s, p, i) => { const q = b.p[0][(i + 1) % b.p[0].length]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2 < 14) { b.h = 2.8; b.bas = 1; }
     }
     return l;
   };
@@ -373,7 +375,7 @@ window.LieuxIGN = (() => {
       const file = [], fait = new Uint8Array(n);
       l.forEach((b, q) => {
         const V = val[q];
-        if (V.length < 6 || V.length < taille[q] * 0.15) return; // trop petit, ou construit après le relevé
+        if (b.bas || V.length < 6 || V.length < taille[q] * 0.15) return; // trop petit, ou construit après le relevé
         const o = Float32Array.from(V).sort(), g = (p) => o[Math.floor((o.length - 1) * p)], plat = g(0.9) - g(0.1) < 1.2, max = g(0.95) + (b.n || b.tour || b.g === 'eglise' || b.g === 'chapelle' || b.g === 'beffroi' ? 60 : 3);
         place[q].forEach((k, i) => { haut[k] = plat ? g(0.5) : Math.min(max, V[i]); fait[k] = 1; file.push(k); });
       });

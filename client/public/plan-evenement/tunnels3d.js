@@ -130,7 +130,8 @@ window.Tunnels3D = (() => {
       const m = pt(L / 2, 0), R = L / 2 + 4;
       return { b: [m[0] - R, m[1] - R, m[0] + R, m[1] + R], K: { niveau: (x, y) => { const u = (x - t.a[0]) * U[0] + (y - t.a[1]) * U[1], v = (x - t.a[0]) * V[0] + (y - t.a[1]) * V[1]; return u >= 0 && u < L + prof - 0.6 && Math.abs(v) < e ? niveau(u) : null; } } };
     };
-    const acces = (env.descentes || []).filter((t) => garde(...t.a)).map(descendre);
+    // Une rampe à cheval sur deux quartiers se dessine des deux côtés : chacun ouvre sa part du sol
+    const acces = (env.descentes || []).map(descendre);
 
     // ————— Rues couvertes —————
     for (const d of env.dalles || []) {
@@ -211,7 +212,7 @@ window.Tunnels3D = (() => {
     };
     for (const [k, rs] of sous) for (const r of rs) {
       const p = cle(r.p[0]) === k ? r.p[0] : r.p[r.p.length - 1], dehors = (jour.get(k) || []).filter((o) => fer(o) === fer(r) && o.p.length > 1);
-      if (!dehors.length || !garde(...p)) continue;
+      if (!dehors.length || !(r.plonge || garde(...p))) continue;
       const bas = filer(sous, k, r, 400, false), autre = (jour.get(bas.k) || []).length > 0;
       // Parmi les voies au jour, la rampe est celle qui prolonge le tunnel
       const d0 = [bas.l[1][0] - bas.l[0][0], bas.l[1][1] - bas.l[0][1]], cap = (o) => { const q = cle(o.p[0]) === k ? o.p : [...o.p].reverse(); return -((q[1][0] - q[0][0]) * d0[0] + (q[1][1] - q[0][1]) * d0[1]) / (Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) * Math.hypot(...d0) || 1); };
