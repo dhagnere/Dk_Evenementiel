@@ -10,14 +10,13 @@ const PAS_LON = 0.02;
 const PAS_LAT = 0.01;
 const PEREMPTION_MS = 120 * 24 * 3600 * 1000;
 const AGENT = 'DkEvenementiel/1.0 (Ville de Dunkerque, usage interne ; +https://github.com/dhagnere/Dk_Evenementiel)';
-/** Serveurs publics d'Overpass, essayés dans cet ordre. */
-const SERVEURS = [
-  'https://lz4.overpass-api.de/api/interpreter',
-  'https://z.overpass-api.de/api/interpreter',
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter',
-];
+/**
+ * Serveur public d'Overpass, tenu par des bénévoles. Ses règles : une application identifiée, peu de requêtes, et un arrêt d'au
+ * moins trente secondes quand il se dit saturé (429, 502, 504). S'il refuse l'application (403, 406), on n'insiste pas de la journée.
+ */
+const SERVEUR = 'https://overpass-api.de/api/interpreter';
+let pauseJusqua = 0;
+let raisonPause = '';
 /** Dunkerque, Malo-les-Bains, Rosendaël, Saint-Pol-sur-Mer et Petite-Synthe : relevés d'avance. */
 const AGGLOMERATION = { i0: 114, i1: 122, j0: 5100, j1: 5106 };
 
@@ -105,25 +104,31 @@ async function interroger(i: number, j: number): Promise<Tuile> {
   const lon = i * PAS_LON;
   const lat = j * PAS_LAT;
   const corps = new URLSearchParams({ data: requeteDe([lat, lon, lat + PAS_LAT, lon + PAS_LON]) });
-  let erreur = 'aucun serveur';
-  for (const url of SERVEURS) {
-    try {
-      const res = await fetch(url, { method: 'POST', body: corps, headers: { 'User-Agent': AGENT, Accept: 'application/json' }, signal: AbortSignal.timeout(40_000) });
-      const texte = await res.text();
-      // Un serveur saturé répond parfois 200 avec une page d'erreur, ou un relevé interrompu signalé par « remark »
-      if (!res.ok || texte[0] !== '{') throw new Error(`réponse ${res.status}`);
-      const lu = JSON.parse(texte) as { elements?: Element[]; remark?: string };
-      if (!Array.isArray(lu.elements) || lu.remark) throw new Error(lu.remark ?? 'réponse incomplète');
-      return alleger(lu.elements, lon, lat);
-    } catch (e) {
-      erreur = `${new URL(url).host} : ${e instanceof Error ? e.message : e}`;
-    }
+  if (Date.now() < pauseJusqua) throw new Error(raisonPause);
+  const arreter = (ms: number, raison: string) => {
+    pauseJusqua = Date.now() + ms;
+    raisonPause = raison;
+    return new Error(raison);
+  };
+  let res: Response;
+  try {
+    res = await fetch(SERVEUR, { method: 'POST', body: corps, headers: { 'User-Agent': AGENT, Accept: 'application/json' }, signal: AbortSignal.timeout(60_000) });
+  } catch (e) {
+    const cause = e instanceof Error ? (e.cause instanceof Error ? e.cause.message : e.message) : String(e);
+    throw arreter(60_000, `Overpass injoignable (${cause})`);
   }
-  throw new Error(`Overpass ne répond pas (${erreur})`);
+  if (res.status === 403 || res.status === 406) throw arreter(24 * 3600_000, `Overpass refuse la demande (${res.status})`);
+  if (!res.ok) throw arreter(60_000, `Overpass est saturé (${res.status})`);
+  const texte = await res.text();
+  // Un serveur en panne répond parfois 200 avec une page d'erreur, ou un relevé interrompu signalé par « remark »
+  if (texte[0] !== '{') throw arreter(60_000, 'Overpass est en panne');
+  const lu = JSON.parse(texte) as { elements?: Element[]; remark?: string };
+  if (!Array.isArray(lu.elements) || lu.remark) throw arreter(60_000, `Overpass a interrompu le relevé (${lu.remark ?? 'réponse incomplète'})`);
+  return alleger(lu.elements, lon, lat);
 }
 
 const attendre = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
-/** Un seul relevé à la fois, espacés d'une seconde : ces serveurs sont tenus par des bénévoles. */
+/** Un seul relevé à la fois, espacés de quatre secondes. */
 let file: Promise<unknown> = Promise.resolve();
 const enCours = new Map<string, Promise<Tuile>>();
 function relever(i: number, j: number): Promise<Tuile> {
@@ -135,7 +140,7 @@ function relever(i: number, j: number): Promise<Tuile> {
     await executer('INSERT INTO voirie_tuiles (cle, donnees) VALUES ($1, $2) ON CONFLICT (cle) DO UPDATE SET donnees = EXCLUDED.donnees, releve_le = now()', [cle, JSON.stringify(t)]);
     return t;
   });
-  file = p.catch(() => undefined).then(() => attendre(1000));
+  file = p.catch(() => undefined).then(() => attendre(4000));
   enCours.set(cle, p);
   p.catch(() => undefined).finally(() => enCours.delete(cle));
   return p;
@@ -154,18 +159,12 @@ export function preparerVoirie(): void {
   if (!config.isProduction) return;
   setTimeout(() => {
     void (async () => {
-      let echecs = 0;
       for (let j = AGGLOMERATION.j0; j <= AGGLOMERATION.j1; j++) {
         for (let i = AGGLOMERATION.i0; i <= AGGLOMERATION.i1; i++) {
-          try {
-            if (await requeteUne('SELECT cle FROM voirie_tuiles WHERE cle = $1', [`${i}_${j}`])) continue;
-            await relever(i, j);
-          } catch (e) {
-            console.warn('[voirie]', e instanceof Error ? e.message : e);
-            if (++echecs >= 4) return; // serveurs indisponibles : le reste viendra à la demande
-          }
+          if (await requeteUne('SELECT cle FROM voirie_tuiles WHERE cle = $1', [`${i}_${j}`])) continue;
+          await relever(i, j);
         }
       }
-    })();
+    })().catch((e) => console.warn('[voirie] relevé de l’agglomération suspendu :', e instanceof Error ? e.message : e)); // le reste viendra à la demande
   }, 20_000);
 }

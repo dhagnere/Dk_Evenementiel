@@ -20,7 +20,7 @@ voirieRouter.get('/tuiles/:cle', (req, res) => {
     (t) => res.setHeader('Cache-Control', 'private, max-age=86400').json(t),
     (e) => {
       console.warn('[voirie]', e instanceof Error ? e.message : e);
-      res.status(503).json({ ok: false, message: 'Le relevé de voirie ne répond pas pour le moment' });
+      res.status(503).json({ ok: false, message: e instanceof Error ? e.message : 'Le relevé de voirie ne répond pas pour le moment' });
     }
   );
 });
