@@ -76,7 +76,15 @@ window.Edifices = (() => {
     { k: 'pole-marine', x: 655775, y: 7104380, ry: -0.3886, r: [-60, 10, -50, 10], s: 11278, h: 14 },
   ];
   /** Ouvrages dessinés à part et posés en un point : modèle, Lambert 93, orientation. */
-  const OUVRAGES = [['passerelle', 656279, 7105991, 0], ['portail-malo', 657253.3, 7105827.3, 2.746], ['camping-licorne', 659240, 7106440, 0]];
+  const OUVRAGES = [['pont-rosendael', 656890, 7104492, 0], ['pont-carnot', 656858, 7105216, 0], ['pont-furnes', 656555, 7103948, 0], ['pont-ghesquiere', 654097, 7103347, 0], ['pont-mole2', 655560, 7105474, 0], ['pont-trystram', 655472, 7105779, 0], ['pont-samaritaine', 655362, 7104545, 0], ['pont-universite', 655655, 7104720, 0], ['pont-pertuis', 655760, 7104708, 0], ['pont-texel', 656130, 7105348, 0], ['pont-bains', 656775, 7105662, 0],
+    ['passerelle', 656279, 7105991, 0], ['portail-malo', 657253.3, 7105827.3, 2.746], ['camping-licorne', 659240, 7106440, 0]];
+  /** Garde-corps des ponts vus sur photo : Lambert 93, rayon, couleur ; 0 quand monuments3d-ponts.js dessine les poutres et les garde-corps. */
+  const PONTS = [
+    [656890, 7104492, 24, 0], [656866, 7105216, 26, 0], [656556, 7103949, 14, 0], [654095, 7103352, 14, 0], [655572, 7105478, 20, 0], [655467, 7105779, 14, 0], [655366, 7104540, 17, 0],
+    [655440, 7103776, 32, '#1f5a4d'], [655290, 7103792, 34, '#1f5a4d'], [655870, 7103917, 14, '#20403a'], [655806, 7103974, 22, '#b9bcb8'], [656228, 7103958, 10, '#b4b8b2'], [656187, 7103968, 10, '#b4b8b2'],
+    [656974, 7104779, 34, '#9aa0a0'], [658263, 7104541, 20, '#1f4a44'], [656234, 7103364, 22, '#a8352c'], [656782, 7105650, 46, '#8e9aa3'], [657719, 7104015, 12, '#d8ab2a'], [655634, 7104708, 16, '#23272b'], [655772, 7104694, 14, '#23272b'],
+    [657996, 7104434, 12, '#8d8f8c'], [656606, 7105885, 42, '#8e9aa3'], [656124, 7105341, 34, '#a9b0b2'], [656974, 7103552, 10, '#8d8f8c'],
+  ];
   /** Sols que la photo rend mal : contour en Lambert 93, matière, et part de la photo ou d'herbe mêlée dessus. */
   const SOLS = [{ m: 'sable', photo: 0.5, p: [[660560, 7107250], [660800, 7107350], [661050, 7107470], [661200, 7107560], [661420, 7107625], [661420, 7107330], [661000, 7107180], [660640, 7107120]] },
     { m: 'sable', dessus: 1, p: Array.from({ length: 28 }, (_, i) => [655929.3 + 12.5 * Math.cos((i * Math.PI) / 14), 7104380.9 + 12.5 * Math.sin((i * Math.PI) / 14)]) }]; // rond du kiosque de la Marine
@@ -120,6 +128,7 @@ window.Edifices = (() => {
       env.sols = SOLS.map((o) => ({ ...o, p: o.p.map(([X, Y]) => [px(X), py(Y)]) }));
       for (const z of zones) if (z.k === 'Camping' && z.p?.[0]) env.sols.push({ m: 'sable', herbe: 0.42, p: z.p[0] });
       for (const z of zones) if (z.k === 'Espace public' && /parc|jardin/i.test(z.n || '') && z.p?.[0]) env.sols.push({ m: 'pelouse', photo: 0.22, p: z.p[0] });
+      for (const o of env.ponts || []) if (o.t !== 'Voie ferrée') { const a = o.p[0], b = o.p[o.p.length - 1], x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, k = PONTS.find((q) => Math.hypot(x - px(q[0]), y - py(q[1])) < q[2]); if (k) o.gc = k[3]; }
       // La passerelle du Grand Large remplace le pont type tiré de la carte
       if (env.ponts) env.ponts = env.ponts.filter((o) => !o.p.some((p) => Math.hypot(p[0] - px(656316.3), p[1] - py(7105995.2)) < 6 || Math.hypot(p[0] - px(656169.2), p[1] - py(7105986.5)) < 6));
       // Digue de Malo : chaque maison ou commerce tourné vers la mer reçoit un style balnéaire (villa() de monuments3d.js), et ses autres murs la même teinte

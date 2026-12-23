@@ -90,6 +90,20 @@ window.Tunnels = (() => {
     tremies: [{ u0: -19, u1: 0.8, v0: 1, v1: 5.7, fond: 1.45 }, { u0: 67, u1: 47.5, v0: 1, v1: 5.7, fond: 1.45, p: true }],
   }];
   /**
+   * Accès de parkings souterrains, relevés sur la photo aérienne : pied et tête en Lambert 93 (de la rue vers la porte), largeur, profondeur.
+   * marches : escalier pour piétons ; p : panneau de parking. La longueur et la largeur sont relevées, la profondeur est supposée.
+   */
+  const DESCENTES = [
+    { a: [656262.2, 7104485.6], b: [656262.2, 7104506], l: 4.4, fond: 2.75, p: 1 }, // place Jean-Bart, depuis la rue du Président-Poincaré
+    { a: [656194.4, 7104529.3], b: [656199.2, 7104529.3], l: 4.2, fond: 2.7, marches: 1 }, // place Jean-Bart, escalier devant Saint-Éloi
+    { a: [656366.6, 7104640.6], b: [656366.6, 7104625.7], l: 4.8, fond: 2.5, p: 1 }, // rue du Château
+    { a: [655564.3, 7104413.6], b: [655577.2, 7104424.7], l: 5.4, fond: 2.6, p: 1 }, // parvis de l'université
+    { a: [656998.5, 7105986], b: [656996.4, 7105999.8], l: 4.4, fond: 2.4, p: 1 }, // casino
+  ];
+  /** Accès de parkings de la zone Z, dans le repère de la carte. */
+  const descentes = (x0, y1, Z) => DESCENTES.map((d) => ({ ...d, a: [d.a[0] - x0, y1 - d.a[1]], b: [d.b[0] - x0, y1 - d.b[1]] })).filter((d) => d.a[0] > Z[0] - 30 && d.a[0] < Z[2] + 30 && d.a[1] > Z[1] - 30 && d.a[1] < Z[3] + 30);
+
+  /**
    * Pose les dalles connues, avec leur contour net et leurs accès, que le relief les ait montrées ou non : au bord d'un quartier, ou
    * quand l'IGN tarde à répondre, il ne les montre pas. x0, y1 : coin nord-ouest de la carte en Lambert 93 ; Z : zone relevée.
    */
@@ -125,5 +139,5 @@ window.Tunnels = (() => {
   };
   /** Vrai si la passerelle touche la zone Z. */
   const passerelleDans = (x0, y1, Z) => 656465 - x0 > Z[0] && 656160 - x0 < Z[2] && y1 - 7105968 > Z[1] && y1 - 7106038 < Z[3];
-  return { couvertures, amenager, PASSERELLE, surPasserelle, passerelleDans };
+  return { couvertures, amenager, descentes, PASSERELLE, surPasserelle, passerelleDans };
 })();

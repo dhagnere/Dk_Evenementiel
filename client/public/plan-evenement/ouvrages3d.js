@@ -4,7 +4,7 @@ window.Ouvrages3D = (() => {
   /** Niveau de l'eau sous les quais, en mètres : l'IGN ne donne pas la hauteur du quai, elle est supposée. */
   const EAU = Littoral.EAU, FOND = -2.6;
   const teinte = (h) => { const c = O.lin(h); return [c.r, c.g, c.b]; };
-  const PIERRE = teinte('#a9a294'), BORD = teinte('#c9c3b5'), TERRE = teinte('#6b6a45'), BETON = teinte('#a5a39c'), SOMBRE = teinte('#6e6c67'), ACIER = teinte('#7d8a91'), HERBE = teinte('#66753f');
+  const LIGNE = teinte('#e4e2da'), PIERRE = teinte('#a9a294'), BORD = teinte('#c9c3b5'), TERRE = teinte('#6b6a45'), BETON = teinte('#a5a39c'), SOMBRE = teinte('#6e6c67'), ACIER = teinte('#7d8a91'), HERBE = teinte('#66753f');
 
   /** Accumulateur de quadrilatères colorés, réunis en un seul maillage. */
   class Faces {
@@ -122,15 +122,23 @@ window.Ouvrages3D = (() => {
    * Ponts. Au-dessus de l'eau, le tablier reste au niveau des quais. Au-dessus d'une rue ou d'une voie ferrée, il monte
    * à la hauteur nécessaire et des rampes prolongent les voies raccordées : le terrain, lui, est dessiné plat.
    */
+  const HAUT = 5.2;
   const ponts = (env, vu, F, C, P, largeur) => {
-    const cle = (p) => `${Math.round(p[0])},${Math.round(p[1])}`, seg = env.ponts.map((r) => ({ r, l: suivre(r.p, 3), a: cle(r.p[0]), b: cle(r.p[r.p.length - 1]) }));
+    env.releves = []; // tabliers et rampes au-dessus du sol, pour le promeneur
+    const cle = (p) => `${Math.round(p[0])},${Math.round(p[1])}`, seg = env.ponts.map((r) => ({ r, l: suivre(r.p, r.gc ? 1.5 : 3), a: cle(r.p[0]), b: cle(r.p[r.p.length - 1]) }));
     const par = new Map(), ajoute = (m, k, v) => (m.has(k) ? m.get(k).push(v) : m.set(k, [v]));
     for (const s of seg) { ajoute(par, s.a, s); ajoute(par, s.b, s); }
     const voies = new Map();
     for (const r of [...env.r, ...env.fer.map((f) => ({ ...f, t: 'Voie ferrée', l: 0 }))]) { ajoute(voies, cle(r.p[0]), r); ajoute(voies, cle(r.p[r.p.length - 1]), r); }
     const larg = (r) => (r.t === 'Voie ferrée' ? 4.4 : /^(Sentier|Escalier|Piste|Chemin)/.test(r.t) ? 2.6 : largeur(r) + 1.4);
     /** Tablier : dessus, rives, dessous ; hauteur h(s) le long du tracé. */
+    const pres = (l, x, y) => { let d = 1e9; for (let i = 1; i < l.length; i++) { const p = l[i - 1], q = l[i], u = q.x - p.x, v = q.y - p.y, t = borne(((x - p.x) * u + (y - p.y) * v) / (u * u + v * v || 1), 0, 1), k = Math.hypot(x - p.x - u * t, y - p.y - v * t); if (k < d) d = k; } return d; }, borne = (v, a, b) => Math.max(a, Math.min(b, v));
+    /** Vrai si un autre tablier, à la même hauteur, continue de ce côté : ni bordure ni garde-corps entre deux chaussées. */
+    const suivi = (r, x, y, h) => seg.some((s) => s.r !== r && Math.abs((s.haut || 0) - h) < 0.05 && s.r.t !== 'Voie ferrée' && x > s.b[0] && x < s.b[2] && y > s.b[1] && y < s.b[3] && pres(s.l, x, y) < larg(s.r) / 2 - 0.05);
+    for (const s of seg) { const X0 = s.l.map((p) => p.x), Y0 = s.l.map((p) => p.y), m = larg(s.r); s.b = [Math.min(...X0) - m, Math.min(...Y0) - m, Math.max(...X0) + m, Math.max(...Y0) + m]; }
     const ruban = (r, l, h, talus) => {
+      const GC = r.gc ? teinte(r.gc) : ACIER, nu = r.gc === 0, marque = r.t !== 'Voie ferrée' && (r.l || 0) >= 5 && r.d;
+      if (l.some((p) => h(p.s) > 1)) { const m = larg(r) / 2; env.releves.push({ l: l.map((p) => ({ x: p.x, y: p.y, h: h(p.s) })), e: m, plein: !!talus, b: [Math.min(...l.map((p) => p.x)) - m, Math.min(...l.map((p) => p.y)) - m, Math.max(...l.map((p) => p.x)) + m, Math.max(...l.map((p) => p.y)) + m] }); }
       const e = larg(r) / 2, rail = r.t === 'Voie ferrée', route = !rail && !/^(Sentier|Escalier|Piste|Chemin)/.test(r.t), T = 0.65;
       for (let i = 1; i < l.length; i++) {
         const p = l[i - 1], q = l[i], hp = h(p.s), hq = h(q.s), at = (o, z, y) => P(o.x - o.v * z, o.y + o.u * z, y);
@@ -138,19 +146,23 @@ window.Ouvrages3D = (() => {
         const uv = (o, z) => [(o.x - o.v * z) / 12, (o.y + o.u * z) / 12];
         (rail ? F : C).q(at(p, -e, hp), at(q, -e, hq), at(q, e, hq), at(p, e, hp), rail ? SOMBRE : [1, 1, 1], [uv(p, -e), uv(q, -e), uv(q, e), uv(p, e)]);
         if (rail) for (const z of [-0.72, 0.72]) F.barre(at(p, z, hp + 0.08), at(q, z, hq + 0.08), 0.06, ACIER);
+        if (marque && Math.floor(p.s / 3) % 2) F.q(at(p, -0.07, hp + 0.02), at(q, -0.07, hq + 0.02), at(q, 0.07, hq + 0.02), at(p, 0.07, hp + 0.02), LIGNE);
         for (const z of [-1, 1]) {
+          if (!talus && suivi(r, (p.x + q.x) / 2 - q.v * z * (e + 0.5), (p.y + q.y) / 2 + q.u * z * (e + 0.5), hp)) continue;
           if (talus) { F.q(at(p, z * e, hp), at(q, z * e, hq), at(q, z * (e + hq * 1.2), 0), at(p, z * (e + hp * 1.2), 0), HERBE); continue; }
           F.q(at(p, z * e, hp - T), at(q, z * e, hq - T), at(q, z * e, hq + 0.18), at(p, z * e, hp + 0.18), BETON);
           F.q(at(p, z * e, hp + 0.18), at(q, z * e, hq + 0.18), at(q, z * (e - (route ? 1.1 : 0.2)), hq + 0.18), at(p, z * (e - (route ? 1.1 : 0.2)), hp + 0.18), BORD);
           // Garde-corps : lisses et poteaux
-          for (const y of [1.15, 0.72]) F.barre(at(p, z * (e - 0.12), hp + y), at(q, z * (e - 0.12), hq + y), y > 1 ? 0.05 : 0.025, ACIER);
-          F.barre(at(p, z * (e - 0.12), hp + 0.18), at(p, z * (e - 0.12), hp + 1.15), 0.035, ACIER);
+          if (nu) continue; // un modèle à part porte les poutres et les garde-corps (monuments3d-ponts.js)
+          for (const y of r.gc ? [1.2, 0.32] : [1.15, 0.72]) F.barre(at(p, z * (e - 0.12), hp + y), at(q, z * (e - 0.12), hq + y), y > 1 ? 0.05 : 0.025, GC);
+          F.barre(at(p, z * (e - 0.12), hp + 0.18), at(p, z * (e - 0.12), hp + 1.15), r.gc ? 0.045 : 0.035, GC);
+          if (r.gc) for (let k = 1; k < 5; k++) { const o = { x: p.x + ((q.x - p.x) * k) / 5, y: p.y + ((q.y - p.y) * k) / 5, u: q.u, v: q.v }, y = hp + ((hq - hp) * k) / 5; F.barre(at(o, z * (e - 0.12), y + 0.32), at(o, z * (e - 0.12), y + 1.18), 0.014, GC); }
         }
         if (!talus) F.q(at(p, -e, hp - T), at(p, e, hp - T), at(q, e, hq - T), at(q, -e, hq - T), SOMBRE);
         else if (hp > 0.8) for (const z of [-1, 1]) F.barre(at(p, z * (e - 0.12), hp + 0.8), at(q, z * (e - 0.12), Math.max(0.8, hq + 0.8)), 0.06, ACIER);
       }
     };
-    const vus = new Set();
+    const vus = new Set(), groupes = [];
     for (const s0 of seg) {
       if (vus.has(s0)) continue;
       const groupe = [], file = [s0];
@@ -163,7 +175,12 @@ window.Ouvrages3D = (() => {
         else if (vu.voie(p.x, p.y) && p.s > 5 && p.s < s.l[s.l.length - 1].s - 5) dessus++;
         if (s.r.t === 'Voie ferrée') train = true;
       }
-      const haut = mouille / total < 0.2 && dessus > 1 ? 5.4 : 0.24, pente = train ? 0.035 : 0.065;
+      // lieux.js dit d'avance quels ponts sont levés ; à défaut d'altitudes, une rue ou des rails sous le tablier suffisent
+      const haut = groupe.some((s) => s.r.haut) || (env.tunnels === undefined && mouille / total < 0.2 && dessus > 1) ? HAUT : 0.24;
+      for (const s of groupe) s.haut = haut;
+      groupes.push([groupe, haut, train ? 0.035 : 0.065]);
+    }
+    for (const [groupe, haut, pente] of groupes) {
       for (const s of groupe) {
         const long = s.l[s.l.length - 1].s, fin = [s.a, s.b].map((k) => par.get(k).length < 2 && !voies.has(k));
         // Un pont sans voie raccordée à un bout descend de lui-même
@@ -354,5 +371,5 @@ window.Ouvrages3D = (() => {
     if (k.g.children.length) g.add(O.fusion(k.g));
     return g;
   };
-  return { poser, fermer, dans, aire, suivre, Faces, mats, EAU };
+  return { poser, fermer, dans, aire, suivre, Faces, mats, EAU, HAUT };
 })();
