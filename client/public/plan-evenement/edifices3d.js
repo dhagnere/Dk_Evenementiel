@@ -57,14 +57,14 @@ window.Edifices3D = (() => {
     const porte = b.entree && f.e && Math.hypot(c.mx - b.entree.x, c.my - b.entree.y) < 0.2;
     for (const [k, coul, y0, y1] of l) {
       if (y0 >= Math.max(...pr.map((q) => q[1])) - 0.02) break;
-      const h1 = Math.min(y1, 60), baie = k === 'vitre' && !cache && L > 1.6 && y1 < hm - 0.15;
+      const h1 = Math.min(y1, 60), ye = Math.min(y1, hm - 0.45), baie = k === 'vitre' && !cache && L > 1.6 && ye - y0 > 0.6;
       if (k === 'fresque' && !cache && y1 < hm) {
         const C = coul.split(',').map(rgb), n = Math.max(2, Math.round(L / 1.1)), g = Math.round(c.mx * 3 + c.my * 7);
         pan(y0, y1, F.cad, C[0]);
         for (let i = 0; i < n; i++) { const a = (L * i) / n, z = Math.min(L, a + (L / n) * (0.7 + hasard(g + i) * 0.9)), u = y0 + (y1 - y0) * hasard(g + i * 3) * 0.5, v = y0 + (y1 - y0) * (0.55 + hasard(g + i * 5) * 0.45), t = C[Math.floor(hasard(g + i * 11) * C.length)]; F.cad.q(at(a, u, 0.02), at(z, y0 + (v - y0) * hasard(g + i * 13) * 0.6, 0.02), at(z - (z - a) * 0.3 * hasard(g + i), v, 0.02), at(a + (z - a) * 0.25, v, 0.02), t); }
         continue;
       }
-      if (baie) { const t = rgb(coul), n = Math.max(1, Math.round(L / 1.6)); creux(0.1, L - 0.1, y0, y1, -0.12, t); Q(0, 0.1, y0, y1, 0, F.cad, t); Q(L - 0.1, L, y0, y1, 0, F.cad, t); verre(0.1, L - 0.1, y0, y1, -0.12); for (let i = 1; i < n; i++) { const s = 0.1 + ((L - 0.2) * i) / n; V(s - 0.04, s + 0.04, y0, y1, -0.12, -0.02, t); } if (y1 - y0 > 2) for (let y = y0 + 1.5; y < y1 - 0.4; y += 1.5) Q(0.1, L - 0.1, y - 0.03, y + 0.03, -0.06, F.cad, t); continue; }
+      if (baie) { const t = rgb(coul), n = Math.max(1, Math.round(L / 1.6)); creux(0.1, L - 0.1, y0, ye, -0.12, t); Q(0, 0.1, y0, ye, 0, F.cad, t); Q(L - 0.1, L, y0, ye, 0, F.cad, t); verre(0.1, L - 0.1, y0, ye, -0.12); for (let i = 1; i < n; i++) { const s = 0.1 + ((L - 0.2) * i) / n; V(s - 0.04, s + 0.04, y0, ye, -0.12, -0.02, t); } if (ye - y0 > 2) for (let y = y0 + 1.5; y < ye - 0.4; y += 1.5) Q(0.1, L - 0.1, y - 0.03, y + 0.03, -0.06, F.cad, t); if (ye < y1) pan(ye, y1, FA[plein[0]] || F.cad, rgb(plein[1])); continue; }
       const q = /vitre|fresque/.test(k) ? plein : [k, coul], t = rgb(q[1]), Fa = FA[q[0]] || F.cad; plein = q;
       // Le mur, percé de ses fenêtres
       const tr = fe.filter((w) => w[0] >= y0 - 0.02 && w[1] <= h1 + 0.02), au = (a, z) => pan(a, z, Fa, t);
