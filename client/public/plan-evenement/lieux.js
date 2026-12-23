@@ -177,7 +177,9 @@ window.LieuxIGN = (() => {
           if (Math.abs(k) < 1e-6) continue;
           const t = ((C[0] - A[0]) * v[1] - (C[1] - A[1]) * v[0]) / k, s = ((C[0] - A[0]) * u[1] - (C[1] - A[1]) * u[0]) / k;
           if (t < 0 || t > 1 || s < 0 || s > 1) continue;
-          const x = A[0] + u[0] * t, y = A[1] + u[1] * t, zh = A[2] > -90 && B[2] > -90 ? A[2] + (B[2] - A[2]) * t : NaN, zb = C[2] > -90 && E[2] > -90 ? C[2] + (E[2] - C[2]) * s : NaN;
+          const x = A[0] + u[0] * t, y = A[1] + u[1] * t, zh = A[2] > -90 && B[2] > -90 ? A[2] + (B[2] - A[2]) * t : NaN, bouts = [d.p[0][2], d.p[d.p.length - 1][2]].filter((z) => z > -90);
+          let zb = C[2] > -90 && E[2] > -90 ? C[2] + (E[2] - C[2]) * s : NaN;
+          if (zh - zb < 2.5 && bouts.length) zb = Math.min(...bouts); // sous un tablier, l'altitude relevée est parfois celle du pont
           if (Math.min(Math.hypot(x - p[0][0], y - p[0][1]), Math.hypot(x - p[p.length - 1][0], y - p[p.length - 1][1])) < 0.6 || zh - zb < 2.5) continue;
           // Sol des environs : altitude des rues entre 40 et 130 m, connue partout ; à défaut, celle du LiDAR
           const autour = [];

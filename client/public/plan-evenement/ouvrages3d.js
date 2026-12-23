@@ -136,9 +136,14 @@ window.Ouvrages3D = (() => {
     /** Vrai si un autre tablier, à la même hauteur, continue de ce côté : ni bordure ni garde-corps entre deux chaussées. */
     const suivi = (r, x, y, h) => seg.some((s) => s.r !== r && Math.abs((s.haut || 0) - h) < 0.05 && s.r.t !== 'Voie ferrée' && x > s.bb[0] && x < s.bb[2] && y > s.bb[1] && y < s.bb[3] && pres(s.l, x, y) < larg(s.r) / 2 - 0.05);
     for (const s of seg) { const X0 = s.l.map((p) => p.x), Y0 = s.l.map((p) => p.y), m = larg(s.r); s.bb = [Math.min(...X0) - m, Math.min(...Y0) - m, Math.max(...X0) + m, Math.max(...Y0) + m]; }
-    const ruban = (r, l, h, talus) => {
+    /** Vrai si une autre voie levée passe ici à la même hauteur : ni talus ni garde-corps en travers d'un carrefour. */
+    const croise = (r, x, y, h) => env.releves.some((v) => v.r !== r && x > v.b[0] && x < v.b[2] && y > v.b[1] && y < v.b[3] && v.l.some((q, i) => { if (!i) return false; const p = v.l[i - 1], a = q.x - p.x, b = q.y - p.y, t = borne(((x - p.x) * a + (y - p.y) * b) / (a * a + b * b || 1), 0, 1); return Math.hypot(x - p.x - a * t, y - p.y - b * t) < v.e && Math.abs(p.h + (q.h - p.h) * t - h) < 0.7; }));
+    const aTracer = [], ruban = (r, l, h, talus) => {
+      if (l.some((p) => h(p.s) > 0.3)) { const m = larg(r) / 2; env.releves.push({ r, l: l.map((p) => ({ x: p.x, y: p.y, h: h(p.s) })), e: m, plein: !!talus, b: [Math.min(...l.map((p) => p.x)) - m, Math.min(...l.map((p) => p.y)) - m, Math.max(...l.map((p) => p.x)) + m, Math.max(...l.map((p) => p.y)) + m] }); }
+      aTracer.push([r, l, h, talus]);
+    };
+    const tracer = (r, l, h, talus) => {
       const GC = r.gc ? teinte(r.gc) : ACIER, nu = r.gc === 0, marque = r.t !== 'Voie ferrée' && (r.l || 0) >= 5 && r.d;
-      if (l.some((p) => h(p.s) > 1)) { const m = larg(r) / 2; env.releves.push({ l: l.map((p) => ({ x: p.x, y: p.y, h: h(p.s) })), e: m, plein: !!talus, b: [Math.min(...l.map((p) => p.x)) - m, Math.min(...l.map((p) => p.y)) - m, Math.max(...l.map((p) => p.x)) + m, Math.max(...l.map((p) => p.y)) + m] }); }
       const e = larg(r) / 2, rail = r.t === 'Voie ferrée', route = !rail && !/^(Sentier|Escalier|Piste|Chemin)/.test(r.t), T = 0.65;
       for (let i = 1; i < l.length; i++) {
         const p = l[i - 1], q = l[i], hp = h(p.s), hq = h(q.s), at = (o, z, y) => P(o.x - o.v * z, o.y + o.u * z, y);
@@ -149,6 +154,7 @@ window.Ouvrages3D = (() => {
         if (marque && Math.floor(p.s / 3) % 2) F.q(at(p, -0.07, hp + 0.02), at(q, -0.07, hq + 0.02), at(q, 0.07, hq + 0.02), at(p, 0.07, hp + 0.02), LIGNE);
         for (const z of [-1, 1]) {
           if (!talus && suivi(r, (p.x + q.x) / 2 - q.v * z * (e + 0.5), (p.y + q.y) / 2 + q.u * z * (e + 0.5), hp)) continue;
+          if (hp > 0.3 && croise(r, (p.x + q.x) / 2 - q.v * z * (e + 0.1), (p.y + q.y) / 2 + q.u * z * (e + 0.1), (hp + hq) / 2)) continue;
           if (talus) { F.q(at(p, z * e, hp), at(q, z * e, hq), at(q, z * (e + hq * 1.2), 0), at(p, z * (e + hp * 1.2), 0), HERBE); continue; }
           F.q(at(p, z * e, hp - T), at(q, z * e, hq - T), at(q, z * e, hq + 0.18), at(p, z * e, hp + 0.18), BETON);
           F.q(at(p, z * e, hp + 0.18), at(q, z * e, hq + 0.18), at(q, z * (e - (route ? 1.1 : 0.2)), hq + 0.18), at(p, z * (e - (route ? 1.1 : 0.2)), hp + 0.18), BORD);
@@ -159,7 +165,7 @@ window.Ouvrages3D = (() => {
           if (r.gc) for (let k = 1; k < 5; k++) { const o = { x: p.x + ((q.x - p.x) * k) / 5, y: p.y + ((q.y - p.y) * k) / 5, u: q.u, v: q.v }, y = hp + ((hq - hp) * k) / 5; F.barre(at(o, z * (e - 0.12), y + 0.32), at(o, z * (e - 0.12), y + 1.18), 0.014, GC); }
         }
         if (!talus) F.q(at(p, -e, hp - T), at(p, e, hp - T), at(q, e, hq - T), at(q, -e, hq - T), SOMBRE);
-        else if (hp > 0.8) for (const z of [-1, 1]) F.barre(at(p, z * (e - 0.12), hp + 0.8), at(q, z * (e - 0.12), Math.max(0.8, hq + 0.8)), 0.06, ACIER);
+        else if (hp > 0.8) for (const z of [-1, 1]) if (!croise(r, (p.x + q.x) / 2 - q.v * z * (e + 0.1), (p.y + q.y) / 2 + q.u * z * (e + 0.1), (hp + hq) / 2)) F.barre(at(p, z * (e - 0.12), hp + 0.8), at(q, z * (e - 0.12), Math.max(0.8, hq + 0.8)), 0.06, ACIER);
       }
     };
     const vus = new Set(), groupes = [];
@@ -210,6 +216,7 @@ window.Ouvrages3D = (() => {
         }
       }
     }
+    for (const a of aTracer) tracer(...a);
   };
 
   /** Rectangle le plus serré autour d'une surface : centre, angle du grand côté, longueur, largeur. */
