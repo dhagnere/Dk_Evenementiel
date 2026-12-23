@@ -186,7 +186,7 @@ window.LieuxIGN = (() => {
           for (const r of dessous) { if (r === d || r.b[0] > x + 130 || r.b[2] < x - 130 || r.b[1] > y + 130 || r.b[3] < y - 130) continue; for (const q of r.p) { const e = Math.hypot(q[0] - x, q[1] - y); if (e > 40 && e < 130 && q[2] > -90) autour.push(q[2]); } }
           if (autour.length < 6) for (let a = 0; a < 16; a++) for (const R of [45, 80]) { const q = [x + Math.cos((a * Math.PI) / 8) * R, y + Math.sin((a * Math.PI) / 8) * R], z = alt(...q); if (z > -90 && !mouille(...q)) autour.push(z); }
           const sol = autour.length > 5 ? autour.sort((q, w) => q - w)[autour.length >> 1] : NaN, monte = zh - sol, creux = sol - (Number.isNaN(zb) ? alt(x, y) : zb);
-          if (!fer && !petit && creux > 2.2 && creux > monte) plonge.push({ x, y, e: (Math.hypot(...u) * Math.hypot(...v)) / Math.abs(k), l: f.properties.largeur_de_chaussee || 4, f });
+          if (!fer && !petit && creux > 1.8 && monte < 4 && creux > monte - 1.2) plonge.push({ x, y, e: (Math.hypot(...u) * Math.hypot(...v)) / Math.abs(k), l: f.properties.largeur_de_chaussee || 4, f });
           else f.properties.haut = 1;
         }
       }
