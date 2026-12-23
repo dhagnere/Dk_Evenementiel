@@ -52,6 +52,7 @@ window.Edifices = (() => {
     { k: 'halle', x: 655420.95, y: 7104829.95, ry: -0.5002, r: [-22, 22, -120, 2], s: 4733, h: 20 },
     { k: 'patinoire', x: 655401.65, y: 7104808.55, ry: 2.639, r: [-28, 28, -110, 2], s: 5780, h: 18 },
     { k: 'kursaal', x: 657039.75, y: 7106067, ry: 0.2893, r: [-82, 82, -100, 3], s: 8895, h: 27 },
+    { k: 'grand-hotel', x: 656591.36, y: 7106030.92, ry: -2.878, r: [-70, 70, -48, 12], s: 3283, h: 20 },
     { k: 'leughenaer', x: 656317.2, y: 7105113.7, ry: 0, r: [-3, 3, -3, 3], s: 48, h: 30 },
     { k: 'saint-eloi', x: 656146.2, y: 7104612.2, ry: 1.4759, r: [-4, 4, -4, 4], s: 174, h: 64 },
     { k: 'bateau-feu', x: 656474.7, y: 7104742.95, ry: -0.0642, r: [-34, 34, -62, 3], s: 2999, h: 24 },
@@ -61,10 +62,12 @@ window.Edifices = (() => {
     ['Hôtel de ville de Dunkerque', 'Mairie et beffroi, 1901', 656186, 7104836], ['Communauté urbaine de Dunkerque', 'Siège, rue du Pertuis de la Marine', 655836.6, 7104670],
     ['Tour du Reuze', 'Tour, 1974', 656270, 7104906], ['Halle aux sucres', 'Learning center, Môle 1', 655445, 7104848], ['Patinoire Michel-Raffoux', 'Deux pistes, 2019', 655376, 7104761], ['Kursaal', 'Palais des congrès et des expositions', 657030.6, 7106108.5],
     ['Statue de Jean Bart', 'David d’Angers, 1845', 656238.7, 7104507.5], ['Théâtre Le Bateau Feu', 'Scène nationale', 656486.4, 7104791.6], ['LAAC', 'Lieu d’art et action contemporaine', 656602.9, 7105768.5],
-    ['Beffroi de Saint-Éloi', 'Beffroi et office de tourisme', 656145.9, 7104612.4], ['Plage de Malo-les-Bains', 'Plage', 657120, 7106190], ['Digue de Mer', 'Promenade', 657260, 7106190],
+    ['Beffroi de Saint-Éloi', 'Beffroi et office de tourisme', 656145.9, 7104612.4], ['Plage de Malo-les-Bains', 'Plage', 657120, 7106190], ['Digue de Mer', 'Promenade', 657260, 7106190], ['Grand Hôtel de Malo', 'Radisson Blu, 2022', 656591, 7106031], ['Hôtel Le Merveilleux', '77, digue de Mer', 657763, 7106292],
   ];
   /** Teinte des murs de côté, pour chacun des styles de façade de la digue. */
-  const VILLAS = ['#8c4a38', '#c4b892', '#8c4a38', '#cfc7ae', '#d2d0ca', '#cbc2a6', '#c9c7c1', '#86aabb'];
+  const VILLAS = ['#8c4a38', '#c4b892', '#8c4a38', '#cfc7ae', '#d2d0ca', '#cbc2a6', '#c9c7c1', '#86aabb', '#c2b384', '#d8d5cd', '#b98f47', '#86aabb', '#5a2b2d'];
+  /** Maisons de la digue reconnues sur photo : un point de l'emprise en Lambert 93, façade (rang dans RECONNUES, à la suite des styles, ou style), hauteur d'égout. */
+  const MAISONS = [[657762.8, 7106295.2, 8, 9.7], [657772.5, 7106297.2, 9, 10.2], [657777.4, 7106298.2, 10, 10.9], [657783, 7106299.3, 6], [657751.2, 7106292.8, 11, 12.9], [657744.1, 7106291.3, 12, 10], [657738.8, 7106290, 5]];
   /**
    * Lieux connus, corrigés d'après photos et relevés parce que la BD TOPO les décrit mal. Un nouveau lieu s'ajoute ici ; un modèle
    * dessiné à part se place dans monuments3d.js. site : centre de la carte en Lambert 93.
@@ -98,6 +101,7 @@ window.Edifices = (() => {
         b.digue = { v, st: b.h > 15.5 && l > 9 ? [6, 2, 6, 7][n % 4] : b.s > 420 ? 6 : [0, 1, 2, 3, 4, 5, 6, 3, 0, 4, 1, 2, 5, 6, 7, 4][n % 16], n };
         b.teinte = VILLAS[b.digue.st];
       }
+      for (const [X, Y, st, e] of MAISONS) { const b = bats.find((o) => o.digue && dans(px(X), py(Y), o.p[0])); if (b) { Object.assign(b.digue, { st, e }); b.teinte = VILLAS[st]; } }
     }
     // Stade Tribut : la tribune ouest est à ciel ouvert
     if (nommee(/^Stade Marcel Tribut$/)) for (const b of bats) if (b.g === 'tribune' && b.terrain) { const t = b.terrain, i = t.slice(1).map((p, k) => [(p[0] + t[k][0]) / 2, (p[1] + t[k][1]) / 2]).sort((p, q) => p[0] - q[0])[0]; b.nu = i; }

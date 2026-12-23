@@ -574,11 +574,14 @@ window.Monuments3D = (() => {
     { b: '#ddd5bd', p: '#efeadb', a: '#1d1f21', c: 'pointe' }, { b: '#dcdad5', p: '#f2f0ec', a: '#cf9d9a', c: 'gradins' }, { b: '#d8cfb2', p: '#efe9d6', a: '#4d6a55', c: 'colombage' },
     { b: '#d5d3cd', p: '#f0eee9', a: '#5c7a86', c: 'moderne' }, { b: '#86b4c8', p: '#f2f4f3', a: '#ffffff', c: 'corniche' },
   ];
+  MAT.tuileNoire = () => m('#2f2d2e', { ...deux, roughness: 0.7, map: ardoise() });
   MAT.cremeBrique = () => m('#cfc39c', { ...deux, roughness: 0.92, map: briques() });
   const ENSEIGNES = [['GLACES', '#f2efe8', '#c4201c'], ['BRASSERIE', '#1f3a34', '#e8c979'], ['GAUFRES', '#c4201c', '#ffffff'], ['CRÊPERIE', '#e8b84a', '#2a2018'], ['RESTAURANT', '#1c2f4a', '#ffffff'], ['FRITES', '#d9a21c', '#a51d18'], ['SALON DE THÉ', '#e7dfd0', '#5a3a2a'], ['BAR DE LA PLAGE', '#22636f', '#ffffff']];
   /** Façade sur la mer : largeur L, de y0 (toit de ce qui est devant) à hm (égout), t hauteur du bâtiment, st style, g graine. Repère : x le long du mur depuis son milieu, z vers la mer. */
   const villa = (k, { L, y0, hm, t, st, g }) => {
-    const D = new Dessin(), S = DIGUE[st], w = L / 2, al = (n) => { const v = Math.sin(g * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
+    const D = new Dessin();
+    if (st >= DIGUE.length) { RECONNUES[st - DIGUE.length](D, L, hm); k.g.add(D.fin()); return; }
+    const S = DIGUE[st], w = L / 2, al = (n) => { const v = Math.sin(g * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
     const balustrade = (x, l, y, z) => { D.boite('#efece4', l, 0.13, 0.24, x, y + 0.84, z); D.boite('#efece4', l, 0.1, 0.22, x, y, z); const n = Math.max(2, Math.round(l / 0.24)); for (let i = 0; i <= n; i++) D.boite('#efece4', 0.09, 0.76, 0.1, x - l / 2 + (l * i) / n, y + 0.09, z); };
     const fer = (x, l, y, z) => { D.boite('noir', l, 0.05, 0.06, x, y + 0.95, z); const n = Math.max(2, Math.round(l / 0.13)); for (let i = 0; i <= n; i++) D.boite('noir', 0.025, 0.95, 0.025, x - l / 2 + (l * i) / n, y, z); };
     const garde = (x, l, y, z) => (S.a === '#1d1f21' ? fer(x, l, y, z) : S.c === 'moderne' ? (D.boite('verriere', l, 0.9, 0.05, x, y + 0.05, z), D.boite('inox', l, 0.06, 0.08, x, y + 0.95, z)) : balustrade(x, l, y, z));
@@ -637,7 +640,106 @@ window.Monuments3D = (() => {
   };
   const baieSur = (E, S, x, y, l, h, z = 0.06) => { E.boite(S.p, l + 0.28, h + 0.26, 0.1, x, y - 0.12, z); E.boite('verre', l, h, 0.08, x, y, z + 0.05); E.boite('#f4f3ef', 0.07, h, 0.06, x, y, z + 0.1); };
 
-  const MODELES = { 'mairie-dunkerque': mairie, cud, halle, reuze, patinoire, kursaal, leughenaer, 'saint-eloi': saintEloi, 'bateau-feu': bateauFeu };
+  /**
+   * Grand Hôtel de Malo (Radisson Blu, 2022) : barre blanche à bouts ronds sur un socle d'arcades, coursives, et couronne de pignons doublés
+   * de terre cuite. z vers la mer, x vers l'ouest.
+   */
+  MAT.terre = () => m('#a4553d', { ...deux, roughness: 0.85 });
+  MAT.lait = () => m('#e6e4df', { ...deux, roughness: 0.7 });
+  MAT.or = () => m('#a98a52', { ...deux, roughness: 0.5, metalness: 0.35 });
+  MAT.zinc = () => m('#7d848a', { ...deux, roughness: 0.5, metalness: 0.4 });
+  const grandHotel = (loin) => {
+    const D = new Dessin();
+    /** Travées d'un contour à bouts ronds : [milieu x, z, orientation, largeur, rond]. */
+    const travees = (x0, x1, r, pas, rond0 = true) => {
+      const l = [], n = Math.round((x1 - x0) / pas), p = (x1 - x0) / n, k = Math.max(4, Math.round((PI * r) / pas));
+      for (let i = 0; i < n; i++) for (const s of [1, -1]) l.push([x0 + p * (i + 0.5), s * r, s > 0 ? 0 : PI, p, false]);
+      for (const [cx, s] of rond0 ? [[x1, 1], [x0, -1]] : [[x1, 1]]) for (let i = 0; i < k; i++) { const a = s * ((PI * (i + 0.5)) / k), R = r * Math.cos(PI / k / 2); l.push([cx + Math.sin(a) * R, Math.cos(a) * R, a, 2 * r * Math.sin(PI / k / 2), R]); }
+      return l;
+    };
+    const contour = (x0, x1, r, rond0 = true) => { const l = [], N = 16; for (let i = 0; i <= N; i++) l.push([x1 + Math.sin((PI * i) / N) * r, Math.cos((PI * i) / N) * r]); if (rond0) for (let i = 0; i <= N; i++) l.push([x0 - Math.sin((PI * i) / N) * r, -Math.cos((PI * i) / N) * r]); else l.push([x0, -r], [x0, r]); return l; };
+    // Socle d'arcades vitrées
+    bloc(D, contour(-66.5, 56.8, 9.2, false), 0, 4.9, 'verre', 'beton'); bloc(D, contour(-66.8, 57, 10, false), 4.15, 5.05, 'lait', 'beton'); bloc(D, contour(-66.9, 57, 10.15, false), 5.05, 5.4, 'or', 'beton');
+    for (const [x, z, ry, w, R] of travees(-66.8, 57, 10, 4.5, false)) {
+      const E = D.sous(x, z, ry), a = w / 2 - 0.42, arc = Array.from({ length: 9 }, (_, i) => [-a * Math.cos((i * PI) / 8), 2.75 + 1.15 * Math.sin((i * PI) / 8)]);
+      E.plaque('lait', [[-w / 2, 0], [-a, 0], [-a, 2.75], ...arc, [a, 2.75], [a, 0], [w / 2, 0], [w / 2, 4.3], [-w / 2, 4.3]], 0); if (loin) continue;
+      for (const u of [-1, 1]) E.boite('lait', 0.5, 3, 0.35, u * (w / 2), 0, 0.02); for (const u of [-a, 0, a]) E.boite('or', 0.08, 3.6, 0.1, u, 0.1, -0.6); E.boite('or', 2 * a, 0.08, 0.1, 0, 2.7, -0.6);
+    }
+    D.mur('lait', [-66.8, -10], [-66.8, 10], 0, 5);
+    // Étages : noyau en retrait, coursives, montants, puis pignons
+    bloc(D, contour(-55.4, 53.4, 5.9), 5.2, 7.9, 'briqueRose', 'beton'); bloc(D, contour(-55.4, 53.4, 5.8), 7.9, 15.4, 'lait', 'beton');
+    for (const y of [7.75, 10.65, 13.55]) bloc(D, contour(-55.4, 53.4, 7.65), y - 0.2, y + 0.12, 'lait', 'lait');
+    for (const [x, z, ry, w, R] of travees(-55.4, 53.4, 7.6, 4.2)) {
+      const E = D.sous(x, z, ry), h = w / 2, B = 15.35, F = 18.1;
+      for (const y of [7.55, 10.45, 13.35]) { E.boite('lait', w + 0.05, 1.05, 0.14, 0, y, 0.05); if (!loin) { E.boite('inox', w, 0.05, 0.05, 0, y + 1.25, 0.05); E.boite('beton', w - 0.4, 0.04, 0.03, 0, y + 0.5, 0.13); } }
+      for (const u of [-1, 1]) E.boite('lait', 0.16, B - 7.5, 0.3, u * h, 7.5, 0.02);
+      const zf = R ? 5.98 - R : -1.68;
+      for (const y of [5.5, 7.9, 10.8]) { E.boite('verre', w * 0.55, 1.9, 0.1, 0, y + 0.1, zf); if (!loin) { E.boite('lait', 0.08, 1.9, 0.12, 0, y + 0.1, zf + 0.02); if (y > 7) E.boite('terre', 0.12, 2.7, 1.5, h - 0.12, y - 0.1, -0.85); } }
+      // Pignon : cadre blanc, dessous de terre cuite, verrière en retrait
+      for (const u of [-1, 1]) { E.k.bar([u * h, B, 0], [0, F, 0], 0.24, MAT.lait(), 4); E.face('terre', [u * h, 13.7, 0], [u * h, 13.7, -1.6], [u * h, B, -1.6], [u * h, B, 0]); E.face('terre', [u * h, B - 0.1, 0], [0, F - 0.15, 0], [0, F - 0.15, -1.6], [u * h, B - 0.1, -1.6]); }
+      E.plaque('vitrage', [[-h * 0.93, 13.7], [h * 0.93, 13.7], [h * 0.93, B - 0.25], [0, F - 0.35], [-h * 0.93, B - 0.25]], -1.5);
+      if (!loin) { for (const u of [-0.5, 0, 0.5]) E.boite('lait', 0.08, F - 0.4 - 13.7 - Math.abs(u) * 2.4, 0.08, u * h * 1.8, 13.7, -1.45); E.boite('lait', w * 0.9, 0.08, 0.08, 0, B - 0.3, -1.45); }
+      const c = R ? [0, 17.2, -R] : null;
+      for (const u of [-1, 1]) { const a = [u * h, B, 0], f = [0, F, 0]; if (c) E.face('zinc', a, f, c, c); else E.face('zinc', a, f, [0, F, -7.6], [u * h, B, -7.6]); }
+    }
+    D.boite('inox', 34, 1.6, 1.8, 6, 17.6, 0); D.boite('lait', 7, 2.4, 3, 34, 17, 0);
+    { const E = D.sous(57 + Math.sin(1.15) * 10, Math.cos(1.15) * 10, 1.15); E.k.plane(3.6, 0.62, O.sign('L’OPALE', '#e6e4df', '#7c5f31', 512, 88), 0, 4.42, 0.2); }
+    D.k.plane(9, 0.7, O.sign('GRAND HÔTEL', '#e6e4df', '#2b3440', 1024, 80), 12, 4.5, 10.2); D.boite('lait', 12, 0.3, 3, 12, 3.95, 11.4); for (const u of [-5, 5]) D.boite('lait', 0.3, 4, 0.3, 12 + u, 0, 12.6);
+    // Résidence accolée, à l'est, en retour vers la ville
+    bloc(D, [[-63.3, -6.7], [-48, -6.7], [-48, -46.9], [-63.3, -46.9]], 0, 15.4, 'lait', 'beton');
+    for (const [x, z, ry, l] of [[-63.3, -26.8, -PI / 2, 40.2], [-48, -28.3, PI / 2, 37], [-55.6, -46.9, PI, 15.3]]) { const E = D.sous(x, z, ry), n = Math.round(l / 4.2); for (let i = 0; i < n; i++) for (const y of [0.4, 3.5, 6.5, 9.5, 12.4]) { const u = -l / 2 + (l * (i + 0.5)) / n; E.boite('verre', 2.2, y < 1 ? 2.3 : 1.9, 0.08, u, y, 0.05); if (y > 1) { E.boite('lait', 3.2, 1, 0.12, u, y - 0.1, 1.05); E.boite('lait', 3.2, 0.18, 1.1, u, y - 0.2, 0.55); E.boite('terre', 0.12, 2.6, 1, u + 1.5, y - 0.1, 0.5); } } }
+    return O.fusion(D.fin());
+  };
+
+  /** Maisons de la digue reconnues sur photo, du 73 au 79 environ. D : dessin de la façade ; L, hm : largeur et égout. */
+  const RECONNUES = [
+    // 8. Hôtel Le Merveilleux : brique crème, quatre baies doubles à volets noirs, longue lucarne dans la tuile noire
+    (D, L, hm) => {
+      const f = hm / 9.7, xs = [-4.85, -1.6, 1.65, 4.9].map((x) => (x * L) / 14.6);
+      for (const y of [4.6 * f, 7.4 * f]) { D.boite('#f1efe9', L * 0.92, 0.14, 0.22, 0, y - 0.16, 0.05); D.boite('#f1efe9', L * 0.92, 0.12, 0.16, 0, y + 1.8 * f, 0.04); for (const x of xs) { D.boite('verre', 2.15, 1.75 * f, 0.08, x, y, 0.06); for (const u of [-1.08, 0, 1.08]) D.boite('#f4f3ef', 0.12, 1.75 * f, 0.12, x + u, y, 0.07); for (const u of [-1.42, 1.42]) D.boite('noir', 0.42, 1.8 * f, 0.08, x + u, y - 0.02, 0.06); D.boite('noir', 2.1, 0.05, 0.05, x, y + 0.6, 0.22); } }
+      D.boite('#f1efe9', L, 0.25, 0.5, 0, hm - 0.15, 0.15); D.boite('#f1efe9', L - 0.3, 3.7 * f, 0.14, 0, 0, 0.04); D.boite('verre', L - 1.2, 2.5, 0.1, 0, 0.75, 0.1); for (let i = 0; i <= 9; i++) D.boite('#f4f3ef', 0.1, 2.9, 0.14, -L / 2 + 0.6 + ((L - 1.2) * i) / 9, 0.5, 0.13); D.boite('#86aabb', L - 1.2, 0.6, 0.12, 0, 0.15, 0.1);
+      D.boite('#f1efe9', 3.4, 3, 0.7, 0.3, 0, 0.35); D.boite('noir', 1.5, 2.3, 0.1, 0.3, 0, 0.72); D.k.plane(3.6, 0.55, O.sign('Merveilleux', '#c9bb8c', '#4a4334', 512, 80), 0.2, 4.12 * f, 0.08);
+      const w = L / 2 - 0.05, hr = hm + 5.1; D.pan([-w, hm, 0], [w, hm, 0], [w, hr, -5.6], [-w, hr, -5.6], 'tuileNoire'); for (const u of [-w, w]) D.face('cremeBrique', [u, hm, 0], [u, hm, -5.6], [u, hr, -5.6], [u, hr, -5.6]);
+      D.boite('cremeBrique', L * 0.79, 1.9, 3, 0, hm + 0.55, -2.4); D.boite('noir', L * 0.82, 0.16, 3.3, 0, hm + 2.4, -2.4); D.boite('#f1efe9', L * 0.8, 0.14, 0.2, 0, hm + 0.6, -0.85); for (const x of xs) { D.boite('verre', 2, 1.1, 0.08, x * 0.94, hm + 0.95, -0.88); for (const u of [-1, 0, 1]) D.boite('#f4f3ef', 0.12, 1.15, 0.1, x * 0.94 + u, hm + 0.93, -0.87); }
+      for (const [x, w] of [[-4.6, 1.4], [0, 2.7], [4.9, 1.3]]) D.boite('verre', w, 0.1, 1.1, x, hm + 3.72, -4.0, 0, 0.74); for (const u of [-1, 1]) D.boite('brique', 0.7, 1.3, 1, u * (L / 2 - 0.5), hm + 4.4, -5.4);
+    },
+    // 9. Les Embruns : enduit blanc, bow-window arrondi sous calotte brune, grande baie en fer à cheval sous un pignon galbé
+    (D, L, hm) => {
+      const w = L / 2, b = '#ece9e2', T = hm, p = [[-w, 0], [w, 0], [w, 1.1], [w * 0.8, 1.9], [w * 0.5, 2.9], [w * 0.28, 4], [w * 0.16, 4.6], [-w * 0.16, 4.6], [-w * 0.28, 4], [-w * 0.5, 2.9], [-w * 0.8, 1.9], [-w, 1.1]].map(([x, y]) => [x, T - 0.3 + y]);
+      D.plaque(b, p, 0.06); D.plaque(b, [...p].reverse(), -0.3); for (let i = 2; i < p.length - 1; i++) D.k.bar([...p[i], -0.1], [...p[i + 1], -0.1], 0.16, matiere('#f4f2ec'), 5);
+      const arc = (r, y, mat, z) => D.k.add(new X.CircleGeometry(r, 26, -0.6, PI + 1.2), matiere(mat), 0, y, z); arc(1.72, T - 0.2, '#b59a56', 0.09); arc(1.52, T - 0.2, '#f4f2ec', 0.11); arc(1.35, T - 0.2, 'verre', 0.13); for (const u of [-0.45, 0.45]) D.boite('#f4f2ec', 0.1, 2.3, 0.06, u, T - 1, 0.15); D.boite('#f4f2ec', 2.9, 0.5, 0.5, 0, T - 1.35, 0.2);
+      const K = D.k, ronde = (r, y0, y1, mat, r1 = r) => K.add(new X.CylinderGeometry(r1, r, y1 - y0, 18, 1, true, -PI / 2, PI), matiere(mat), 0, (y0 + y1) / 2, 0); const y2 = T - 3.6;
+      ronde(1.62, 3.1, y2 - 0.9, b); ronde(1.95, y2 - 0.9, y2, '#6d3a2c', 1.75); ronde(1.66, y2, y2 + 2.1, 'verre'); ronde(1.8, y2 + 2.05, y2 + 2.4, '#f4f2ec'); ronde(1.8, y2, y2 + 0.25, '#f4f2ec'); for (let i = 0; i <= 6; i++) { const a = -PI / 2 + (PI * i) / 6; for (const [r, y0, h] of [[1.7, y2, 2.1], [1.66, 3.3, y2 - 4.4]]) K.box(0.14, Math.max(0.4, h), 0.14, matiere('#f4f2ec'), Math.sin(a) * r, y0 + h / 2, Math.cos(a) * r, a); }
+      ronde(1.9, 2.85, 3.15, '#f4f2ec'); D.k.plane(1.7, 0.42, O.sign('LES EMBRUNS', '#ece9e2', '#2b2b2b', 512, 128), 0, 3.62, 1.68); D.boite('#f4f2ec', L - 0.3, 2.7, 0.1, 0, 0, 0.05); D.boite('#8f9698', 2.3, 2.2, 0.1, -0.9, 0, 0.1); D.boite('verre', 1, 2.1, 0.1, 1.5, 0, 0.1);
+    },
+    // 10. Villa Guile : brique ocre, trois arcs rouges, bow-window blanc, panneau cintré et pignon à épaulements
+    (D, L, hm) => {
+      const w = L / 2, o = '#c39a4e', p = [[-w, -0.3], [w, -0.3], [w, 0.5], [w * 0.74, 0.7], [w * 0.62, 1.5], [w * 0.42, 1.7], [w * 0.36, 2.5], [w * 0.14, 2.8], [w * 0.12, 3.9], [-w * 0.12, 3.9], [-w * 0.14, 2.8], [-w * 0.36, 2.5], [-w * 0.42, 1.7], [-w * 0.62, 1.5], [-w * 0.74, 0.7], [-w, 0.5]].map(([x, y]) => [x, hm + y]);
+      D.plaque(o, p, 0.05); D.plaque(o, [...p].reverse(), -0.3); for (let i = 2; i < p.length - 1; i++) D.k.bar([...p[i], -0.12], [...p[i + 1], -0.12], 0.13, matiere('#6a635a'), 4); D.k.add(new X.SphereGeometry(0.2, 8, 6), matiere('#7a2f22'), 0, hm + 4.15, -0.1);
+      for (let i = -1; i <= 1; i++) { D.boite('verre', 1.05, 1.7, 0.1, i * 1.5, 0.1, 0.07); D.demi('verre', i * 1.5, 1.8, 0.53, 0.13, 12); D.arc('brique', i * 1.5, 1.8, 0.53, 0.78, 0.14, 0.03, 10); }
+      D.boite('#efece4', 3.5, 2.7, 0.75, 0, 2.9, 0.36); D.boite('verre', 3.1, 1.45, 0.06, 0, 4, 0.76); for (let i = 0; i < 6; i++) D.boite('#efece4', 0.13, 1.45, 0.1, -1.45 + i * 0.58, 4, 0.78); D.boite('#55595c', 3.9, 0.26, 1, 0, 5.6, 0.4); D.boite('#efece4', 3.7, 0.2, 0.9, 0, 2.8, 0.38);
+      const y = Math.min(6.4, hm - 3.2); D.boite('#c9a45a', 2.9, hm - y - 1.4, 0.1, 0, y, 0.04); D.demi('#c9a45a', 0, hm - 1.4, 1.45, 0.095, 18); D.arc('brique', 0, hm - 1.4, 1.45, 1.75, 0.14, 0.02, 18); D.boite('#e4e2dc', 2.3, Math.max(1, hm - y - 2), 0.08, 0, y + 0.2, 0.1); D.k.plane(1.9, 0.5, O.sign('Villa Guile', '#e8dcb8', '#3a2a18', 512, 134), 0, hm - 0.95, 0.14); D.boite('#9a9a92', 1.1, 0.75, 0.08, 0, hm + 0.6, 0.09);
+    },
+    // 11. Immeuble bleu : trois étages de balcons blancs, frise à damier, fronton galbé sur la droite
+    (D, L, hm) => {
+      const w = L / 2, g = '#86aabb', q = (L * 0.98) / 4, hf = (hm - 3.1) / 3;
+      D.boite('#4d6470', L - 0.2, 2.7, 0.1, 0, 0, 0.04); D.boite('verre', L * 0.5, 2, 0.1, -w * 0.3, 0.3, 0.08); D.boite('#e8e6e0', 1.1, 2.2, 0.1, w * 0.7, 0, 0.09); D.boite('#e8e6e0', L, 0.2, 0.3, 0, 2.75, 0.08);
+      for (let e = 0; e < 3; e++) { const y = 3.1 + e * hf; for (const u of [-1, 1]) { D.boite('#eef0ef', 2.35, 2.3, 0.1, u * q, y + 0.1, 0.03); D.boite('verre', 2.05, 2.1, 0.08, u * q, y + 0.15, 0.07); D.boite('#eef0ef', 0.1, 2.1, 0.1, u * q, y + 0.15, 0.09); D.boite('verriere', 3, 0.85, 0.05, u * q, y + 0.35, 0.95); D.boite('inox', 3, 0.05, 0.07, u * q, y + 1.2, 0.95); } D.boite('#e9e8e3', L * 0.96, 0.42, 1, 0, y - 0.18, 0.5); for (const u of [-1, 0, 1]) D.boite('#eef0ef', 0.12, hf, 0.1, u * (w - 0.15), y, 0.03); }
+      for (let j = 0; j < 2; j++) for (let i = 0; i < 22; i++) D.boite((i + j) % 2 ? '#f0f1ef' : '#4f8fb4', L / 22, 0.36, 0.1, -w + (L * (i + 0.5)) / 22, hm - 0.75 + j * 0.36, 0.05); D.boite('#f0f1ef', L + 0.1, 0.16, 0.3, 0, hm - 0.02, 0.08);
+      const E = D.sous(w * 0.42, 0.05, 0, hm), p = [[-1.4, 0], [1.4, 0], [1.4, 0.9], [0.95, 1.2], [0.75, 1.9], [0.25, 2.2], [0, 2.7], [-0.25, 2.2], [-0.75, 1.9], [-0.95, 1.2], [-1.4, 0.9]]; E.plaque('#dfe7e9', p, 0); E.plaque('#dfe7e9', [...p].reverse(), -0.3); E.demi('#4f8fb4', 0, 1.15, 0.65, 0.04, 12); E.boite('#8d9a9f', 0.7, 0.75, 0.06, 0, 0.15, 0.03); for (const u of [-1.4, 0, 1.4]) E.k.add(new X.SphereGeometry(0.16, 8, 6), matiere('#f0f1ef'), u, u ? 1.05 : 2.85, -0.1);
+      D.boite('vitrage', 2.2, 1.1, 1.6, -w * 0.5, hm + 0.05, -1); D.boite('#4f8fb4', 2.5, 0.14, 1.9, -w * 0.5, hm + 1.15, -1);
+    },
+    // 12. Quo Vadis : brique lie-de-vin, grande loggia Art nouveau blanche, comble d'ardoise
+    (D, L, hm) => {
+      const w = L / 2, b = '#efece5', y = Math.max(4.8, hm - 4), arc = (r, r1, z, mat, h = 0.18) => { const s = new X.Shape(); s.absarc(0, 0, r1, -0.75, PI + 0.75); s.absarc(0, 0, r, PI + 0.75, -0.75, true); D.k.add(new X.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 26 }), matiere(mat), 0, y + 1.7, z); };
+      D.boite(b, L - 0.5, 2.1, 0.8, 0, 2.7, 0.38); D.boite('verre', L - 1.2, 1.3, 0.06, 0, 3.4, 0.8); for (let i = 0; i < 6; i++) D.boite(b, 0.12, 1.3, 0.1, -w + 0.75 + (i * (L - 1.5)) / 5, 3.4, 0.82); D.boite('#dcd9d0', L - 0.2, 0.5, 1.1, 0, 4.75, 0.45); D.k.plane(2.6, 0.5, O.sign('Quo Vadis', '#efece5', '#3a332c', 512, 100), 0, 3, 0.82);
+      D.boite('verre', 2.6, 2.7, 0.08, 0, y + 0.4, 0.06); arc(1.55, 1.8, 0.05, b, 0.5); arc(1.05, 1.18, 0.1, '#7d9a5c', 0.1); for (const u of [-1, 1]) { D.boite(b, 0.22, 3.2, 0.4, u * 1.75, y - 0.1, 0.2); for (const v of [0.6, 1.2]) D.boite(b, 0.07, 2.6, 0.1, u * v, y + 0.4, 0.12); } D.boite(b, 3.9, 0.7, 0.8, 0, y - 0.15, 0.4); D.boite(b, L, 0.2, 0.4, 0, hm - 0.15, 0.1);
+      D.pan([-w, hm, 0], [w, hm, 0], [w, hm + 3, -1.1], [-w, hm + 3, -1.1]); D.boite(b, 1.9, 2, 1.2, 0, hm + 0.3, -0.3); D.boite('verre', 1.2, 1.35, 0.1, 0, hm + 0.55, 0.3); D.boite(b, 0.08, 1.35, 0.1, 0, hm + 0.55, 0.33); D.boite(b, 2.6, 0.2, 1.7, 0, hm + 2.25, -0.2); D.boite('vitrage', L - 0.6, 1.2, 1.5, 0, hm + 3, -2.2); D.boite(b, L - 0.3, 0.15, 1.8, 0, hm + 4.2, -2.2);
+      for (const u of [-1, 0, 1]) { D.boite('verre', 1.1, 1.6, 0.1, u * 1.6, 0.1, 0.06); D.demi('#6f9bb5', u * 1.6, 1.7, 0.55, 0.12, 12); D.arc(b, u * 1.6, 1.7, 0.55, 0.75, 0.12, 0.03, 10); }
+    },
+  ];
+
+  const MODELES = { 'mairie-dunkerque': mairie, cud, halle, reuze, patinoire, kursaal, leughenaer, 'grand-hotel': grandHotel, 'saint-eloi': saintEloi, 'bateau-feu': bateauFeu };
   /** Monuments posés sur une place : la BD TOPO n'en donne que le point. */
   const statue = (k) => ({ 'jean-bart': jeanBart, allies })[k]?.();
 
