@@ -38,7 +38,7 @@
       if (!m) m = a && a < 1945 ? (v < 0.84 ? 'brique' : 'enduit') : a >= 1945 && a < 1963 ? (v < 0.76 ? 'brique' : 'enduit') : a >= 1963 && a < 1985 ? (v < 0.5 ? 'brique' : v < 0.7 ? 'beton' : 'enduit') : a ? (v < 0.42 ? 'brique' : 'enduit') : b.u === 'Annexe' ? (v < 0.5 ? 'brique' : 'enduit') : v < 0.72 ? 'brique' : 'enduit';
       if (/^3/.test(b.mm || '') && a >= 1945 && a < 1966 && v < 0.65) m = 'brique'; // « béton » seul : l'ossature, sous un parement le plus souvent de brique
       const c = vue(X, Y);
-      if (c) { b.teinte = c.teinte; m = c.mat; b.vu = c; } else if (m === 'brique' && !b.g && (!a || a < 1945) && b.h > 5 && v < 0.2) m = 'enduit'; // brique peinte, courante à Malo et Rosendaël
+      if (c) { b.teinte = c.teinte; m = c.mat; b.vu = { pied: false, raies: false, fer: false, ...c }; } else if (m === 'brique' && !b.g && (!a || a < 1945) && b.h > 5 && v < 0.2) m = 'enduit'; // brique peinte, courante à Malo et Rosendaël
       b.mat = m;
       if (b.g) continue; // seule la matière sert aux bâtiments typés
       if (!b.teinte) { const l = m === 'brique' && a >= 1945 && a < 1966 && b.h > 9 ? RECONSTRUCTION : PALETTES[m]; b.teinte = l[Math.floor(v * 997) % l.length]; }
@@ -69,6 +69,38 @@
       }
       if (meilleur && meilleur.cout < 40) (meilleur.b.com ||= []).push({ n: c.n, g: c.g, m: meilleur.m, s: meilleur.s, ...(c.s ? { a: c.s } : {}) });
     }
+    return bats;
+  };
+
+  // ————— Corrections faites à la main dans la vue 3D —————
+  /** Clé « x_y » (centre de l'emprise, Lambert 93) → correction. Gardées par le serveur (/api/facades), lues une fois par page. */
+  const corrections = new Map();
+  let lues = null;
+  const lireCorrections = () => (lues ??= Promise.race([fetch('/api/facades', { credentials: 'include' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Façades : ${r.status}`)))), new Promise((_, ko) => setTimeout(ko, 5000, new Error('Façades : pas de réponse')))])
+    .then((j) => { for (const f of j.facades) corrections.set(f.cle, f.d); }).catch((e) => { lues = null; console.warn(e); }));
+  /** Centre d'un bâtiment en Lambert 93, dans la carte s. */
+  const centre = (b, s) => [(b.x0 + b.x1) / 2 + s.x - W / 2, s.y + H / 2 - (b.y0 + b.y1) / 2];
+  const cleDe = (b, s) => b.cle || centre(b, s).map(Math.round).join('_');
+  /** Point de façade le plus proche de x, y : milieu m du mur et place s du commerce. */
+  const mur = (b, x, y) => { let r = null; const l = b.p[0]; for (let i = 0; i < l.length; i++) { const p = l[i], q = l[(i + 1) % l.length]; if (Math.hypot(q[0] - p[0], q[1] - p[1]) < 1.9) continue; const [d, s] = surSegment(x, y, p, q); if (!r || d < r.d) r = { d, m: [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], s }; } return r; };
+  /** Applique une correction d à un bâtiment, ou le rend à son dessin d'origine si d est nul. */
+  const corriger = (b, d, s, cle) => {
+    b.origine ||= { teinte: b.teinte, mat: b.mat, st: b.st, et: b.et, com: b.com, vu: b.vu, digue: b.digue && { ...b.digue } };
+    Object.assign(b, b.origine, b.digue ? { digue: { ...b.origine.digue } } : {});
+    delete b.cor;
+    if (!d) return b;
+    b.cle = cle; b.cor = d;
+    for (const k of ['teinte', 'mat', 'et']) if (d[k]) b[k] = d[k];
+    if (d.st && !b.g && !b.digue) b.st = d.st;
+    if (b.digue && d.digue !== undefined) { b.digue.st = d.digue; delete b.digue.e; }
+    const v = {}; for (const k of ['pied', 'raies', 'fer']) if (d[k] !== undefined) v[k] = d[k];
+    if (Object.keys(v).length) b.vu = { ...b.vu, ...v };
+    if (d.coms) b.com = d.coms.map((c) => { const q = mur(b, c.x - s.x + W / 2, s.y + H / 2 - c.y); return q && { n: c.n, g: c.g, m: q.m, s: q.s, ...(c.a ? { a: c.a } : {}) }; }).filter(Boolean);
+    return b;
+  };
+  /** Applique toutes les corrections connues à une liste de bâtiments de la carte s. */
+  const corrigerTous = (bats, s) => {
+    if (corrections.size) for (const [cle, d] of corrections) { const [X, Y] = cle.split('_').map(Number), x = X - s.x + W / 2, y = s.y + H / 2 - Y; for (const b of bats) if (!b.mon && Math.abs((b.x0 + b.x1) / 2 - x) < 1.6 && Math.abs((b.y0 + b.y1) / 2 - y) < 1.6) { corriger(b, d, s, cle); break; } }
     return bats;
   };
 
@@ -106,5 +138,5 @@
     for (const b of voi.navires) if (b.n && !env.noms.some((o) => o.n === b.n)) env.noms.push({ n: b.n, k: 'Navire du port-musée ou navire historique', d: '', i: 4, x: b.x, y: b.y, p: null });
     return env;
   };
-  return { vetir, jardins, matiere };
+  return { vetir, jardins, matiere, corrections, lireCorrections, corriger, corrigerTous, cleDe };
 })();

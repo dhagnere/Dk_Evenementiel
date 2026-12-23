@@ -64,6 +64,12 @@ export const chargerEditeur = () =>
       throw err;
     }));
 
+/** Corrections de façades faites dans la vue 3D, réservées aux comptes qui modifient les projets. */
+const facades = {
+  garder: (cle: string, donnees: object) => api.put(`/facades/${cle}`, donnees),
+  retirer: (cle: string) => api.delete(`/facades/${cle}`),
+};
+
 const telecharger = async ({ filename, data }: { filename: string; data: Blob | string }) => {
   const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type: 'text/csv;charset=utf-8' }));
   const lien = document.createElement('a');
@@ -77,6 +83,7 @@ const versionsPourEditeur = (versions: VersionPlan[]) =>
   versions.map((v) => ({ _id: v._id, label: v.libelle, auteur: v.auteurNom, creeLe: dayjs(v.createdAt).format('YYYY-MM-DD') }));
 
 function Plan({ donnees, mode, fermer }: { donnees: ReponsePlan; mode: Mode; fermer?: () => void }) {
+  const modifieFacades = useAuth().peut('projets', 'contribution');
   const conteneur = useRef<HTMLDivElement>(null);
   const [erreur, setErreur] = useState(false);
 
@@ -152,6 +159,7 @@ function Plan({ donnees, mode, fermer }: { donnees: ReponsePlan; mode: Mode; fer
         version: async (id: string) => JSON.stringify((await api.get<{ document: unknown }>(`${chemin}/versions/${id}`)).document),
         downloads: { save: telecharger },
         toast: (texte: string) => message.info(texte),
+        facades: modifieFacades ? facades : undefined,
         fermer: quitter,
       });
       if (demonte) monte.demonter();
@@ -236,6 +244,7 @@ export function CartePlanEvenement({ evenementId }: { evenementId: string }) {
 
 /** Vue 3D de la ville à un point donné, en plein écran, sans événement : rien n'est modifiable ni enregistré. */
 export function VueVille3D({ lat, lon, titre, fermer }: { lat: number; lon: number; titre: string; fermer: () => void }) {
+  const modifieFacades = useAuth().peut('projets', 'contribution');
   const conteneur = useRef<HTMLDivElement>(null);
   const [erreur, setErreur] = useState(false);
 
@@ -268,6 +277,7 @@ export function VueVille3D({ lat, lon, titre, fermer }: { lat: number; lon: numb
           version: async () => '',
           downloads: { save: telecharger },
           toast: (texte: string) => message.info(texte),
+          facades: modifieFacades ? facades : undefined,
           fermer,
         });
         if (demonte) monte.demonter();

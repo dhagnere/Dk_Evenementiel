@@ -13,7 +13,7 @@ window.Edifices3D = (() => {
   /** Couleur des murs, de près comme de loin. */
   const MURS = { eglise: '#b9a27e', chapelle: '#b7906f', culte: '#e6dfcf', beffroi: '#9a7a5a', tour: '#a5885f', chateau: '#cbb893', gymnase: '#c9ced1', piscine: '#dfe6e8', ecole: '#c98d6a', pompiers: '#d2cdc2', public: '#cbbb9a', service: '#c4b9a4', sante: '#d6d8d4', prison: '#bdb9ae', hangar: '#aab2b7', serre: '#cfe0dc', silo: '#c9ccc9', moulin: '#d8cbb0' };
   const ACCENT = ['#1d5fa0', '#b8321f', '#1f7a5a', '#d08a12', '#5a4a8f'];
-  const murDe = (b, k = 1) => (MURS[b.g] ? rgb(MURS[b.g]).map((v) => v * k) : null);
+  const murDe = (b, k = 1) => (b.cor?.teinte ? rgb(b.cor.teinte).map((v) => v * k) : MURS[b.g] ? rgb(MURS[b.g]).map((v) => v * k) : null);
   const accent = (b) => ACCENT[(b.site ?? Math.round(b.x0 * 3 + b.y0 * 7 + 1e4)) % ACCENT.length];
   /** Sans rapport avec un logement : jamais de rangées de fenêtres au loin. */
   const AVEUGLE = /^(eglise|chapelle|culte|beffroi|tour|gymnase|hangar|serre|silo|moulin|piscine|prison)$/;

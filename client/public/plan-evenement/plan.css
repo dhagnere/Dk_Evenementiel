@@ -49,23 +49,24 @@ a{color:inherit}
 #d3{position:fixed;inset:0;background:#cfd9de;z-index:5}#d3 canvas{display:block;touch-action:none}
 #d3 .fl{top:12px;left:12px;right:auto;padding:8px 8px 8px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:calc(100% - 24px)}
 #d3 label{display:flex;align-items:center;gap:8px;font-size:15px}#d3 label input{width:130px}#d3 label b{min-width:62px}#d3i{font-size:14px;color:var(--soft)}
-#d3 #d3o{top:auto;bottom:34px;right:12px;left:auto;width:320px;max-height:calc(100% - 190px);overflow:auto;display:block;padding:10px 12px}
-#d3 #d3o[hidden],#d3 [hidden]{display:none}
-#d3o h2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px}
-#d3 #d3o label{font-size:14px}
-#d3 #d3o input{width:100%;min-width:0;min-height:38px}
-#d3 #d3o .row label{display:block}
-#d3o .row{margin-bottom:6px}#d3o .trois{grid-template-columns:1fr 1fr 1fr}
-#d3o .nb{display:grid;grid-template-columns:1fr 44px 72px 44px;gap:6px;align-items:center;margin-bottom:6px}
-#d3o .nb input{text-align:center}
-#d3o .cur{display:grid;grid-template-columns:1fr 84px;gap:0 8px;align-items:center;margin-bottom:6px}#d3o .cur label{grid-column:1/-1}
-#d3 #d3o .ck input{width:20px;min-height:20px;height:20px;margin:0;accent-color:var(--red)}
-#d3o p:empty{display:none}
+#d3 :is(#d3o,#d3q){top:auto;bottom:34px;right:12px;left:auto;width:320px;max-height:calc(100% - 190px);overflow:auto;display:block;padding:10px 12px}
+#d3 :is(#d3o,#d3q)[hidden],#d3 [hidden]{display:none}
+:is(#d3o,#d3q) h2{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 6px}
+#d3 :is(#d3o,#d3q) label{font-size:14px}
+#d3 :is(#d3o,#d3q) input{width:100%;min-width:0;min-height:38px}
+#d3 :is(#d3o,#d3q) .row label{display:block}
+:is(#d3o,#d3q) .row{margin-bottom:6px}:is(#d3o,#d3q) .trois{grid-template-columns:1fr 1fr 1fr}
+:is(#d3o,#d3q) .nb{display:grid;grid-template-columns:1fr 44px 72px 44px;gap:6px;align-items:center;margin-bottom:6px}
+:is(#d3o,#d3q) .nb input{text-align:center}
+:is(#d3o,#d3q) .cur{display:grid;grid-template-columns:1fr 84px;gap:0 8px;align-items:center;margin-bottom:6px}:is(#d3o,#d3q) .cur label{grid-column:1/-1}
+#d3 :is(#d3o,#d3q) .ck input{width:20px;min-height:20px;height:20px;margin:0;accent-color:var(--red)}
+:is(#d3o,#d3q) p:empty{display:none}
 #d3 #d3m{top:auto;bottom:34px;left:12px;right:auto;width:312px;height:min(620px,calc(100% - 210px));flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:6px;padding:12px}
 #d3m h2{display:flex;justify-content:space-between;align-items:center;margin:0}#d3m input{flex:none}
 #d3 #d3h2{top:auto;bottom:34px;left:50%;transform:translateX(-50%);flex-wrap:nowrap;z-index:1}#d3h2 button{flex:none}
 #d3 #d3v{top:auto;bottom:34px;left:12px;display:grid;grid-template-columns:repeat(3,44px);gap:4px;padding:6px}#d3v button{padding:0;font-size:17px;touch-action:none;user-select:none}#d3v button[data-v=nord]{font-weight:700;color:var(--red)}
 @media(min-width:1001px){#d3:has(#d3m:not([hidden])) #d3v{left:336px}#d3:has(#d3m:not([hidden])) #d3h2{left:500px;transform:none}}#d3 .go{background:#14202a;color:#fff}#d3 .go[aria-pressed=true]{background:#ffd21f;color:#14202a}
+#d3q .pal{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin:4px 0 8px}#d3 #d3q .pal button{min-height:30px;padding:0;border:2px solid #0003}#d3q .pal button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:1px}#d3 #d3q select{width:100%;min-height:38px}#d3 #d3q input[type=color]{padding:2px;height:38px}#d3q h3{font:700 17px/1.2 "Barlow Condensed",Arial,sans-serif;margin:10px 0 4px}#d3q p{margin:0 0 8px;font-size:14px;color:var(--soft)}#d3q .act{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
 #d3s{position:absolute;right:0;bottom:0;background:#fffd;color:#14202a;font-size:13px;padding:2px 8px}
 .tit,#plusm,#d3r{display:contents}
 .ct,.ic,.poi,#dock,#mini,#plusb,#bfond,#d3g,#d3j{display:none}
@@ -112,9 +113,9 @@ aside.on{display:block}
 #d3r{display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:2;width:min(340px,100%);grid-template-columns:1fr 1fr;gap:8px;padding:10px;background:var(--bg);border-radius:10px;box-shadow:0 2px 14px #0006}#d3r.on{display:grid}
 #d3r label{grid-column:1/-1}#d3 #d3r label input{flex:1;width:auto}#d3r #d3p{grid-column:1/-1}
 #d3 #d3m{left:8px;right:8px;width:auto;max-width:560px;height:56%;bottom:28px}
-#d3 #d3o{left:8px;right:8px;width:auto;max-width:560px;max-height:min(52%,calc(100% - 110px));bottom:28px;padding:8px 12px}
-#d3o .ct{font-size:14px;margin-left:auto}#d3o:not(.tout) .det{display:none}#d3o .act{grid-template-columns:1fr 1fr;margin:0}#d3o:not(.tout) .act :is([data-o=undo],[data-o=redo]){display:none}
-#d3:has(#d3m:not([hidden]),#d3o:not([hidden])) :is(#d3v,#d3j){display:none!important}
+#d3 :is(#d3o,#d3q){left:8px;right:8px;width:auto;max-width:560px;max-height:min(52%,calc(100% - 110px));bottom:28px;padding:8px 12px}
+:is(#d3o,#d3q) .ct{font-size:14px;margin-left:auto}:is(#d3o,#d3q):not(.tout) .det{display:none}:is(#d3o,#d3q) .act{grid-template-columns:1fr 1fr;margin:0}:is(#d3o,#d3q):not(.tout) .act :is([data-o=undo],[data-o=redo]){display:none}
+#d3:has(#d3m:not([hidden]),:is(#d3o,#d3q):not([hidden])) :is(#d3v,#d3j){display:none!important}
 #d3 #d3h2{top:72px;bottom:auto;width:max-content;max-width:calc(100% - 16px)}
 #d3s{left:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:20px}#d3s.on{white-space:normal}
 }
@@ -136,8 +137,8 @@ header{grid-column:1/-1;min-height:48px;padding:2px 8px 2px 14px}#plusm{top:50px
 aside{grid-column:2;justify-self:end;align-self:stretch;width:min(360px,62%);height:auto;border-radius:0}.poi::before{content:none}
 #mini{bottom:26px;margin-left:0;grid-template-columns:minmax(90px,1fr) repeat(3,auto);align-items:center;width:max-content;max-width:calc(100% - 84px);padding:6px 6px 6px 12px}#mini b{grid-column:auto}#mini button{padding:0 10px}
 .pt.clavier{grid-template-columns:0 minmax(0,1fr)}
-#d3 :is(#d3m,#d3o){top:72px;bottom:26px;height:auto;max-height:none;width:330px}#d3 #d3m{right:auto}#d3 #d3o{left:auto}
-.tactile #d3.pied:has(#d3o:not([hidden])) #d3j{display:block!important}
+#d3 :is(#d3m,#d3o,#d3q){top:72px;bottom:26px;height:auto;max-height:none;width:330px}#d3 #d3m{right:auto}#d3 :is(#d3o,#d3q){left:auto}
+.tactile #d3.pied:has(:is(#d3o,#d3q):not([hidden])) #d3j{display:block!important}
 }
 /* Au doigt, les gestes remplacent les flèches ; il reste le nord et le zoom. À pied, une manette. */
 .tactile #d3 #d3v{left:auto;right:8px;bottom:34px;grid-template-columns:44px}.tactile #d3v button:not([data-v=nord],[data-v=approche],[data-v=recule]){display:none}

@@ -122,7 +122,7 @@ window.Facades3D = (() => {
     }
 
     // Nombre d'étages : celui de l'IGN s'il tient dans la hauteur mesurée, sinon un tous les trois mètres
-    const corps = hm - 0.35, et = b.et && corps / b.et > 2.35 && corps / b.et < 4 ? b.et : Math.max(1, Math.round(corps / (st === 'ville' && (!b.an || b.an < 1945) ? 3.15 : 2.85)));
+    const corps = hm - 0.35, et = b.cor?.et ? Math.min(b.et, Math.max(1, Math.floor(corps / 2.1))) : b.et && corps / b.et > 2.35 && corps / b.et < 4 ? b.et : Math.max(1, Math.round(corps / (st === 'ville' && (!b.an || b.an < 1945) ? 3.15 : 2.85)));
     const vieux = st === 'ville' && (!b.an || b.an < 1950), pas = st === 'barre' ? 3.1 : st === 'recent' ? 3 : vieux ? 2.05 : 2.9;
     const rez = et === 1 ? corps : Math.min(com.length ? 3.5 : vieux ? 3.2 : 2.9, corps * 0.62), hf = et > 1 ? (corps - rez) / (et - 1) : 0;
     const nt = Math.max(1, Math.round(L / pas)), l = L / nt, clair = mele(T, BL, 0.55);
@@ -140,7 +140,7 @@ window.Facades3D = (() => {
     if (st === 'ville') {
       // Une façade large réunit plusieurs maisons de 5 à 6 mètres : chacune a sa porte, et sa nuance sur les anciennes
       const nm = vieux && L > 9.5 ? Math.max(1, Math.round(L / 5.6)) : 1, lm = L / nm, k = Math.max(1, Math.round(lm / (vieux ? 2.05 : 2.7))), lt = lm / k, w = vieux ? Math.min(1.05, lt - 0.7) : Math.min(1.5, lt - 0.9);
-      const S = vieux ? rgb(['#cfc7b5', '#d8d3c6', '#b9a98a', '#a9553f'][Math.floor(hasard(n, 13) * 4)]) : BL, nuance = (i) => (nm > 1 && !b.vu ? mele(T, hasard(n, 40 + i) < 0.5 ? [0, 0, 0] : BL, hasard(n, 50 + i) * 0.22) : T), bandes = vieux && hasard(n, 14) < 0.55, fer = vieux && rue && (b.vu ? b.vu.fer : hasard(n, 28) < 0.35), raies = vieux && rue && b.mat === 'brique' && (b.vu ? b.vu.raies : hasard(n, 29) < 0.3), blanc = vieux && rue && b.mat === 'brique' && (b.vu ? b.vu.pied : hasard(n, 30) < 0.32), oriel = vieux && rue && et > 1 && w > 0.7 && hasard(n, 15) < 0.24;
+      const S = vieux ? rgb(['#cfc7b5', '#d8d3c6', '#b9a98a', '#a9553f'][Math.floor(hasard(n, 13) * 4)]) : BL, nuance = (i) => (nm > 1 && !b.vu ? mele(T, hasard(n, 40 + i) < 0.5 ? [0, 0, 0] : BL, hasard(n, 50 + i) * 0.22) : T), bandes = vieux && hasard(n, 14) < 0.55, fer = vieux && rue && (b.vu?.fer ?? hasard(n, 28) < 0.35), raies = vieux && rue && b.mat === 'brique' && (b.vu?.raies ?? hasard(n, 29) < 0.3), blanc = vieux && rue && b.mat === 'brique' && (b.vu?.pied ?? hasard(n, 30) < 0.32), oriel = vieux && rue && et > 1 && w > 0.7 && hasard(n, 15) < 0.24;
       const encadre = (q, i, tb) => { if (vieux) { V(q[0] - 0.12, q[1] + 0.12, q[3], q[3] + 0.26, 0, 0.05, S); if (hasard(n, 16) < 0.6) V(q[0] + (q[1] - q[0]) / 2 - 0.1, q[0] + (q[1] - q[0]) / 2 + 0.1, q[3], q[3] + 0.33, 0, 0.09, S); } V(q[0] - 0.08, q[1] + 0.08, q[2] - 0.1, q[2], 0, 0.11, vieux ? S : GR); fenetre(q, { m: 2, traverse: vieux ? 0.28 : 0, volet: volet(i), tableau: tb || (vieux ? nuance(0) : PR) }); };
       const logis = (s0, s1) => {
         for (let m = 0; m < nm; m++) {
