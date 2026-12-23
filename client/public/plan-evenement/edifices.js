@@ -75,13 +75,17 @@ window.Edifices = (() => {
     { k: 'compris', x: 655447, y: 7105778, ry: 0, r: [-6, 6, -9, 9], s: 92, h: 12.2 }, // portique du pont basculant Trystram, dessiné avec lui
     { k: 'laac', x: 656603.2, y: 7105767.3, ry: 0.2321, r: [-8, 8, -8, 8], s: 2296, h: 10.7 },
     { k: 'voiles-legende', x: 655600, y: 7104600, ry: 0, r: [-4, 4, -9, 0], s: 207, h: 9 },
+    { k: 'port-siege', x: 655900, y: 7105200, ry: 0, r: [40, 60, -122, -98], s: 1106, h: 18.5 },
+    { k: 'bureaux-guillain', x: 655900, y: 7105200, ry: 0, r: [85, 180, -66, 10], s: 983, h: 17 },
+    { k: 'pavillon-guillain', x: 655900, y: 7105200, ry: 0, r: [-32, -22, -27, -15], s: 826, h: 6 },
+    { k: 'halle-bleue', x: 655900, y: 7105200, ry: 0, r: [-78, -66, -46, -34], s: 1517, h: 11.8 },
     { k: 'musee-portuaire', x: 655850.35, y: 7104856.8, ry: 0.9146, r: [-8, 8, -22, -8], s: 1490, h: 19 },
     { k: 'mrei', x: 655575, y: 7104620, ry: 0, r: [-11, 0, -13, -3], s: 1626, h: 7.8 },
     { k: 'pole-marine', x: 655775, y: 7104380, ry: -0.3886, r: [-60, 10, -50, 10], s: 11278, h: 14 },
   ];
   /** Ouvrages dessinés à part et posés en un point : modèle, Lambert 93, orientation. */
   const OUVRAGES = [['pont-rosendael', 656890, 7104492, 0], ['pont-carnot', 656858, 7105216, 0], ['pont-furnes', 656555, 7103948, 0], ['pont-ghesquiere', 654097, 7103347, 0], ['pont-mole2', 655560, 7105474, 0], ['pont-trystram', 655472, 7105779, 0], ['pont-samaritaine', 655362, 7104545, 0], ['pont-universite', 655655, 7104720, 0], ['pont-pertuis', 655760, 7104708, 0], ['pont-texel', 656130, 7105348, 0], ['pont-bains', 656775, 7105662, 0],
-    ['passerelle', 656279, 7105991, 0], ['portail-malo', 657253.3, 7105827.3, 2.746], ['camping-licorne', 659240, 7106440, 0], ['steles', 655948.3, 7104468.2, 0]];
+    ['passerelle', 656279, 7105991, 0], ['portail-malo', 657253.3, 7105827.3, 2.746], ['camping-licorne', 659240, 7106440, 0], ['steles', 655948.3, 7104468.2, 0], ['guillain', 655963.7, 7105255, 0.35]];
   /** Garde-corps des ponts vus sur photo : Lambert 93, rayon, couleur ; 0 quand monuments3d-ponts.js dessine les poutres et les garde-corps ; -1 : pont à ne pas dessiner. Un 1 final garde le pont au niveau du sol. */
   const PONTS = [
     [655787, 7103986, 14, '#b9bcb8', 1], [655878, 7103994, 9, '#b9bcb8', 1], // quai de Mardyck, au niveau du pont de l'Europe
@@ -128,6 +132,7 @@ window.Edifices = (() => {
       }
       // Monuments dont la BD TOPO ne donne que le point
       for (const [k, n, X, Y, ry] of [['jean-bart', 'Statue de Jean Bart', 656238.7, 7104507.5, 0.222], ['allies', 'Mémorial des Alliés', 656487.7, 7106030.8, 1.35]]) for (const p of [...(env.pts || []), ...zones]) if (p.k === 'Monument' && Math.hypot(p.x - px(X), p.y - py(Y)) < 6) Object.assign(p, { mon: k, n, ry });
+      if (env.pts) env.pts = env.pts.filter((p) => p.k !== 'Monument' || Math.hypot(p.x - px(655963.7), p.y - py(7105255)) > 14); // monument à Guillain, dessiné à part
       if (env.pts) for (const [k, X, Y, ry] of OUVRAGES) env.pts.push({ k: 'Ouvrage', d: '', n: '', h: 0, x: px(X), y: py(Y), ry, mon: k });
       if (env.pts) for (const [X, Y, d, t] of window.TERRASSES || []) env.pts.push({ k: 'Ouvrage', d: '', n: '', h: 0, x: px(X), y: py(Y), ry: Math.atan2(Math.sin((d * Math.PI) / 180), -Math.cos((d * Math.PI) / 180)), mon: 'terrasse', t });
       // Blockhaus : béton brut, sans fenêtres ni toit ; celui de la plage de Leffrinckoucke est couvert de miroirs
