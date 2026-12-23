@@ -100,6 +100,16 @@ window.Ville3D = (() => {
     /** Sol à huit points par mètre, utile seulement sous les pas : à part, pour que les façades puissent venir de plus loin. */
     const solNet = (c) => { const g = new X.Group(); if (!(c.r[0] >= box[0] && c.r[1] >= box[1] && c.r[2] <= box[2] && c.r[3] <= box[3])) g.add(o.sol(c.q.Z, [c.r[0], c.r[1]], PAS, PAS, 8, -0.02, false, 4)); TR.eclairer(g); return g; };
     /** Façades, toits du LiDAR, arbres et haies d'une parcelle. */
+    /** Relevé LiDAR propre à une parcelle dont des bâtiments sortent de celui du quartier, demandé d'avance pour ne pas faire attendre la suivante. */
+    const horsReleve = (c) => { const r = c.q.rel, C = r && [r.x, r.y, r.x + r.l / 2, r.y + r.h / 2]; return c.b.filter((b) => !(C && b.x0 >= C[0] && b.y0 >= C[1] && b.x1 <= C[2] && b.y1 <= C[3])); };
+    const precharger = (c) => {
+      if (c.lid) return c.lid;
+      const l = horsReleve(c);
+      if (!l.some((b) => b.s > 300)) return null;
+      const e = etendue(l, 3);
+      e[2] = e[0] + Math.ceil((e[2] - e[0]) / 30) * 30;
+      return (c.lid = Promise.resolve(L93.lidar(site, e)).catch(() => null));
+    };
     const detailler = async (c) => {
       let t = performance.now();
       const souffle = async () => { if (performance.now() - t > 9) { await pause(); t = performance.now(); } };
@@ -110,7 +120,7 @@ window.Ville3D = (() => {
         const e = etendue(l, 3), reste = l.filter((b) => !b.toit);
         // Un bâtiment à cheval sur la limite d'un relevé a droit au sien, pour ne pas finir en boîte
         let propre = null;
-        if (!releve && l.some((b) => b.s > 300)) { e[2] = e[0] + Math.ceil((e[2] - e[0]) / 30) * 30; propre = await L93.lidar(site, e); t = performance.now(); }
+        if (!releve && l.some((b) => b.s > 300)) { e[2] = e[0] + Math.ceil((e[2] - e[0]) / 30) * 30; propre = await precharger(c); c.lid = null; t = performance.now(); }
         const rr = releve ? r : L93.relief(Z.B, propre, e);
         for (const b of reste) { if (releve) TO.poser([b], r, Z.B); else if (!propre) b.toit = TO.plat(b); await souffle(); }
         if (propre) { await TO.poserParPas(reste, rr, Z.B); t = performance.now(); for (const b of reste) b.toit ||= TO.plat(b); }
@@ -208,8 +218,8 @@ window.Ville3D = (() => {
       if (trop > 0) poses.filter((q) => ecart(q.L, fx, fy) > D + 450).sort((a, b) => a.vu - b.vu).slice(0, trop).forEach(oublier);
     };
     /** Portée des façades détaillées, et du sol net. Un appareil à la peine la réduit (alleger). */
-    let aise = 1;
-    const detail = () => (R.mode === 'pied' ? VUE.pied : R.r < 900 ? Math.min(VUE.haut, 90 + R.r * 0.7) : 0) * aise, sousLesPas = () => (R.mode === 'pied' ? 130 : R.r < 260 ? 60 + R.r * 0.45 : 0);
+    let aise = 1, peine = 0;
+    const detail = () => { if (aise < 1 && performance.now() - peine > 45000) aise = 1; return (R.mode === 'pied' ? VUE.pied : R.r < 900 ? Math.min(VUE.haut, 90 + R.r * 0.7) : 0) * aise; }, sousLesPas = () => (R.mode === 'pied' ? 130 : R.r < 260 ? 60 + R.r * 0.45 : 0);
     const enScene = (c, cle, g) => {
       c[cle] = g;
       c.vu = performance.now();
@@ -234,9 +244,10 @@ window.Ville3D = (() => {
           const S = sousLesPas(), nets = toutes.filter((c) => c.net);
           if (nets.length > 26) for (const c of nets.filter((k) => ecart(k.r, ...foyer) > S + 120).sort((a, b) => ecart(b.r, ...foyer) - ecart(a.r, ...foyer)).slice(0, nets.length - 26)) { liberer(c.net); c.net = null; }
           // Le sol sous les pas d'abord, puis les façades, de la plus proche à la plus lointaine
-          const file = [...toutes.filter((k) => !k.net && k.loin && ecart(k.r, ...foyer) < S).map((c) => [c, 'net', priorite(c.r) - 60]), ...toutes.filter((k) => !k.fin && k.loin && ecart(k.r, ...foyer) < D).map((c) => [c, 'fin', priorite(c.r)])].sort((a, b) => a[2] - b[2])[0];
-          if (!file) break;
-          const [c, cle] = file, g = cle === 'net' ? solNet(c) : await detailler(c);
+          const file = [...toutes.filter((k) => !k.net && k.loin && ecart(k.r, ...foyer) < S).map((c) => [c, 'net', priorite(c.r) - 60]), ...toutes.filter((k) => !k.fin && k.loin && ecart(k.r, ...foyer) < D).map((c) => [c, 'fin', priorite(c.r)])].sort((a, b) => a[2] - b[2]);
+          if (!file.length) break;
+          for (const [k, n] of file.slice(0, 6)) if (n === 'fin') precharger(k);
+          const [c, cle] = file[0], g = cle === 'net' ? solNet(c) : await detailler(c);
           if (ferme || !quartiers.has(c.q.cle)) { liberer(g); if (ferme) return; continue; }
           enScene(c, cle, g);
           await pause();
@@ -284,7 +295,7 @@ window.Ville3D = (() => {
     return {
       suivre, image, brume: VUE.brume,
       /** L'affichage peine : le détail se resserre autour du point regardé, jusqu'à la moitié de sa portée. */
-      alleger: () => { aise = Math.max(0.45, aise * 0.8); for (const q of quartiers.values()) for (const c of q.cases || []) if (c.fin && !c.passe && ecart(c.r, ...foyer) > detail() + 80) simplifier(c); },
+      alleger: () => { if (encours || pris) return; /* c'est la préparation qui occupe l'appareil, pas l'affichage */ peine = performance.now(); aise = Math.max(0.45, aise * 0.8); for (const q of quartiers.values()) for (const c of q.cases || []) if (c.fin && !c.passe && ecart(c.r, ...foyer) > detail() + 80) simplifier(c); },
       /** Redessine la parcelle d'un bâtiment dont la façade vient d'être corrigée. */
       refaire: (b) => {
         for (const q of quartiers.values()) for (const c of q.cases || []) if (c.b.includes(b)) { if (c.loin) liberer(c.loin); simple(c); if (c.fin) { liberer(c.fin); c.fin = null; c.passe = false; } }
