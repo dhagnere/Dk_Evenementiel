@@ -99,7 +99,7 @@ const carross=r=>!r.parc&&(r.a&&r.t!=='Route empierrée'||/^(Bretelle|Rond|Type)
   // Voies : allées, puis chaussées bordées d'un trait clair, enfin l'axe des rues à double sens
   const voit=RT.filter(r=>r.p.some(p=>p[0]>o[0]-150&&p[0]<o[0]+w+150&&p[1]>o[1]-150&&p[1]<o[1]+d+150)).map(r=>env0.souterrain?.rogner(r)||r),ch1=voit.filter(carross),al=voi?[]:voit.filter(r=>/^(Sentier|Chemin|Escalier|Piste)|empierr/.test(r.t));
   for(const r of al)tr(r,/^Sentier|^Escal/.test(r.t)?2:3,genre?'#000':'#a79a80');for(const r of al)tr(r,/^Sentier|^Escal/.test(r.t)?1.7:2.7,genre?'#000':'#c9bea5');
-  for(const r of ch1)tr(r,lg(r)+.5,genre?'#000':'#dedbd2');for(const r of ch1)if(!r.clair)tr(r,lg(r),mac);for(const r of ch1)if(r.clair)tr(r,lg(r),genre?'#000':VR.motif(c,'dalle',k,o));if(genre){if(voi)VR.dessus(voi,c,k,o,w,d,true);return}
+  for(const r of ch1)tr(r,lg(r)+.5,genre?'#000':'#dedbd2');for(const r of ch1)if(r.clair)tr(r,lg(r),genre?'#000':VR.motif(c,'dalle',k,o));for(const r of ch1)if(!r.clair)tr(r,lg(r),mac);if(genre){if(voi)VR.dessus(voi,c,k,o,w,d,true);return}
   c.lineCap='butt';c.setLineDash([2.5*k,2.5*k]);for(const r of ch1){if(!r.d||r.clair||(r.l||0)<5)continue;const l=x.along(r.p,1);if(l.length>20)tr({p:l.slice(8,-8)},.13,'#e9e7e0')}c.setLineDash([]);if(voi)VR.dessus(voi,c,k,o,w,d);c.lineJoin='round';
   for(const r of env0.fer){tr(r,3.2,'#7b7368');c.setLineDash([.25*k,.4*k]);tr(r,2.3,'#4f4842');c.setLineDash([]);tr(r,1.55,'#c3c5c6');tr(r,1.38,'#6d655b')}
   c.lineCap='round';
