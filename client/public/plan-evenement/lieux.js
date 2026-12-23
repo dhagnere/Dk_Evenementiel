@@ -171,7 +171,7 @@ window.LieuxIGN = (() => {
       for (const d of dessous) {
         if (d.b[0] > b[2] || d.b[2] < b[0] || d.b[1] > b[3] || d.b[3] < b[1]) continue;
         const n = d.f.properties.nature, fer = 'nombre_de_voies' in d.f.properties && !('largeur_de_chaussee' in d.f.properties), petit = /^(Sentier|Escalier|Piste|Chemin)|empierr/.test(n);
-        if (petit && eau) continue;
+        if (petit && (eau || !/^(Sentier|Escalier|Piste|Chemin)|empierr/.test(f.properties.nature || 'Sentier'))) continue; // une rue ne s'élève pas pour un sentier de berge
         for (let i = 1; i < p.length; i++) for (let j = 1; j < d.p.length; j++) {
           const A = p[i - 1], B = p[i], C = d.p[j - 1], E = d.p[j], u = [B[0] - A[0], B[1] - A[1]], v = [E[0] - C[0], E[1] - C[1]], k = u[0] * v[1] - u[1] * v[0];
           if (Math.abs(k) < 1e-6) continue;
