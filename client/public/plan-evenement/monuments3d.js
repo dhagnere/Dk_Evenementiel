@@ -931,7 +931,7 @@ window.Monuments3D = (() => {
   const dessiner = (b, { P, loin = false }) => {
     const f = MODELES[b.mon?.k];
     if (!f) return null;
-    const g = f(loin), R = new X.Group();
+    const g = f(loin, b), R = new X.Group();
     R.add(g); R.position.set(...P(b.mon.x, b.mon.y, 0)); R.rotation.y = b.mon.ry;
     return R;
   };

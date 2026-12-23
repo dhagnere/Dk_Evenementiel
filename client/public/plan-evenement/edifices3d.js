@@ -253,7 +253,7 @@ window.Edifices3D = (() => {
     [/^(Enseignement primaire|Collège|Lycée|Haras|Parc zoologique|Gendarmerie|Caserne de pompiers)/, 'grille', 1.8],
     [/^(Autre équipement sportif|Piscine|Sports|Camping|Parc de loisirs|Déchèterie|Station d'épuration|Station de pompage|Aérodrome|Terrain|Centre équestre|Golf|Usine)/, 'grillage', 2],
   ];
-  const cloture = (z) => { if (z.clos) return z.clos; if (z.f) return null; if (z.k === 'Espace public' && /Cimetière/i.test(z.n)) return ['mur', 2]; const c = CLOTURE.find(([r]) => r.test(z.k)); return c && [c[1], c[2]]; };
+  const cloture = (z) => { if (z.ouvert) return null; if (z.clos) return z.clos; if (z.f) return null; if (z.k === 'Espace public' && /Cimetière/i.test(z.n)) return ['mur', 2]; const c = CLOTURE.find(([r]) => r.test(z.k)); return c && [c[1], c[2]]; };
   const maille = () => m('#ffffff', { map: texture('maille', 64, 64, (g) => { g.clearRect(0, 0, 64, 64); g.strokeStyle = '#2f6b45'; g.lineWidth = 5; g.strokeRect(0, 0, 64, 64); }, 1), alphaTest: 0.35, side: X.DoubleSide, roughness: 0.6 });
 
   const barreaux = () => m('#ffffff', { map: texture('barreaux', 128, 16, (g) => { g.clearRect(0, 0, 128, 16); g.fillStyle = '#24473a'; for (let i = 0; i < 4; i++) g.fillRect(i * 32 + 12, 0, 7, 16); }, 1), alphaTest: 0.35, side: X.DoubleSide, roughness: 0.5 });

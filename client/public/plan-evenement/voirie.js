@@ -184,6 +184,8 @@
       else if (h === 'service' && t.service !== 'parking_aisle' && !leve(t)) { const m = jalons(o.p, 5); if (m.length && m.filter((j) => I.proche(j.x, j.y, 4, j.u)).length < m.length * 0.6) V.allees.push({ p: o.p, l: nombre(t.width, 3.5), m: REVET(t) || 'macadam' }); }
     }
 
+    // Dans un camping ou un parc, une desserte n'est pas une rue : enrobé clair ou stabilisé, sans bordure
+    for (const z of q.zones || []) { const g = z.k === 'Camping' ? 'enrobeClair' : z.k === 'Espace public' && /parc|jardin|square/i.test(z.n || '') ? 'stabilise' : null; if (g && z.p?.[0]) for (const a of V.allees) if (a.m === 'macadam' || a.m === 'enrobe') { const n = a.p.filter((p) => dedans(p[0], p[1], z.p)).length; if (n > a.p.length / 2) { a.m = g; a.l = Math.min(a.l, 3.2); } } }
     // Surfaces : places, pelouses, massifs, stationnements
     const aire = (r) => Math.abs(r.reduce((a, p, i) => { const n = r[(i + 1) % r.length]; return a + p[0] * n[1] - n[0] * p[1]; }, 0) / 2);
     const allees = lignes.filter((o) => o.t.highway === 'service'), parcs = [];
