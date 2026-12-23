@@ -95,6 +95,7 @@ window.Voirie3D = (() => {
     const D = pinceau(c, k, o, w, d, genre); c.save(); c.lineCap = 'butt'; c.lineJoin = 'round';
     for (const q of V.paves) D.trait(q.p, q.l, q.m === 'dalle' ? 'dalle' : q.m);
     for (const q of V.bus) { if (!genre) D.trait(q.p, q.l + 0.4, '#8f8c84'); D.trait(q.p, q.l, 'beton'); if (!genre) D.tirets(q.p, q.l, 'rgba(70,66,58,.5)', 0.05, 4.95); }
+    D.surface(V.parcs.filter((q) => q.rue).map((q) => q.p), 'macadam'); // le long des rues, la place mord sur la chaussée dessinée
     if (genre) { c.restore(); return; }
     for (const q of V.bus) {
       if (q.sens === 2) D.tirets(q.p, 0.12, BLANC, 1.5, 5);
