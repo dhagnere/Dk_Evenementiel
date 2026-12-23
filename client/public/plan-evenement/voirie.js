@@ -17,10 +17,13 @@
   // ————— Lecture d'un carreau auprès d'Overpass, quand le serveur ne l'a pas encore —————
   /** Service public tenu par des bénévoles, sur deux machines : une demande à la fois, et une pause dès que l'une se dit saturée. */
   const OVERPASS = ['https://lz4.overpass-api.de/api/interpreter', 'https://overpass-api.de/api/interpreter'];
+  /** Version du relevé : 2 depuis que commerces, lampadaires, murets, jeux et statues y sont. Un carreau plus ancien est relu. */
+  const VERSION = 2;
   let machine = 0, pauseJusqua = 0, file = Promise.resolve();
   /** Ce que la vue 3D sait dessiner ; le reste des étiquettes est laissé de côté. */
-  const ETIQUETTES = /^(highway|footway|service|surface|lanes|oneway|width|access|bus|psv|bicycle|foot|segregated|covered|tunnel|maxheight|layer|bridge|area|amenity|parking|capacity|landuse|leisure|natural|barrier|height|crossing|crossing:markings|direction|traffic_signals:direction|shelter|name|busway(:.*)?|cycleway(:.*)?|oneway:bicycle|indoor|motor_vehicle)$/;
-  const requeteDe = (b) => `[out:json][timeout:40][bbox:${b.map((v) => v.toFixed(4)).join()}];(way[highway];node[highway~"^(traffic_signals|crossing|bus_stop)$"];way[amenity~"^(parking|parking_space)$"];way[landuse~"^(grass|flowerbed|village_green|recreation_ground)$"];way[natural~"^(scrub|shrubbery)$"];way[barrier~"^(hedge|fence|guard_rail)$"];node[barrier~"^(bollard|gate|lift_gate|swing_gate|block)$"];node[amenity~"^(bench|bicycle_parking|waste_basket|bicycle_rental)$"];relation[type=multipolygon][highway];relation[type=multipolygon][amenity=parking];relation[type=multipolygon][landuse=grass];);out geom;`;
+  const ETIQUETTES = /^(highway|footway|service|surface|lanes|oneway|width|access|bus|psv|bicycle|foot|segregated|covered|tunnel|maxheight|layer|bridge|area|amenity|parking|capacity|landuse|leisure|natural|barrier|height|crossing|crossing:markings|direction|traffic_signals:direction|shelter|name|busway(:.*)?|cycleway(:.*)?|oneway:bicycle|indoor|motor_vehicle|shop|office|craft|tourism|historic|memorial|artwork_type|playground|sport|man_made|advertising|fountain|material|ship:type|building|vacant|disused:shop)$/;
+  const COMMERCES = 'restaurant|cafe|bar|pub|fast_food|bank|pharmacy|post_office|cinema|ice_cream|dentist|doctors|veterinary|driving_school';
+  const requeteDe = (b) => `[out:json][timeout:40][bbox:${b.map((v) => v.toFixed(4)).join()}];(way[highway];node[highway~"^(traffic_signals|crossing|bus_stop|street_lamp)$"];way[amenity~"^(parking|parking_space)$"];way[landuse~"^(grass|flowerbed|village_green|recreation_ground|allotments|cemetery)$"];way[natural~"^(scrub|shrubbery|water|sand)$"];way[barrier~"^(hedge|fence|guard_rail|wall|retaining_wall)$"];node[barrier~"^(bollard|gate|lift_gate|swing_gate|block)$"];node[amenity~"^(bench|bicycle_parking|waste_basket|bicycle_rental|drinking_water|clock|bbq|recycling|post_box|vending_machine|charging_station)$"];nwr[amenity~"^(fountain|shelter|toilets|${COMMERCES})$"];nwr[shop];nwr[office][name];nwr[craft][name];nwr[tourism~"^(hotel|artwork|information|picnic_site)$"];nwr[historic~"^(memorial|monument|cannon|wayside_cross|wayside_shrine|ship)$"];nwr[leisure~"^(park|garden|playground|pitch|picnic_table|fitness_station|dog_park|outdoor_seating|swimming_pool|miniature_golf)$"];nwr[playground];nwr[man_made~"^(flagpole|mast|planter|cross|obelisk)$"];nwr[advertising];relation[type=multipolygon][highway];relation[type=multipolygon][amenity=parking];relation[type=multipolygon][landuse=grass];);out geom;`;
   /** Assemble les morceaux d'un multipolygone en contours fermés. */
   const raccorder = (morceaux) => {
     const meme = (a, b) => a.lat === b.lat && a.lon === b.lon, reste = morceaux.filter((m) => m.length > 1).map((m) => [...m]), finis = [];
@@ -36,7 +39,7 @@
   };
   /** Objets allégés : identifiant, étiquettes utiles, points en millionièmes de degré depuis le coin du carreau. */
   const alleger = (elements, lon, lat) => {
-    const T = { n: [], l: [], s: [] }, plat = (g) => g.flatMap((p) => (p ? [Math.round((p.lon - lon) * 1e6), Math.round((p.lat - lat) * 1e6)] : []));
+    const T = { v: VERSION, n: [], l: [], s: [] }, plat = (g) => g.flatMap((p) => (p ? [Math.round((p.lon - lon) * 1e6), Math.round((p.lat - lat) * 1e6)] : []));
     for (const e of elements) {
       const t = Object.fromEntries(Object.entries(e.tags || {}).filter(([k]) => ETIQUETTES.test(k)).map(([k, v]) => [k, String(v).slice(0, 80)]));
       if (e.type === 'node') T.n.push({ id: e.id, t, p: plat([e]) });
@@ -65,17 +68,40 @@
   const lireTuile = (cle) => {
     if (!memoire.has(cle)) {
       const relire = () => { const p = file.then(() => interroger(cle)); file = p.catch(() => null).then(() => new Promise((r) => setTimeout(r, 400))); return p; };
-      const p = fetch(`/api/voirie/tuiles/${cle}`, { credentials: 'include' }).then(async (r) => {
+      const duServeur = () => fetch(`/api/voirie/tuiles/${cle}`, { credentials: 'include' }).then(async (r) => {
         if (!r.ok) throw new Error(`Voirie : ${r.status}`);
         const T = await r.json();
         if (T.absent) return relire();
-        if (T.perime) relire().catch(() => null); // servi tel quel, rafraîchi pour la prochaine fois
+        if (T.perime || (T.v || 1) < VERSION) relire().catch(() => null); // servi tel quel, rafraîchi pour la prochaine fois
         return T;
-      }).then((T) => { const [i, j] = cle.split('_').map(Number); return { ...T, lon: i * PLON, lat: j * PLAT }; });
+      });
+      const p = duServeur().then((T) => { const [i, j] = cle.split('_').map(Number); return { ...T, lon: i * PLON, lat: j * PLAT }; });
       memoire.set(cle, p);
       p.catch(() => memoire.delete(cle));
     }
     return memoire.get(cle);
+  };
+
+  /** Dunkerque, Malo, Rosendaël, Petite-Synthe, Saint-Pol, Leffrinckoucke : 48 carreaux, du centre vers les bords. */
+  const AGGLOMERATION = []; for (let i = 115; i <= 122; i++) for (let j = 5100; j <= 5105; j++) AGGLOMERATION.push([i, j]);
+  AGGLOMERATION.sort((a, b) => Math.hypot(a[0] - 118.6, a[1] - 5103.4) - Math.hypot(b[0] - 118.6, b[1] - 5103.4));
+  /**
+   * Relève d'avance les carreaux de l'agglomération que le serveur n'a pas encore, un par un et sans presser Overpass, pour qu'aucune
+   * rue ne s'ouvre incomplète. suivi(fait, total) dit où l'on en est ; actif() rend faux pour s'arrêter.
+   */
+  const completer = async (suivi = () => null, actif = () => true) => {
+    const attendre = (ms) => new Promise((r) => setTimeout(r, ms)), r = await fetch('/api/voirie/tuiles', { credentials: 'include' });
+    if (!r.ok) return;
+    const faits = new Set((await r.json()).cles), total = AGGLOMERATION.length, manquants = AGGLOMERATION.map((c) => c.join('_')).filter((c) => !faits.has(c));
+    let rates = 0;
+    suivi(total - manquants.length, total);
+    while (manquants.length && actif() && rates < 6) {
+      await attendre(Math.max(2500, pauseJusqua - Date.now() + 500));
+      if (!actif()) return;
+      const cle = manquants.shift(), p = file.then(() => interroger(cle));
+      file = p.catch(() => null);
+      try { await p; memoire.delete(cle); suivi(total - manquants.length, total); } catch { rates++; manquants.push(cle); }
+    }
   };
 
   /** Relevé brut de la zone L, en mètres depuis le coin nord-ouest de la carte s ; null s'il manque. Un carreau trop lent est laissé de côté. */
@@ -127,6 +153,19 @@
    * Interprète le relevé R dans la zone L. q : couches de l'IGN (b bâtiments, r routes, e eau). largeur(r) : largeur dessinée d'une chaussée.
    * Tout le résultat est fait de nombres et de textes, pour passer d'un atelier à la page.
    */
+  /** Vitrine attendue pour un commerce : mode, bouche, table, service, fleurs, bazar, vide (local fermé), hotel ; '' si ce n'en est pas un. */
+  const genreCommerce = (t) => {
+    if (t.shop === 'vacant' || t['disused:shop']) return 'vide';
+    const s = t.shop, a = t.amenity;
+    if (s) return /^(clothes|shoes|jewelry|optician|bag|fashion|fabric|tailor|watches|boutique|leather|perfumery|cosmetics|baby_goods|sports|second_hand|charity)$/.test(s) ? 'mode' : /^(bakery|pastry|butcher|cheese|seafood|greengrocer|convenience|deli|chocolate|confectionery|alcohol|wine|beverages|frozen_food|farm|tea|coffee|supermarket|health_food)$/.test(s) ? 'bouche' : /^(hairdresser|beauty|estate_agent|insurance|travel_agency|laundry|dry_cleaning|funeral_directors|tattoo|massage|copyshop|money_lender|bookmaker|locksmith)$/.test(s) ? 'service' : /^(florist|garden_centre)$/.test(s) ? 'fleurs' : 'bazar';
+    if (/^(restaurant|cafe|bar|pub|fast_food|ice_cream)$/.test(a || '')) return 'table';
+    if (/^(bank|post_office|cinema|dentist|doctors|veterinary|driving_school)$/.test(a || '')) return 'service';
+    if (a === 'pharmacy') return 'pharmacie';
+    if (t.tourism === 'hotel') return 'hotel';
+    return t.office || t.craft ? 'service' : '';
+  };
+  /** Centre, longueur, largeur et direction d'un contour allongé. */
+  const cadreDe = (p) => { let m = 0, u = [1, 0]; for (let i = 0; i < p.length; i++) for (let j = 0; j < i; j++) { const l = Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]); if (l > m) { m = l; u = [(p[i][0] - p[j][0]) / l, (p[i][1] - p[j][1]) / l]; } } if (m < 6) return null; const a = p.map((q) => q[0] * u[0] + q[1] * u[1]), b = p.map((q) => -q[0] * u[1] + q[1] * u[0]), s = (Math.min(...a) + Math.max(...a)) / 2, t = (Math.min(...b) + Math.max(...b)) / 2; return { x: s * u[0] - t * u[1], y: s * u[1] + t * u[0], a: Math.atan2(u[1], u[0]), l: m, w: Math.max(...b) - Math.min(...b) }; };
   const preparer = (R, q, L, largeur) => {
     // L'IGN décrit parfois les allées d'un parking comme des rues : le parking suffit
     const surfaceP = R.s.filter((o) => /^parking$/.test(o.t.amenity || '') && !/street_side|lane|multi|underground|rooftop/.test(o.t.parking || '')).map((o) => o.p);
@@ -134,7 +173,7 @@
     const carross = (r) => !r.parc && !r.jardin && ((r.a && r.t !== 'Route empierrée') || /^(Bretelle|Rond|Type)/.test(r.t)), I = index(q.r.filter(carross), largeur), ici = (x, y) => x > L[0] && y > L[1] && x < L[2] && y < L[3];
     const bat = q.b || [], enBat = (x, y) => bat.find((b) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && dans(x, y, b.p[0]));
     const eau = q.e || [], mouille = (x, y) => eau.some((r) => dedans(x, y, r)), souterrain = (t) => t.tunnel === 'yes' || +t.layer < 0 || t.indoor === 'yes', leve = (t) => t.bridge && t.bridge !== 'no';
-    const V = { bandes: [], bus: [], pistes: [], allees: [], places: [], herbe: [], massifs: [], parcs: [], baies: [], zebres: [], arrets: [], feux: [], traits: [], bornes: [], barrieres: [], haies: [], clotures: [], bancs: [], arceaux: [], corbeilles: [], panneaux: [], pas: [], paves: [] };
+    const V = { bandes: [], bus: [], pistes: [], allees: [], places: [], herbe: [], massifs: [], parcs: [], baies: [], zebres: [], arrets: [], feux: [], traits: [], bornes: [], barrieres: [], haies: [], clotures: [], bancs: [], arceaux: [], corbeilles: [], panneaux: [], pas: [], paves: [], com: [], lampes: [], murs: [], statues: [], jeux: [], jardins: [], navires: [] };
     const ROUTE = /^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|road|busway)(_link)?$/;
     const busSeul = (t) => t.highway === 'busway' || (/^(yes|designated)$/.test(t.bus || t.psv || '') && /^(no|private)$/.test(t.access || t.motor_vehicle || ''));
     const roule = (t) => ROUTE.test(t.highway || '') || busSeul(t);
@@ -279,6 +318,30 @@
     }
     for (const z of V.zebres) if (z.feu) for (const s of [-1, 1]) { const u = [Math.cos(z.a), Math.sin(z.a)], n = [-u[1] * s, u[0] * s], e = z.w / 2 + 0.55; poser(z.x + n[0] * e + u[0] * (z.l / 2 + 0.3) * s, z.y + n[1] * e + u[1] * (z.l / 2 + 0.3) * s, Math.atan2(-n[0], -n[1]), { pieton: 1 }); }
 
+    // Commerces, statues, jeux et mobilier des parcs. Un objet dessiné en surface est ramené à son milieu
+    const milieu = (p) => { const a = p.map((q) => q[0]), b = p.map((q) => q[1]); return [(Math.min(...a) + Math.max(...a)) / 2, (Math.min(...b) + Math.max(...b)) / 2]; }, n2 = (v) => Math.round(v * 100) / 100;
+    for (const o of [...R.n, ...R.s, ...R.l.filter((e) => !e.t.highway && !e.t.barrier)]) {
+      const t = o.t, L1 = Array.isArray(o.p[0]?.[0]) ? o.p[0] : o.p, [x, y] = milieu(L1), s = L1.length > 3 ? aire(L1) : 0;
+      if (!ici(x, y)) continue;
+      const g = genreCommerce(t);
+      if (g) { V.com.push({ x: n2(x), y: n2(y), n: (t.name || '').slice(0, 40), g, ...(s > 400 ? { s: Math.round(s) } : {}) }); continue; }
+      if (t.highway === 'street_lamp') V.lampes.push([n2(x), n2(y)]);
+      else if (t.historic === 'ship') { const m = cadreDe(L1); if (m) V.navires.push({ ...m, n: t.name || '', k: t['ship:type'] || '' }); }
+      else if (/^(memorial|monument|cannon|wayside_cross|wayside_shrine)$/.test(t.historic || '') || t.tourism === 'artwork' || t.amenity === 'fountain' || /^(flagpole|cross|obelisk)$/.test(t.man_made || '')) {
+        const k = t.historic === 'cannon' ? 'canon' : t.man_made === 'flagpole' ? 'mat' : t.historic === 'wayside_cross' || t.man_made === 'cross' ? 'croix' : t.historic === 'wayside_shrine' ? 'oratoire' : t.fountain === 'wallace' || /wallace/i.test(t.artwork_type || '') ? 'wallace' : t.amenity === 'fountain' ? 'fontaine' : /plaque/.test(t.memorial || '') || /mural|graffiti|painting/.test(t.artwork_type || '') ? '' : t.memorial === 'stele' || /st[èe]le/i.test(t.name || '') ? 'stele' : t.artwork_type === 'bust' ? 'buste' : t.artwork_type === 'statue' || t.memorial === 'statue' || /^Statue/i.test(t.name || '') ? 'statue' : t.memorial === 'war_memorial' ? 'morts' : /sculpture|installation/.test(t.artwork_type || '') || t.tourism === 'artwork' ? 'oeuvre' : 'stele';
+        if (k && !enBat(x, y)) V.statues.push({ x: n2(x), y: n2(y), k, n: t.name || '', m: t.material || '', s: Math.round(s) });
+      } else if (t.playground || /^(playground|picnic_table|fitness_station|outdoor_seating)$/.test(t.leisure || '') || (t.leisure === 'pitch' && t.sport)) {
+        const k = t.playground ? `jeu:${t.playground}` : t.leisure === 'pitch' ? `sport:${t.sport.split(';')[0]}` : t.leisure;
+        V.jeux.push({ x: n2(x), y: n2(y), k, ...(s > 6 ? { p: L1.map((q) => [n2(q[0]), n2(q[1])]) } : {}) });
+      } else if (t.amenity === 'toilets' && !enBat(x, y)) V.jeux.push({ x: n2(x), y: n2(y), k: 'toilettes' });
+      else if (t.amenity === 'shelter' && !enBat(x, y)) V.jeux.push({ x: n2(x), y: n2(y), k: 'abri' });
+      else if (/^(drinking_water|post_box|recycling|bbq)$/.test(t.amenity || '') && !enBat(x, y)) V.jeux.push({ x: n2(x), y: n2(y), k: t.amenity });
+      else if (/^(column|poster_box|billboard|board)$/.test(t.advertising || '') && !enBat(x, y)) V.jeux.push({ x: n2(x), y: n2(y), k: `pub:${t.advertising}` });
+      else if (t.tourism === 'information' && !enBat(x, y)) V.jeux.push({ x: n2(x), y: n2(y), k: 'panneau' });
+      if (s > 30 && (/^(park|garden|dog_park)$/.test(t.leisure || '') || /^(allotments|cemetery)$/.test(t.landuse || ''))) V.jardins.push({ k: t.leisure || t.landuse, n: t.name || '', p: L1.map((q) => [n2(q[0]), n2(q[1])]), s: Math.round(s) });
+    }
+    for (const o of R.l) if (/^(wall|retaining_wall)$/.test(o.t.barrier || '')) V.murs.push({ p: o.p.map((q) => [n2(q[0]), n2(q[1])]), h: Math.min(6, nombre(o.t.height, 0)) || (o.t.barrier === 'wall' ? 0 : 1), m: o.t.material || '' });
+
     // Haies et clôtures, hors des emprises de bâtiment
     for (const o of R.l) if (o.t.barrier) { const h = nombre(o.t.height, 0); if (o.t.barrier === 'hedge') V.haies.push({ p: o.p, h: h || 1.1 }); else if (/fence|guard_rail/.test(o.t.barrier)) V.clotures.push({ p: o.p, h: h || 1.2 }); }
 
@@ -310,5 +373,5 @@
       return R && preparer(R, q, L, largeur);
     } catch (e) { console.warn('Voirie', e); return null; }
   };
-  return { relever, charger, preparer, jalons, connus, lireTuile, versDegres };
+  return { relever, charger, preparer, jalons, connus, lireTuile, versDegres, completer };
 })();

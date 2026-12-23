@@ -925,7 +925,7 @@ window.Monuments3D = (() => {
 
   const MODELES = { 'mairie-dunkerque': mairie, cud, halle, reuze, patinoire, kursaal, leughenaer, 'grand-hotel': grandHotel, 'saint-eloi': saintEloi, 'bateau-feu': bateauFeu, soeurs, bib, college, lamartine };
   /** Monuments posés sur une place : la BD TOPO n'en donne que le point. */
-  const statue = (k) => STATUES[k]?.();
+  const statue = (k, p) => STATUES[k]?.(p);
 
   /** Modèle d'un bâtiment connu, placé sur la scène ; null quand un autre bâtiment le porte déjà. */
   const dessiner = (b, { P, loin = false }) => {

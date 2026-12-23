@@ -405,10 +405,23 @@ diffuseColor.rgb*=mix(1.,.72+dM*.56,clamp(1.-gS.r-gS.g-gS.b-sableS,0.,1.))*mix(1
    * Lampadaires le long des rues bâties, un tous les 26 m, alternés d'un trottoir à l'autre. Leur place est supposée :
    * l'IGN ne les relève pas. libre(x, y) : pas de bâtiment à cet endroit ; bati : emprises des bâtiments.
    */
-  const lampadaires = (rues, largeur, bati, libre, L) => {
+  const lampadaires = (rues, largeur, bati, libre, L, releves = []) => {
     const cases = new Set(), l = [], K = (x, y) => Math.floor(x / 30) * 10007 + Math.floor(y / 30);
     for (const b of bati) for (let x = b.x0 - 30; x <= b.x1 + 30; x += 30) for (let y = b.y0 - 30; y <= b.y1 + 30; y += 30) cases.add(K(x, y));
     const pris = new Map();
+    // Lampadaires relevés un à un par OpenStreetMap : chacun éclaire vers la chaussée la plus proche
+    const G = 48, vrais = new Map(), grille = new Map(), Kg = (x, y) => Math.floor(x / G) * 10007 + Math.floor(y / G);
+    if (releves.length) for (const r of rues) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)); for (let j = 0; j <= n; j++) { const q = [a[0] + ((b[0] - a[0]) * j) / n, a[1] + ((b[1] - a[1]) * j) / n], k = Kg(...q); grille.has(k) ? grille.get(k).push(q) : grille.set(k, [q]); } }
+    for (const [x, y] of releves) {
+      if (x < L[0] || y < L[1] || x > L[2] || y > L[3]) continue;
+      const k = Kg(x, y); vrais.has(k) ? vrais.get(k).push([x, y]) : vrais.set(k, [[x, y]]);
+      if (!libre(x, y)) continue;
+      let d = 16, c = null;
+      for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const q of grille.get(Kg(x + a * G, y + b * G)) || []) { const e = Math.hypot(q[0] - x, q[1] - y); if (e < d) { d = e; c = q; } }
+      const v = c && d > 0.4 ? [(c[0] - x) / d, (c[1] - y) / d] : [Math.cos(x), Math.sin(x)], o = Math.min(3, d);
+      l.push({ c: [x + v[0] * o, y + v[1] * o], pied: [x, y], a: Math.atan2(v[1], v[0]) });
+    }
+    const sur = (c) => { for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if ((vrais.get(Kg(c[0] + a * G, c[1] + b * G)) || []).some((q) => Math.hypot(q[0] - c[0], q[1] - c[1]) < 45)) return true; return false; };
     let cote = 1;
     for (const r of rues) {
       const seg = r.p.slice(1).map((q, i) => ({ p: r.p[i], q, d: Math.hypot(q[0] - r.p[i][0], q[1] - r.p[i][1]) })), total = seg.reduce((a, s) => a + s.d, 0);
@@ -421,7 +434,7 @@ diffuseColor.rgb*=mix(1.,.72+dM*.56,clamp(1.-gS.r-gS.g-gS.b-sableS,0.,1.))*mix(1
         const v = [Math.floor(c[0] / 14), Math.floor(c[1] / 14)];
         let trop = false;
         for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) if ((pris.get((v[0] + a) * 10007 + v[1] + b) || []).some((o) => Math.hypot(o[0] - c[0], o[1] - c[1]) < 14)) trop = true;
-        if (trop) continue;
+        if (trop || sur(c)) continue; // là où les vrais lampadaires sont relevés, on n'en imagine pas
         const kv = v[0] * 10007 + v[1];
         pris.set(kv, [...(pris.get(kv) || []), c]);
         cote = -cote;

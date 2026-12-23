@@ -75,6 +75,9 @@ window.LieuxIGN = (() => {
     essai();
   });
 
+  /** Ce que la BD TOPO sait d'un bâtiment : étages et, logements lg, codes des murs mm et du toit mt, année an. Un champ vide est laissé de côté. */
+  const fiche = (q) => { const o = {}, an = +String(q.date_d_apparition || '').slice(0, 4); if (q.nombre_d_etages) o.et = q.nombre_d_etages; if (q.nombre_de_logements) o.lg = q.nombre_de_logements; if (q.materiaux_des_murs) o.mm = q.materiaux_des_murs; if (q.materiaux_de_la_toiture) o.mt = q.materiaux_de_la_toiture; if (an > 1000) o.an = an; return o; };
+
   /** Lecture d'une couche de la BD TOPO dans la zone Z = [x0, y0, x1, y1], en mètres depuis le coin nord-ouest de la carte. */
   const topo = (s, Z) => {
     const X0 = s.x - W / 2, Y1 = s.y + H / 2;
@@ -90,7 +93,7 @@ window.LieuxIGN = (() => {
       /** Tracés d'un objet avec leur altitude. */
       hautes: (f) => parties(f.geometry, 'LineString').map((l) => l.map((p) => [p[0] - X0, Y1 - p[1], p[2] ?? -1000])),
       lignes: (F, f) => F.flatMap((q) => parties(q.geometry, 'LineString').map((l) => ({ ...f(q.properties), p: loc(l) }))),
-      batiments: (F) => F.flatMap((f) => surfaces([f]).map((p) => ({ h: f.properties.hauteur || 4, p, ...(f.properties.nature && f.properties.nature !== 'Indifférenciée' ? { n: f.properties.nature } : {}), ...(f.properties.usage_1 ? { u: f.properties.usage_1 } : {}) }))),
+      batiments: (F) => F.flatMap((f) => surfaces([f]).map((p) => ({ h: f.properties.hauteur || 4, p, ...(f.properties.nature && f.properties.nature !== 'Indifférenciée' ? { n: f.properties.nature } : {}), ...(f.properties.usage_1 ? { u: f.properties.usage_1 } : {}), ...fiche(f.properties) }))),
     };
   };
   const enBas = (f) => +f.properties.position_par_rapport_au_sol < 0;
@@ -161,7 +164,7 @@ window.LieuxIGN = (() => {
     const sol = altitudes(s, Z);
     const lit = (n, champs) => Promise.race([T.couche(n, champs), new Promise((r) => setTimeout(r, 12000, []))]).catch(() => []);
     const [bat, rou, eau, veg, equ, spo, fer, lin, sur, pon, hyd, zon] = await Promise.all([
-      lit('batiment', 'hauteur,nature,usage_1'), lit('troncon_de_route'), lit('surface_hydrographique'), lit('zone_de_vegetation'),
+      lit('batiment', 'hauteur,nature,usage_1,nombre_d_etages,nombre_de_logements,materiaux_des_murs,materiaux_de_la_toiture,date_d_apparition'), lit('troncon_de_route'), lit('surface_hydrographique'), lit('zone_de_vegetation'),
       lit('equipement_de_transport'), lit('terrain_de_sport'), lit('troncon_de_voie_ferree'),
       lit('construction_lineaire', 'nature,nature_detaillee,toponyme'), lit('construction_surfacique', 'nature,nature_detaillee,toponyme'),
       lit('construction_ponctuelle', 'nature,nature_detaillee,toponyme,hauteur'), lit('detail_hydrographique', 'nature,nature_detaillee,toponyme'),
@@ -232,9 +235,11 @@ window.LieuxIGN = (() => {
     const meme = (a, b) => Math.abs(a.x0 - b.x0) + Math.abs(a.x1 - b.x1) + Math.abs(a.y0 - b.y0) + Math.abs(a.y1 - b.y1) < 1;
     const bord = G.b.filter((b) => b.x0 < 1 || b.y0 < 1 || b.x1 > W - 1 || b.y1 > H - 1);
     const b = q.b.filter((o) => !(o.x0 >= 0 && o.y0 >= 0 && o.x1 <= W && o.y1 <= H) && !bord.some((r) => meme(r, o)));
-    // Les bâtiments de la carte reçoivent la nature et le nom trouvés dans les couches détaillées
-    for (const r of G.b) { const o = q.b.find((e) => meme(r, e)); if (o) for (const c of ['n', 'u', 'g', 's', 'k', 'kd', 'nom', 'tour', 'vers', 'site', 'mon', 'terrain', 'nu', 'teinte', 'digue']) if (o[c] !== undefined) r[c] ??= o[c]; if (o?.mon) r.h = o.h; }
     const voi = await window.Voirie?.relever(s, L, q, LARGEUR);
+    window.Habillage?.vetir(q.b, voi, q, s);
+    window.Habillage?.jardins(q, voi, s);
+    // Les bâtiments de la carte reçoivent la nature et le nom trouvés dans les couches détaillées
+    for (const r of G.b) { const o = q.b.find((e) => meme(r, e)); if (o) for (const c of ['n', 'u', 'g', 's', 'k', 'kd', 'nom', 'tour', 'vers', 'site', 'mon', 'terrain', 'nu', 'teinte', 'digue', 'et', 'lg', 'mm', 'mt', 'an', 'mat', 'st', 'com', 'vu']) if (o[c] !== undefined) r[c] ??= o[c]; if (o?.mon) r.h = o.h; }
     return { ...q, L, b, voi, ...tapis(L, large, photo, q.r) };
   };
 
@@ -467,6 +472,8 @@ window.LieuxIGN = (() => {
       b.m = x >= L[0] && x < L[2] && y >= L[1] && y < L[3] && !(b.x1 > -AUTOUR && b.x0 < W + AUTOUR && b.y1 > -AUTOUR && b.y0 < H + AUTOUR);
     }
     const voi = await window.Voirie?.relever(s, L, q, LARGEUR);
+    window.Habillage?.vetir(q.b, voi, q, s);
+    window.Habillage?.jardins(q, voi, s);
     const env = { ...q, L, voi, ...tapis(L, large, null, q.r) }, veg = vegetation({ b: [], a: [] }, env, m, false, L);
     const rel = m ? relief(q.b, m, L) : null;
     window.Edifices?.mesurer(q.b.filter((b) => b.m), rel);

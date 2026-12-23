@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { peut, requireAuth } from '../middleware/auth.js';
-import { cleValide, garderTuile, lireTuile, schemaTuile } from '../lib/voirie.js';
+import { VERSION, cleValide, clesAJour, garderTuile, lireTuile, schemaTuile } from '../lib/voirie.js';
 
 /** Relevé de voirie OpenStreetMap pour la vue 3D des plans (voir lib/voirie.ts). */
 export const voirieRouter = Router();
@@ -9,6 +9,12 @@ voirieRouter.use(requireAuth);
 voirieRouter.use('/tuiles/:cle', (req, res, next) => {
   if (cleValide(req.params.cle)) return next();
   res.status(400).json({ ok: false, message: 'Carreau hors de la zone couverte' });
+});
+
+voirieRouter.get('/tuiles', (_req, res, next) => {
+  clesAJour(VERSION)
+    .then((l) => res.json({ cles: l.map((t) => t.cle) }))
+    .catch(next);
 });
 
 voirieRouter.get('/tuiles/:cle', (req, res, next) => {

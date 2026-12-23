@@ -155,7 +155,7 @@ window.Ville3D = (() => {
       const miens = env.b.filter((b) => b.m), cases = parceller(q, miens, d.a, d.buissons), t0 = performance.now();
       for (const c of cases) { const g = simple(c); g.scale.y = 0.02; pousses.push({ g, t: performance.now() }); q.cases.push(c); if (performance.now() - t0 > 12) await pause(); if (!vif()) return; }
       const rues = env.r.filter(o.carross);
-      lampes.ajouter(q.cle, TR.lampadaires(rues, o.lg, env.b, (px, py) => !env.souterrain.lampeGenee(px, py) && !env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), L), rues);
+      lampes.ajouter(q.cle, TR.lampadaires(rues, o.lg, env.b, (px, py) => !env.souterrain.lampeGenee(px, py) && !env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), L, env.voi?.lampes), rues);
       textes.ajouter(q.cle, { ...env, r: env.r }, env.b);
       q.etat = 'pose';
       R.redessine();

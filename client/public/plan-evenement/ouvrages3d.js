@@ -216,7 +216,7 @@ window.Ouvrages3D = (() => {
 
   /** Statue, croix, fontaine, phare… : formes types, la BD TOPO ne donne que la nature et parfois la hauteur. */
   const petit = (p) => {
-    if (p.mon) return Monuments3D.statue(p.mon);
+    if (p.mon) return Monuments3D.statue(p.mon, p);
     const k = new O.Kit(), t = `${p.k} ${p.d} ${p.n}`, m = O.m, pierre = m('#b9b2a2', { roughness: 0.92 }), clair = m('#d3cdbf', { roughness: 0.9 }), bronze = '#4d6157', metal = m('#8b9499', { roughness: 0.5, metalness: 0.6 }), blanc = m('#eceae4', { roughness: 0.8 }), rouge = m('#b3262b', { roughness: 0.7 });
     const marches = (l, n = 3) => { for (let i = 0; i < n; i++) k.box(l - i * 0.7, 0.18, l - i * 0.7, clair, 0, 0.09 + i * 0.18, 0); return n * 0.18; };
     if (/Monument/.test(p.k)) {

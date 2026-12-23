@@ -1,0 +1,113 @@
+/*
+ * Habille le relevé de l'IGN avec ce que d'autres sources savent de chaque lieu : matériau, étages et année des bâtiments (BD TOPO),
+ * couleur des murs mesurée sur des photos de rue (facades-relevees.js), commerces, parcs, statues et navires d'OpenStreetMap (voirie.js).
+ * Ne dessine rien : le résultat est fait de nombres et de textes, pour passer de ville-atelier.js à la page. Dessin : facades3d.js, parcs3d.js.
+ */
+(typeof window === 'undefined' ? self : window).Habillage = (() => {
+  const W = 640, H = 480;
+  const dans = (x, y, l) => { let k = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > y !== l[j][1] > y && x < ((l[j][0] - l[i][0]) * (y - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) k = !k; return k; };
+  const surSegment = (x, y, a, b) => { const u = b[0] - a[0], v = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v || 1))), q = [a[0] + t * u, a[1] + t * v]; return [Math.hypot(x - q[0], y - q[1]), q]; };
+  const surLigne = (x, y, l) => { let m = 1e9, r = null; for (let i = 1; i < l.length; i++) { const [d, q] = surSegment(x, y, l[i - 1], l[i]); if (d < m) { m = d; r = q; } } return [m, r]; };
+
+  // ————— Matériaux et couleurs —————
+  /** Codes des fichiers fonciers repris par la BD TOPO : deux chiffres, le second quand le premier vaut 0 (indéterminé). */
+  const MATIERES = { 1: 'pierre', 2: 'pierre', 3: 'beton', 4: 'brique', 5: 'enduit', 6: 'bois' };
+  const matiere = (code) => { for (const c of String(code || '')) if (MATIERES[c]) return MATIERES[c]; return ''; };
+  const PALETTES = {
+    brique: ['#75594c', '#6a4d43', '#7d6454', '#6f5147', '#887261', '#644840', '#7a6151', '#8a5a49', '#94614c', '#7e4a3d', '#9a7a5e', '#a08a6c'],
+    enduit: ['#cfc8b9', '#dad4c7', '#c6baa2', '#d2c4a4', '#c2beb4', '#dedad0', '#bfae92', '#d6cdbf', '#c9b8a6', '#cbc3ae'],
+    beton: ['#b5b0a5', '#c2bdb1', '#a9a59b', '#bdb5a4'], pierre: ['#c1b390', '#b7a785', '#cabd9f'], bois: ['#7d6148', '#574b44', '#8f7657'],
+  };
+  /** Teinte mesurée au point X, Y (Lambert 93), à un mètre près ; undefined ailleurs. */
+  const mesuree = (X, Y) => { const T = (typeof window === 'undefined' ? self : window).FACADES_RELEVEES; if (!T) return undefined; for (const a of [0, -1, 1]) for (const b of [0, -1, 1]) { const c = T.get((Math.round(X) + a) * 1e7 + Math.round(Y) + b); if (c !== undefined) return c; } return undefined; };
+  /** Clarté de 0 à 1, chaleur (rouge moins bleu) et saturation d'une teinte #rrggbb. */
+  const lire = (c) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255), M = Math.max(r, g, b), m = Math.min(r, g, b); return { v: 0.3 * r + 0.59 * g + 0.11 * b, chaud: r - b, sat: M ? (M - m) / M : 0 }; };
+
+  /**
+   * Donne à chaque bâtiment ordinaire sa matière (mat), sa teinte, son genre de façade (st) et ses commerces (com), rangés sur le mur
+   * qui donne sur la rue. Les bâtiments typés, les lieux connus et la digue de Malo gardent leur propre dessin.
+   */
+  const vetir = (bats, voi, env, s) => {
+    const X0 = s.x - W / 2, Y1 = s.y + H / 2, rues = (env.r || []).filter((r) => r.n && /^Route/.test(r.t)), cases = new Map(), C = 24;
+    for (const r of rues) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i]; for (let x = Math.floor((Math.min(a[0], b[0]) - 14) / C); x <= Math.floor((Math.max(a[0], b[0]) + 14) / C); x++) for (let y = Math.floor((Math.min(a[1], b[1]) - 14) / C); y <= Math.floor((Math.max(a[1], b[1]) + 14) / C); y++) { const k = x * 100003 + y; cases.has(k) ? cases.get(k).push([a, b]) : cases.set(k, [[a, b]]); } }
+    const rue = (x, y) => { let m = 1e9; for (const [a, b] of cases.get(Math.floor(x / C) * 100003 + Math.floor(y / C)) || []) m = Math.min(m, surSegment(x, y, a, b)[0]); return m; };
+    for (const b of bats) {
+      if (b.mon || b.digue) continue;
+      const X = (b.x0 + b.x1) / 2 + X0, Y = Y1 - (b.y0 + b.y1) / 2, n = Math.abs(Math.round(X * 3.7) + Math.round(Y * 1.9)), a = b.an || 0, v = (n * 0.6180339) % 1;
+      let m = matiere(b.mm);
+      if (!m) m = a && a < 1945 ? (v < 0.84 ? 'brique' : 'enduit') : a >= 1945 && a < 1963 ? (v < 0.76 ? 'brique' : 'enduit') : a >= 1963 && a < 1985 ? (v < 0.5 ? 'brique' : v < 0.7 ? 'beton' : 'enduit') : a ? (v < 0.42 ? 'brique' : 'enduit') : b.u === 'Annexe' ? (v < 0.5 ? 'brique' : 'enduit') : v < 0.72 ? 'brique' : 'enduit';
+      const c = mesuree(X, Y);
+      if (c !== undefined) {
+        b.teinte ??= '#' + c.toString(16).padStart(6, '0'); b.vu = 1;
+        const q = lire(b.teinte);
+        if (m === 'brique' ? q.v > 0.66 && q.sat < 0.24 : m !== 'pierre' && m !== 'bois' && q.chaud > 0.13 && q.sat > 0.24 && q.v < 0.56) m = m === 'brique' ? 'enduit' : 'brique'; // brique peinte, ou enduit qui n'en est pas un
+      }
+      b.mat = m;
+      if (b.g) continue; // seule la matière sert aux bâtiments typés
+      if (!b.teinte) b.teinte = PALETTES[m][Math.floor(v * 997) % PALETTES[m].length];
+      const lg = b.lg || 0, l = b.s || 0;
+      b.st = b.u === 'Annexe' || l < 24 || b.h < 2.9 ? 'annexe'
+        : (b.u === 'Commercial et services' || b.u === 'Industriel') && l > 330 && b.h < 9 ? 'commerce'
+        : a >= 1986 && b.h > 6.5 ? 'recent'
+        : (b.h > 17 && a >= 1955) || (b.h > 10.5 && a >= 1958 && (lg > 11 || l > 420)) ? 'barre'
+        : b.h > 9 && a >= 1945 && a < 1965 ? 'recon'
+        : b.h < 6.2 && (!a || a >= 1950) && (!lg || lg < 3) ? 'pavillon' : 'ville';
+    }
+    if (!voi?.com?.length) return bats;
+    // Chaque commerce va au mur sur rue le plus proche de son point
+    for (const c of voi.com) {
+      let meilleur = null;
+      for (const b of bats) {
+        if (b.mon || c.x < b.x0 - 9 || c.x > b.x1 + 9 || c.y < b.y0 - 9 || c.y > b.y1 + 9 || b.h < 2.6) continue;
+        const l = b.p[0], interieur = dans(c.x, c.y, l);
+        let ar = 0; for (let i = 0; i < l.length; i++) { const q = l[(i + 1) % l.length]; ar += l[i][0] * q[1] - q[0] * l[i][1]; }
+        for (let i = 0; i < l.length; i++) {
+          const p = l[i], q = l[(i + 1) % l.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          if (L < 1.9) continue;
+          const z = ar > 0 ? 1 : -1, no = [(z * (q[1] - p[1])) / L, (-z * (q[0] - p[0])) / L], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, [d, pr] = surSegment(c.x, c.y, p, q);
+          const loin = Math.min(rue(mx + no[0] * 2, my + no[1] * 2), rue(pr[0] + no[0] * 2, pr[1] + no[1] * 2)), devant = bats.some((o) => o !== b && pr[0] + no[0] * 0.8 > o.x0 && pr[0] + no[0] * 0.8 < o.x1 && pr[1] + no[1] * 0.8 > o.y0 && pr[1] + no[1] * 0.8 < o.y1 && dans(pr[0] + no[0] * 0.8, pr[1] + no[1] * 0.8, o.p[0]));
+          const cout = (interieur ? d : d + 4 + (d > 9 ? 50 : 0)) + (loin < 13 ? 0 : 14) + (devant ? 60 : 0) + (L < 3 ? 2.5 : 0);
+          if (!meilleur || cout < meilleur.cout) meilleur = { cout, b, m: [mx, my], s: pr };
+        }
+      }
+      if (meilleur && meilleur.cout < 40) (meilleur.b.com ||= []).push({ n: c.n, g: c.g, m: meilleur.m, s: meilleur.s, ...(c.s ? { a: c.s } : {}) });
+    }
+    return bats;
+  };
+
+  // ————— Parcs, jardins et statues —————
+  /** Statues déjà modélisées à part, en Lambert 93, et noms de lieux qui ne sont pas des monuments à dresser. */
+  const DEJA = [[656238.7, 7104507.5], [656487.7, 7106030.8]], PAS_STATUE = /kiosque|cath[ée]drale|entrep[ôo]t|^Porte /i;
+  const NOMMES = { statue: 'Statue', buste: 'Buste', stele: 'Stèle', morts: 'Monument aux morts', oeuvre: 'Sculpture', fontaine: 'Fontaine', wallace: 'Fontaine', canon: 'Canon', croix: 'Croix', oratoire: 'Oratoire' };
+  /** Ajoute aux environs les sols des parcs, les statues, leurs noms et ceux des navires. */
+  const jardins = (env, voi, s) => {
+    if (!voi?.jardins) return env;
+    const X0 = s.x - W / 2, Y1 = s.y + H / 2, sols = (env.sols ||= []), bout = [];
+    for (const j of voi.jardins.sort((a, b) => b.s - a.s)) {
+      const x = j.p.reduce((a, q) => a + q[0], 0) / j.p.length, y = j.p.reduce((a, q) => a + q[1], 0) / j.p.length;
+      if (j.k === 'cemetery') continue;
+      if (j.k === 'allotments') bout.push({ m: 'litiere', photo: 0.45, p: j.p });
+      else if (!sols.some((o) => o.m === 'pelouse' && dans(x, y, o.p))) bout.push({ m: 'pelouse', photo: 0.3, p: j.p });
+    }
+    for (const j of voi.jeux) if (j.p && !(env.sport || []).some((t) => dans(j.x, j.y, t.p[0]))) {
+      if (j.k === 'playground') bout.push({ m: 'sable', photo: 0.25, p: j.p, dessus: 1 });
+      else if (/^sport:(boules|petanque)/.test(j.k)) bout.push({ m: 'galets', photo: 0.35, p: j.p, dessus: 1 });
+      else if (/^sport:/.test(j.k)) bout.push({ m: 'macadam', photo: 0.35, p: j.p, dessus: 1 });
+    }
+    sols.unshift(...bout.filter((o) => !o.dessus)); sols.push(...bout.filter((o) => o.dessus));
+    env.pts ||= []; env.noms ||= [];
+    for (const t of voi.statues) {
+      if (PAS_STATUE.test(t.n) || DEJA.some(([X, Y]) => Math.hypot(X - X0 - t.x, Y1 - Y - t.y) < 14)) continue;
+      const memes = env.pts.filter((p) => p.k === 'Monument' && !p.mon && Math.hypot(p.x - t.x, p.y - t.y) < 12);
+      env.pts = env.pts.filter((p) => !memes.includes(p));
+      // Tournée vers la rue ou l'allée la plus proche
+      let d = 45, v = null;
+      for (const r of env.r || []) { const [e, q] = surLigne(t.x, t.y, r.p); if (e < d && e > 0.5) { d = e; v = q; } }
+      env.pts.push({ k: 'Ouvrage', d: '', n: '', h: 0, x: t.x, y: t.y, ry: v ? Math.atan2(v[0] - t.x, v[1] - t.y) : 0, mon: `osm-${t.k}`, m: t.m, s: t.s, r: Math.round(t.x + X0 + t.y - Y1) });
+      if (t.n && !env.noms.some((o) => o.n === t.n || Math.hypot(o.x - t.x, o.y - t.y) < 8)) env.noms.push({ n: t.n, k: NOMMES[t.k] || 'Monument', d: '', i: 5, x: t.x, y: t.y, p: null });
+    }
+    for (const b of voi.navires) if (b.n && !env.noms.some((o) => o.n === b.n)) env.noms.push({ n: b.n, k: 'Navire du port-musée ou navire historique', d: '', i: 4, x: b.x, y: b.y, p: null });
+    return env;
+  };
+  return { vetir, jardins, matiere, mesuree };
+})();

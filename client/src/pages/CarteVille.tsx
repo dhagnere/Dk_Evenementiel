@@ -33,7 +33,7 @@ interface Lieu {
 /** Outils des plans de terrain (JavaScript non typé, voir client/public/plan-evenement/). */
 interface OutilsPlan {
   Edifices: { noms: { nom: string; nature: string; x: number; y: number }[] };
-  Voirie: { versDegres(x: number, y: number): [number, number] };
+  Voirie: { versDegres(x: number, y: number): [number, number]; completer(suivi: (fait: number, total: number) => void, actif: () => boolean): Promise<void> };
   LieuxIGN: { chercher(texte: string): Promise<{ nom: string; lat: number; lon: number }[]> };
 }
 const outils = () => window as unknown as OutilsPlan;
@@ -65,6 +65,7 @@ export default function CarteVille() {
   const [recherche, setRecherche] = useState('');
   const [adresses, setAdresses] = useState<Lieu[]>([]);
   const [enRecherche, setEnRecherche] = useState(false);
+  const [releve, setReleve] = useState<{ fait: number; total: number } | null>(null);
   const repere = useRef<Repere>(null);
 
   // L'adresse porte la vue 3D ouverte : « Précédent » la referme, et le lien se partage.
@@ -79,6 +80,8 @@ export default function CarteVille() {
         if (!actif) return;
         const { Edifices, Voirie } = outils();
         setConnus(Edifices.noms.map(({ nom, nature, x, y }) => { const [lo, la] = Voirie.versDegres(x, y); return { nom, nature, lat: la, lon: lo }; }));
+        // Les rues que personne n'a encore ouvertes en 3D sont relevées pendant que la carte est consultée
+        return Voirie.completer((fait, total) => actif && setReleve({ fait, total }), () => actif);
       })
       .catch(() => undefined); // la carte et la recherche restent utilisables sans les lieux connus
     return () => {
@@ -163,6 +166,11 @@ export default function CarteVille() {
           Voir en 3D
         </Button>
         {!mobile && <Typography.Text type="secondary">Cliquez sur la carte pour choisir où entrer dans la 3D.</Typography.Text>}
+        {releve && releve.fait < releve.total && (
+          <Typography.Text type="secondary">
+            Relevé des rues de l’agglomération : {releve.fait} secteurs sur {releve.total}. Il avance tant que cette page reste ouverte.
+          </Typography.Text>
+        )}
       </div>
       {/* isolation : les calques de Leaflet montent haut, et passeraient par-dessus la vue 3D */}
       <div style={{ flex: 1, minHeight: 0, border: '1px solid #d9d9d9', borderRadius: 8, overflow: 'hidden', isolation: 'isolate' }}>
