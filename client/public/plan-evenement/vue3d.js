@@ -40,7 +40,7 @@ void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hz,zn,pow(y,.45))
 #include <encodings_fragment>
 }`});
 const open=async(a,x)=>{
- const jalon=n=>performance.mark('plan3d:'+n);jalon('debut');const{S,G,T,photo}=x,env0=x.env,L=env0.L,LW=L[2]-L[0],LD=L[3]-L[1],rel=x.relief||{d:await chargeRelief(x.base||''),x:0,y:0,l:1280,h:960},rl=rel.d,E=[rel.x,rel.y,rel.x+rel.l/2,rel.y+rel.h/2],B=[...G.b,...env0.b],RT=env0.r.length?env0.r:G.r,Z0={env:env0,RT,B};B.forEach((b,i)=>{b.id=i+(x.local?0:1e5);if(STYLE[b.id]&&!b.cor){delete b.teinte;delete b.st}});sd=11;
+ const jalon=n=>performance.mark('plan3d:'+n);jalon('debut');delete x.env.toit;/* la photo des toits lointains a été rendue à la fermeture : elle se refait */const{S,G,T,photo}=x,env0=x.env,L=env0.L,LW=L[2]-L[0],LD=L[3]-L[1],rel=x.relief||{d:await chargeRelief(x.base||''),x:0,y:0,l:1280,h:960},rl=rel.d,E=[rel.x,rel.y,rel.x+rel.l/2,rel.y+rel.h/2],B=[...G.b,...env0.b],RT=env0.r.length?env0.r:G.r,Z0={env:env0,RT,B};B.forEach((b,i)=>{b.id=i+(x.local?0:1e5);if(STYLE[b.id]&&!b.cor){delete b.teinte;delete b.st}});sd=11;
  const cxm=(a[0]+a[2])/2,cym=(a[1]+a[3])/2,aw=a[2]-a[0],ad=a[3]-a[1],MG=32;
  const box=[Math.max(E[0],a[0]-MG),Math.max(E[1],a[1]-MG),Math.min(E[2],a[2]+MG),Math.min(E[3],a[3]+MG)];
  // Passages sous immeubles : axe, largeur et hauteur libre
