@@ -91,11 +91,11 @@ window.Edifices = (() => {
       const digue = (env.r || []).filter((r) => /^Digue de Mer/i.test(r.n || ''));
       if (digue.length) for (const b of bats) {
         if (b.g || b.mon || b.s > 3500) continue;
-        let d = 16, v = null;
+        let d = b.h > 6 ? 21 : 16, v = null;
         for (const r of digue) for (const p of b.p[0]) { const [e, q] = proche(p[0], p[1], r.p); if (e < d && e > 0.5) { d = e; v = [(q[0] - p[0]) / e, (q[1] - p[1]) / e]; } }
         if (!v) continue;
         const n = Math.abs(Math.round((b.x0 + site.x) * 1.7) + Math.round((site.y - b.y0) * 0.9)), l = Math.max(b.x1 - b.x0, 0);
-        b.digue = { v, st: b.h > 15.5 && l > 9 ? [6, 2, 6, 7][n % 4] : b.s > 420 ? 6 : n % 8, n };
+        b.digue = { v, st: b.h > 15.5 && l > 9 ? [6, 2, 6, 7][n % 4] : b.s > 420 ? 6 : [0, 1, 2, 3, 4, 5, 6, 3, 0, 4, 1, 2, 5, 6, 7, 4][n % 16], n };
         b.teinte = VILLAS[b.digue.st];
       }
     }
