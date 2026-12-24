@@ -71,7 +71,7 @@ window.Dunes3D = (() => {
       if (!libre[k] || doux[k] < 0.3) continue;
       total++;
       d.data.set([255, 255, 255, Math.min(255, (doux[k] - 0.3) * 900)], k * 4);
-      if (plage[k] ? !vert[k] : !vert[k] && tache[k] > clair[k] - 4) continue;
+      if (plage[k] && z[k] < 3 ? !vert[k] : proche[k] < 0.08 || (!vert[k] && tache[k] > clair[k] - 5)) continue; // sous 3 m au-dessus de la haute mer, c'est encore la plage
       const x = L[0] + (k % w) * PAS, y = L[1] + Math.floor(k / w) * PAS, loin = x < -120 || x > 760 || y < -120 || y > 600;
       if (loin && rnd() > 0.3) continue;
       for (let t = 0; t < 2; t++) touffes.push([x + rnd() * PAS, y + rnd() * PAS, 0.7 + rnd() * 0.65]);
@@ -105,7 +105,7 @@ window.Dunes3D = (() => {
   const planter = (env, Ps) => {
     if (!env.oyats?.length) return null;
     const m = new X.InstancedMesh(touffe(), new X.MeshStandardMaterial({ vertexColors: true, side: X.DoubleSide, roughness: 1, envMapIntensity: 0.6 }), env.oyats.length), M = new X.Matrix4(), q = new X.Quaternion(), Y = new X.Vector3(0, 1, 0), c = new X.Color();
-    env.oyats.forEach(([x, y, t], i) => { M.compose(new X.Vector3(...Ps(x, y, -0.05)), q.setFromAxisAngle(Y, (x * 13 + y * 7) % 6.283), new X.Vector3(t * 1.5, t, t * 1.5)); m.setMatrixAt(i, M); m.setColorAt(i, c.setHSL(0.16 + ((x * 31) % 1) * 0.05, 0.3, 0.42 + ((y * 17) % 1) * 0.12)); });
+    env.oyats.forEach(([x, y, t], i) => { M.compose(new X.Vector3(...Ps(x, y, -0.05)), q.setFromAxisAngle(Y, (x * 13 + y * 7) % 6.283), new X.Vector3(t * 1.5, t, t * 1.5)); m.setMatrixAt(i, M); m.setColorAt(i, c.setHSL(0.16 + (Math.abs(x * 31) % 1) * 0.06, 0.34, 0.25 + (Math.abs(y * 17) % 1) * 0.1)); });
     m.castShadow = false;
     m.receiveShadow = true;
     m.frustumCulled = false;
