@@ -362,7 +362,7 @@ float vitreF=smoothstep(.25,.45,metalnessFactor);${nuit}`)};return q};
   // Le promeneur glisse le long des obstacles, quelle que soit leur direction, au lieu de s'y arrêter
   BIAIS=[0,.3,-.3,.65,-.65,1,-1,1.35,-1.35].map(a=>[Math.cos(a),Math.sin(a)]),
   marcher=(dx,dz)=>{if(heurte(R.p.x,R.p.z)){placer(R.p.x,R.p.z);return true}const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.15));let ok=false;for(let k=0;k<n;k++){const u=dx/n,w=dz/n,b=BIAIS.find(([c,s])=>!heurte(R.p.x+(u*c-w*s)*c,R.p.z+(u*s+w*c)*c));if(!b)return ok;const[c,s]=b;R.p.x+=(u*c-w*s)*c;R.p.z+=(u*s+w*c)*c;niveler();ok=true}return ok};
- R.tenues=new Set;R.manche=null;R.elan=null;R.va=null;
+ R.batis=()=>ville?ville.batis():B;R.tenues=new Set;R.manche=null;R.elan=null;R.va=null;
  R.zoomer=(f,e)=>{if(R.mode==='pied'){R.va=null;R.elan=[Math.sin(R.ya)*(1-f)*26,Math.cos(R.ya)*(1-f)*26];return vue()}const b=but(),n=borne(b.r*f,9,LOINTAIN),g=e&&sol2(e);if(g){const k=n/b.r;b.x=g[0]-cxm+(b.x-g[0]+cxm)*k;b.z=g[1]-cym+(b.z-g[1]+cym)*k}b.r=n;vue()};
  R.tourner=(a,b=0)=>{const o=but();o.th+=a;o.ph=borne(o.ph+b,.05,1.53);vue()};
  R.nord=()=>{const b=but();if(R.mode==='pied')b.ya=Math.PI+Math.round((b.ya-Math.PI)/6.2832)*6.2832;else b.th=Math.round(b.th/6.2832)*6.2832;vue()};
@@ -389,7 +389,7 @@ float vitreF=smoothstep(.25,.45,metalnessFactor);${nuit}`)};return q};
  const toucher=e=>{const n=performance.now(),deux=tape&&n-tape[2]<350&&Math.hypot(e.clientX-tape[0],e.clientY-tape[1])<20;tape=deux?null:[e.clientX,e.clientY,n];
   if(deux&&R.mode!=='pied'&&!x.main?.pose?.()){const g=sol2(e);if(g)R.aller(...g);return}
   if(x.facade?.(()=>viserB(e)))return;
-  if(x.main?.pose?.()||x.main&&(viser(e)||x.main.actif()))x.main.touche(e);else if(!textes.toucher(e)&&R.mode==='pied'){const g=sol2(e);if(g)R.aller(...g)}};
+  if(x.main?.pose?.()||x.main&&(viser(e)||x.main.actif())){x.entrer?.(null);x.main.touche(e)}else{const nom=textes.toucher(e),bat=x.entrer?.(viserB(e));if(!nom&&!bat&&R.mode==='pied'){const g=sol2(e);if(g)R.aller(...g)}}};
  el.onpointerup=el.onpointercancel=e=>{ps.delete(e.pointerId);pd=0;const up=e.type==='pointerup';if(geste){geste.lache(up);geste=null}else if(up&&appui&&!ps.size)toucher(e);
   // La carte lancée continue un peu sur sa lancée
   else if(up&&!ps.size&&R.mode!=='pied'&&!vit[3]&&performance.now()-vit[2]<60&&Math.hypot(vit[0],vit[1])>.25)glisse(vit[0]*190,vit[1]*190);appui=null;vue()};el.oncontextmenu=e=>e.preventDefault();

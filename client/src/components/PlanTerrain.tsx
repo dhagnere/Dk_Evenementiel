@@ -4,6 +4,7 @@ import { Button, Card, Empty, message, Modal, Space, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
+import { lirePlan } from '../lib/planImage';
 import { aujourdhui, formatLong } from '../lib/projets';
 import type { ArticleMateriel } from '../types';
 import '@fontsource/barlow/latin-400.css';
@@ -68,6 +69,24 @@ export const chargerEditeur = () =>
 const facades = {
   garder: (cle: string, donnees: object) => api.put(`/facades/${cle}`, donnees),
   retirer: (cle: string) => api.delete(`/facades/${cle}`),
+};
+
+/** Intérieur des bâtiments : lu par tous, modifié par les comptes qui modifient les projets. */
+const interieurs = {
+  liste: () => api.get('/interieurs'),
+  lire: (cle: string) => api.get(`/interieurs/${cle}`),
+  url: (cle: string, niveau: string, version: number) => `/api/interieurs/${cle}/${niveau}/fond?v=${version}`,
+};
+const interieursModifiables = {
+  ...interieurs,
+  garder: (cle: string, donnees: object) => api.put(`/interieurs/${cle}`, donnees),
+  envoyer: (cle: string, niveau: string, image: Blob) => {
+    const formulaire = new FormData();
+    formulaire.append('image', image, 'plan.jpg');
+    return api.postForm(`/interieurs/${cle}/${niveau}/fond`, formulaire);
+  },
+  retirer: (cle: string, niveau: string) => api.delete(`/interieurs/${cle}/${niveau}/fond`),
+  lirePlan,
 };
 
 const telecharger = async ({ filename, data }: { filename: string; data: Blob | string }) => {
@@ -160,6 +179,7 @@ function Plan({ donnees, mode, fermer }: { donnees: ReponsePlan; mode: Mode; fer
         downloads: { save: telecharger },
         toast: (texte: string) => message.info(texte),
         facades: modifieFacades ? facades : undefined,
+        interieurs: modifieFacades ? interieursModifiables : interieurs,
         fermer: quitter,
       });
       if (demonte) monte.demonter();
@@ -278,6 +298,7 @@ export function VueVille3D({ lat, lon, titre, fermer }: { lat: number; lon: numb
           downloads: { save: telecharger },
           toast: (texte: string) => message.info(texte),
           facades: modifieFacades ? facades : undefined,
+          interieurs: modifieFacades ? interieursModifiables : interieurs,
           fermer,
         });
         if (demonte) monte.demonter();

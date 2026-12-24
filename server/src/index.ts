@@ -25,6 +25,7 @@ import { liaisonsRouter } from './routes/liaisons.routes.js';
 import { plansRouter } from './routes/plans.routes.js';
 import { voirieRouter } from './routes/voirie.routes.js';
 import { facadesRouter } from './routes/facades.routes.js';
+import { interieursRouter } from './routes/interieurs.routes.js';
 import { assistantRouter } from './routes/assistant.routes.js';
 import { demarrerReleveAutomatique } from './lib/assistant/releve.js';
 import { demarrerSauvegardeQuotidienne } from './lib/backup.js';
@@ -67,6 +68,7 @@ async function main() {
   app.use('/api/plans', plansRouter);
   app.use('/api/voirie', voirieRouter);
   app.use('/api/facades', facadesRouter);
+  app.use('/api/interieurs', interieursRouter);
   app.use('/api/assistant', assistantRouter);
 
   demarrerSauvegardeQuotidienne();

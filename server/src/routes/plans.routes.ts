@@ -21,14 +21,19 @@ const traiter = (f: (req: Request, res: Response) => Promise<unknown>) => (req: 
 };
 
 const nombre = z.number().finite();
+const schemaElements = z.array(z.object({ id: nombre, t: z.string().max(20) }).passthrough()).max(20_000);
 const schemaDocument = z.object({
   pas: z.union([z.literal(1), z.literal(2)]),
-  items: z.array(z.object({ id: nombre, t: z.string().max(20) }).passthrough()).max(20_000),
+  items: schemaElements,
   base: z.enum(['photo', 'clair', 'ign']),
   fade: z.number().min(0).max(100),
   noms: z.boolean(),
   /** Noms de bâtiments et de monuments affichés dans la vue 3D. */
   reperes: z.array(z.object({ x: nombre, y: nombre, h: nombre, n: z.string().max(120), k: z.string().max(80) })).max(300).optional(),
+  /** Matériel posé dans les bâtiments : clé du bâtiment (voir interieurs.routes.ts), puis niveau. */
+  interieurs: z
+    .record(z.string().max(40), z.object({ nom: z.string().max(120), niveaux: z.record(z.string().max(12), z.object({ nom: z.string().max(40), items: schemaElements })) }))
+    .optional(),
   /** Centre de la carte, en Lambert 93. */
   site: z.object({ x: nombre, y: nombre }),
 });
