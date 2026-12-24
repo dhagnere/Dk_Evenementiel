@@ -413,6 +413,11 @@ self.Toits3D = (() => {
       yield;
     }
     for (const b of suite) if (!b.verre && b.u !== 'Résidentiel' && !/^(eglise|chapelle|culte|beffroi|tour)$/.test(b.g || '') && alentour.some((q) => q.verre && q.toit?.trouble > TROUBLE && contigu(b, q))) { b.verre = true; b.toit = modeler(b, lire, true); yield; }
+    relever(suite, rel);
+  }
+  /** Reporte la hauteur des toits modélisés dans le relief. */
+  const relever = (suite, rel) => {
+    const { d, l, h } = rel;
     for (const b of suite) {
       const t = b.toit;
       for (let j = Math.max(0, Math.floor((b.y0 - rel.y) * 2)); j < Math.min(h, (b.y1 - rel.y) * 2); j++) for (let i = Math.max(0, Math.floor((b.x0 - rel.x) * 2)); i < Math.min(l, (b.x1 - rel.x) * 2); i++) {
@@ -423,7 +428,7 @@ self.Toits3D = (() => {
         d[k + 1] = z & 255;
       }
     }
-  }
+  };
   const poser = (bats, rel, alentour = bats) => { for (const _ of etapesPose(bats, rel, alentour)); };
   /**
    * Même pose, par tranches d'une douzaine de millisecondes : la page garde la main pendant le calcul des toits
@@ -619,7 +624,10 @@ self.Toits3D = (() => {
    * Toits d'un groupe de bâtiments. o : P (plan vers scène), env (photo et emprise), texture, mur, vitre, verriere et rideau (matières des façades et des vitrages),
    * brique(b) teinte des murs. Rend un groupe three.js, une surface par matière.
    */
-  const construire = (l, o) => {
+  const construire = (l, o) => { const e = etapes(l, o); for (;;) { const r = e.next(); if (r.done) return r.value; } };
+  /** Même dessin, en rendant la main à la page entre deux bâtiments. */
+  const construireParPas = async (l, o, souffle) => { const e = etapes(l, o); for (;;) { const r = e.next(); if (r.done) return r.value; await souffle(); } };
+  function* etapes(l, o) {
     const G = new X.Group(), M = matieres(o.texture), lots = {}, teinte = teintes(l, o.env), V2 = (p) => new X.Vector2(p[0], p[1]);
     const matiere = { ...M, mur: o.mur, vitre: o.vitre, verriere: o.verriere, rideau: o.rideau };
     for (const b of l) {
@@ -639,6 +647,7 @@ self.Toits3D = (() => {
       };
       // Un contour imprévu ne doit pas empêcher la vue de s'ouvrir
       try { tailler(t, poser); } catch (e) { console.warn('Toit simplifié', e); tailler((b.toit = plat(b)), poser); }
+      yield;
     }
     for (const [k, s] of Object.entries(lots)) {
       const g = new X.BufferGeometry();
@@ -649,7 +658,7 @@ self.Toits3D = (() => {
       G.add(m);
     }
     return G;
-  };
+  }
 
-  return { modeler, plat, hauteur, poser, poserParPas, tailler, construire, local };
+  return { modeler, plat, hauteur, poser, poserParPas, relever, tailler, construire, construireParPas, local };
 })();

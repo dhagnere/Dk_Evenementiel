@@ -52,17 +52,27 @@ const ranger = async () => {
 };
 setTimeout(() => ranger().catch(() => null), 20000);
 
-self.onmessage = async ({ data: { n, site, i, j } }) => {
+/** Relief et bâtiments du quartier de départ, envoyés une fois, pour modéliser ses toits ici plutôt que dans la page. */
+let socle = null;
+self.onmessage = async ({ data: { n, site, i, j, socle: s, B, toits, seul } }) => {
+  if (s) { socle = { rel: s, B }; return; }
   try {
+    if (toits) {
+      const l = toits.map((k) => socle.B[k]);
+      Toits3D.poser(l, socle.rel, socle.B);
+      return self.postMessage({ n, q: l.map((b) => [b.toit, b.verre]) });
+    }
     const cle = await cleDe(site, i, j).catch(() => null), garde = await lire(cle).catch(() => null);
+    if (seul && garde) return self.postMessage({ n, q: true }); // préparation d'avance : seule la mise en réserve compte
     if (garde) return self.postMessage({ n, q: garde }, [garde.env.photo, garde.env.herbe, ...(garde.relief ? [garde.relief.d.buffer] : [])]);
     const q = await LieuxIGN.voisin(site, i, j), { photo, herbe } = q.env, d = q.relief?.d;
     [q.env.photo, q.env.herbe] = await Promise.all([createImageBitmap(photo), createImageBitmap(herbe)]);
-    self.postMessage({ n, q }, [q.env.photo, q.env.herbe]);
-    if (!cle || !q.entier) return;
+    if (!seul) self.postMessage({ n, q }, [q.env.photo, q.env.herbe]);
+    if (!cle || !q.entier) return seul && self.postMessage({ n, q: true });
     q.env.photo = q.env.herbe = null;
     if (d) q.relief.d = null;
     await garder(cle, q, photo, herbe, d).catch((e) => console.warn('Quartier non gardé', e));
+    if (seul) self.postMessage({ n, q: true });
   } catch (e) {
     self.postMessage({ n, erreur: String(e?.message || e) });
   }

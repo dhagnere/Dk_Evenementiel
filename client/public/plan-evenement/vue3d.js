@@ -155,7 +155,7 @@ float vitreF=smoothstep(.25,.45,metalnessFactor);${nuit}`)};return q};
  // Façades. souffle rend la main au navigateur pendant la construction d'un quartier voisin ; cede fait de même pour la zone ouverte, sans la traiter en voisine
  const teinteMur=b=>styleDe(b,S.site)?col(BRIQUE[b.sty]):b.teinte?col(b.teinte):b.g&&b.g!=='eglise'&&!/Tour/.test(b.n||'')&&ED.murDe(b)||col(/Eglise/.test(b.n||'')?'#a48a69':/Tour/.test(b.n||'')?'#a5885f':TEINTES[(b.id*7+(b.x0|0))%TEINTES.length]);
  // Toits proches : pans tirés du LiDAR, tuile ou ardoise selon la photo aérienne
- const toiture=(l,env)=>!(l=l.filter(b=>b.g!=='tribune'&&!b.mon)).length?new X.Group:TO.construire(l,{P,env,texture,mur:MT.mur,vitre:MT.vit,verriere,rideau,brique:teinteMur});
+ const toiture=(l,env,souffle)=>{l=l.filter(b=>b.g!=='tribune'&&!b.mon);const m={P,env,texture,mur:MT.mur,vitre:MT.vit,verriere,rideau,brique:teinteMur};return!l.length?new X.Group:souffle?TO.construireParPas(l,m,souffle):TO.construire(l,m)};
  const habiller=async(near,{hAt,enB,PAS,RT},souffle,cede)=>{const GP=new X.Group,grl=new Faces,mur=new Faces,crep=new Faces,pie=new Faces,vit=new Faces,lit=new Faces,cad=new Faces,vitr=new Faces,bar=new Faces,rid=new Faces,det=new Kit;
  const rues=RT.filter(r=>r.n&&r.t.startsWith('Route'));const surRue=(px,py)=>rues.some(r=>x.dLine([px,py],r.p)<13);
  /** Façade relevée de la digue (digue3d.js) : hauteur du mur lue sur le toit, et recul du corps principal s'il se dresse derrière une terrasse. */

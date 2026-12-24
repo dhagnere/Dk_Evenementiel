@@ -19,13 +19,19 @@ window.Ville3D = (() => {
   /** Portée des façades détaillées à pied et vue d'en haut, portée des quartiers à pied, brume (début, fin) et nombre d'ateliers. */
   const LEGER = Appareil.leger, VUE = Appareil.secours ? { pied: 0, haut: 0, ville: 300, brume: [120, 460], ateliers: 1 } : LEGER ? { pied: 90, haut: Appareil.telephone ? 90 : 130, ville: 460, brume: [150, 640], ateliers: 1 } : FORT ? { pied: 340, haut: 420, ville: 1000, brume: [330, 1250], ateliers: 3 } : go >= 8 ? { pied: 230, haut: 280, ville: 820, brume: [250, 1000], ateliers: 2 } : go >= 4 ? { pied: 160, haut: 200, ville: 720, brume: [200, 850], ateliers: 1 } : { pied: 130, haut: 150, ville: 720, brume: [200, 850], ateliers: 1 };
   const GARDE = Appareil.secours ? { quartiers: 3, parcelles: 0, donnees: 1 } : LEGER ? (Appareil.telephone ? { quartiers: 6, parcelles: 8, donnees: 2, nets: 4 } : { quartiers: 9, parcelles: 14, donnees: 4, nets: 6 }) : FORT ? { quartiers: 52, parcelles: 90, donnees: 48 } : go >= 8 ? { quartiers: 44, parcelles: 72, donnees: 40 } : go >= 4 ? { quartiers: 26, parcelles: 36, donnees: 24 } : { quartiers: 14, parcelles: 14, donnees: 8 };
+  /** Quartiers préparés d'avance, au-delà de la portée affichée, en mètres : rien à l'écran, mais tout est prêt quand on y arrive. */
+  const AVANCE = LEGER ? 0 : FORT ? 500 : go >= 8 ? 350 : 0;
+  /** Anticipation d'un déplacement : on prépare l'endroit où l'on sera dans ce délai (secondes), sans dépasser cette distance (mètres). */
+  const DELAI = 2.5, DEVANT = LEGER ? 90 : 280;
   const reserve = new Map();
   const ranger = (cle, d) => { reserve.delete(cle); reserve.set(cle, d); while (reserve.size > GARDE.donnees) reserve.delete(reserve.keys().next().value); };
 
   const creer = (v) => {
     const { sc, P, x, Z0, B, nset, box, E, rel, R, rn, cam, sz, textes, lampes, ombrer, outils: o } = v;
     const quartiers = new Map(), site = x.S.site;
-    let ferme = false, foyer = [v.cxm, v.cym], cap = [0, 0];
+    let ferme = false, foyer = [v.cxm, v.cym], cap = [0, 0], visee = null, allure = [0, 0], tSuivi = 0;
+    /** Distance d'une zone au point regardé, ou à celui vers lequel on se dirige. */
+    const loinDe = (r) => Math.min(ecart(r, ...foyer), visee ? ecart(r, ...visee) + 30 : 1e9);
 
     // ————— Atelier : un fil à part calcule, la page ne fait que poser —————
     let ateliers = [], num = 0;
@@ -40,6 +46,25 @@ window.Ville3D = (() => {
     try { if (typeof OffscreenCanvas !== 'undefined') ateliers = Array.from({ length: VUE.ateliers }, ouvrir); } catch { /* navigateur sans atelier : le calcul se fait dans la page */ }
     const nomDe = (i, j) => [site.x, site.y, i, j].join();
     const demander = (i, j) => reserve.has(nomDe(i, j)) ? Promise.resolve(reserve.get(nomDe(i, j))) : ateliers.length ? new Promise((ok, ko) => { const n = ++num, w = ateliers.reduce((a, b) => (b.charge < a.charge ? b : a)); w.charge++; attente.set(n, { ok, ko, w }); w.postMessage({ n, site: { x: site.x, y: site.y }, i, j }); }) : L93.voisin(site, i, j);
+
+    /**
+     * Toits du relevé, calculés par l'atelier : une grande emprise demande un tiers de seconde, que la page passait figée.
+     * Sans réponse, la page les calcule elle-même, comme avant.
+     */
+    const toitsAPart = async (q, l, r) => {
+      if (!ateliers.length || r !== rel || q.cle !== '0') return;
+      const reduit = (b) => { const { toit, com, rel: x0, toitLoin, origine, ...n } = b; return n; };
+      const w = ateliers.reduce((a, b) => (b.charge < a.charge ? b : a)), n = ++num;
+      try {
+        if (!w.socle) { w.socle = true; w.postMessage({ socle: { d: r.d, brut: r.brut, l: r.l, h: r.h, x: r.x, y: r.y }, B: B.map(reduit) }); }
+        w.charge++;
+        const p = new Promise((ok, ko) => { attente.set(n, { ok, ko, w }); });
+        w.postMessage({ n, toits: l.map((b) => B.indexOf(b)) });
+        const lus = await p;
+        lus.forEach(([toit, verre], i) => { if (toit) { l[i].toit = toit; if (verre) l[i].verre = true; } });
+        TO.relever(l.filter((b) => b.toit), r);
+      } catch (e) { console.warn('Toits calculés dans la page', e); }
+    };
 
     // ————— Fond : photo de plusieurs kilomètres sous la ville, pour que le sol ne soit jamais vide —————
     const fond = new X.Mesh(new X.PlaneGeometry(LOIN, LOIN).rotateX(-Math.PI / 2), new X.MeshStandardMaterial({ color: '#76736a', roughness: 1, envMapIntensity: 0.6, depthWrite: false, depthTest: false }));
@@ -122,13 +147,14 @@ window.Ville3D = (() => {
         let propre = null;
         if (!releve && l.some((b) => b.s > 300)) { e[2] = e[0] + Math.ceil((e[2] - e[0]) / 30) * 30; propre = await precharger(c); c.lid = null; t = performance.now(); }
         const rr = releve ? r : L93.relief(Z.B, propre, e);
+        if (releve && reste.length) { await toitsAPart(c.q, reste, r); t = performance.now(); }
         for (const b of reste) { if (releve) TO.poser([b], r, Z.B); else if (!propre) b.toit = TO.plat(b); await souffle(); }
         if (propre) { await TO.poserParPas(reste, rr, Z.B); t = performance.now(); for (const b of reste) b.toit ||= TO.plat(b); }
         const w = (e[2] - e[0]) * 4, h = (e[3] - e[1]) * 4, d = o.cv(w, h, (k) => { k.fillStyle = '#000'; k.fillRect(0, 0, w, h); o.plan(k, 4, e, Z.B.filter((b) => b.x1 > e[0] && b.y1 > e[1] && b.x0 < e[2] && b.y0 < e[3])); k.fillStyle = '#fff'; k.fill('evenodd'); }).getContext('2d').getImageData(0, 0, w, h).data;
         const enB = (px, py) => { const i = Math.floor((px - e[0]) * 4), j = Math.floor((py - e[1]) * 4); return i >= 0 && j >= 0 && i < w && j < h && d[(j * w + i) * 4] > 127; };
         const hAt = lecteur(rr);
         await souffle();
-        g.add(o.toiture(l, Z.env));
+        g.add(await o.toiture(l, Z.env, souffle));
         await souffle();
         g.add(await o.habiller(l, { hAt, enB, PAS: o.traversees(Z.env).filter((p) => p.m[0] > e[0] && p.m[0] < e[2] && p.m[1] > e[1] && p.m[1] < e[3]), RT: Z.RT.filter((v) => { const X0 = v.p.map((p) => p[0]), Y0 = v.p.map((p) => p[1]); return Math.max(...X0) > e[0] - 15 && Math.min(...X0) < e[2] + 15 && Math.max(...Y0) > e[1] - 15 && Math.min(...Y0) < e[3] + 15; }) }, souffle));
         await souffle();
@@ -160,10 +186,14 @@ window.Ville3D = (() => {
       const couvert = (t) => !env.souterrain.ouvert(t[0], t[1]);
       if (!env.souterrain.vide) { d.a = d.a.filter(couvert); d.buissons = d.buissons.filter(couvert); ajout(env.souterrain.g); if (env.souterrain.obstacles) o.solide(env.souterrain.obstacles); }
       if (!d.vide) {
-        ajout(o.sol(Z, [L[0], L[1]], AUTRE.l, AUTRE.h, Appareil.quartier, -0.05, false, LEGER ? 1 : 2));
-        R.redessine();
-        await pause();
-        if (!vif()) return;
+        // Quatre dalles plutôt qu'une : la page reprend la main entre deux, et seules celles qu'on voit sont dessinées
+        const n = LEGER ? 1 : 2, w = AUTRE.l / n, h = AUTRE.h / n;
+        for (let k = 0; k < n * n; k++) {
+          ajout(o.sol(Z, [L[0] + (k % n) * w, L[1] + Math.floor(k / n) * h], w, h, Appareil.quartier, -0.05, false, LEGER ? 1 : 2));
+          R.redessine();
+          await pause();
+          if (!vif()) return;
+        }
         ajout(OU.poser(env, P, { largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] }));
         if (env.releves?.length) { d.a = d.a.filter(couvert); d.buissons = d.buissons.filter(couvert); } // rien ne pousse à travers une rampe
         ajout(TR.buts(env.sport, P));
@@ -196,14 +226,31 @@ window.Ville3D = (() => {
     // ————— Conduite : que charger, que détailler, que lâcher —————
     let encours = 0, pris = false, minuteur = 0;
     const portee = () => (R.mode === 'pied' ? VUE.ville : Math.min(VUE.ville + (LEGER ? 140 : 530), VUE.ville - (LEGER ? 160 : 300) + R.r * (LEGER ? 0.4 : 0.9)));
-    const priorite = (r) => { const cx = (r[0] + r[2]) / 2 - foyer[0], cy = (r[1] + r[3]) / 2 - foyer[1], d = Math.hypot(cx, cy) || 1; return ecart(r, ...foyer) - ((cx * cap[0] + cy * cap[1]) / d) * 120; };
-    const charger = () => {
-      const D = portee(), [fx, fy] = foyer, l = [];
-      for (let i = Math.floor((fx - D + AUTOUR) / AUTRE.l); i <= Math.floor((fx + D + AUTOUR) / AUTRE.l); i++) for (let j = Math.floor((fy - D + AUTOUR) / AUTRE.h); j <= Math.floor((fy + D + AUTOUR) / AUTRE.h); j++) {
+    const priorite = (r) => { const cx = (r[0] + r[2]) / 2 - foyer[0], cy = (r[1] + r[3]) / 2 - foyer[1], d = Math.hypot(cx, cy) || 1; return loinDe(r) - ((cx * cap[0] + cy * cap[1]) / d) * 120; };
+    /** Quartiers à moins de D mètres du point regardé ou de celui vers lequel on va, et pas encore en place. */
+    const autour = (D) => {
+      const l = new Map();
+      for (const [fx, fy] of visee ? [foyer, visee] : [foyer]) for (let i = Math.floor((fx - D + AUTOUR) / AUTRE.l); i <= Math.floor((fx + D + AUTOUR) / AUTRE.l); i++) for (let j = Math.floor((fy - D + AUTOUR) / AUTRE.h); j <= Math.floor((fy + D + AUTOUR) / AUTRE.h); j++) {
         if (i >= 0 && i < NX && j >= 0 && j < NY) continue;
         const L = [-AUTOUR + i * AUTRE.l, -AUTOUR + j * AUTRE.h, -AUTOUR + (i + 1) * AUTRE.l, -AUTOUR + (j + 1) * AUTRE.h], cle = i + ',' + j;
-        if (ecart(L, fx, fy) < D && !quartiers.has(cle)) l.push({ cle, i, j, L });
+        if (!quartiers.has(cle) && ecart(L, fx, fy) < D) l.set(cle, { cle, i, j, L });
       }
+      return [...l.values()];
+    };
+    /** Quand plus rien n'est attendu à l'écran, l'atelier prépare la couronne suivante, dans le sens de la marche d'abord. */
+    let prepare = 0;
+    const devancer = () => {
+      if (!AVANCE || ferme || encours || !ateliers.length || prepare >= Math.max(1, VUE.ateliers - 1) || reserve.size >= GARDE.donnees - 6) return;
+      const q = autour(portee() + AVANCE).filter((k) => !reserve.has(nomDe(k.i, k.j)) && !avances.has(k.cle)).sort((a, b) => priorite(a.L) - priorite(b.L))[0];
+      if (!q) return;
+      prepare++;
+      avances.add(q.cle);
+      demander(q.i, q.j).then((d) => { if (!ferme) ranger(nomDe(q.i, q.j), d); }).catch(() => null).finally(() => { prepare--; devancer(); });
+      devancer();
+    };
+    const avances = new Set();
+    const charger = () => {
+      const D = portee(), [fx, fy] = foyer, l = autour(D);
       l.sort((a, b) => priorite(a.L) - priorite(b.L));
       for (const q of l) {
         if (encours >= VUE.ateliers + 2) break;
@@ -216,7 +263,8 @@ window.Ville3D = (() => {
       const poses = [...quartiers.values()].filter((q) => q !== base && q.etat === 'pose'), t = performance.now();
       for (const q of poses) if (ecart(q.L, fx, fy) < D) q.vu = t;
       const trop = poses.length - GARDE.quartiers;
-      if (trop > 0) poses.filter((q) => ecart(q.L, fx, fy) > D + (LEGER ? 60 : 450)).sort((a, b) => a.vu - b.vu).slice(0, trop).forEach(oublier);
+      if (trop > 0) poses.filter((q) => loinDe(q.L) > D + (LEGER ? 60 : 450)).sort((a, b) => a.vu - b.vu).slice(0, trop).forEach(oublier);
+      devancer();
     };
     /** Portée des façades détaillées, et du sol net. Un appareil à la peine la réduit (alleger). */
     let aise = 1, peine = 0;
@@ -241,12 +289,12 @@ window.Ville3D = (() => {
           const D = detail(), toutes = [...quartiers.values()].flatMap((q) => q.cases || []);
           const finies = toutes.filter((c) => c.fin), t = performance.now(), trop = finies.length - GARDE.parcelles;
           for (const c of finies) if (ecart(c.r, ...foyer) < Math.max(D, 130)) c.vu = t;
-          if (trop > 0) for (const c of finies.filter((k) => !k.passe && ecart(k.r, ...foyer) > (LEGER ? D + 40 : Math.max(D, 130) + 160)).sort((a, b) => a.vu - b.vu).slice(0, trop)) simplifier(c);
+          if (trop > 0) for (const c of finies.filter((k) => !k.passe && loinDe(k.r) > (LEGER ? D + 40 : Math.max(D, 130) + 160)).sort((a, b) => a.vu - b.vu).slice(0, trop)) simplifier(c);
           const S = sousLesPas(), nets = toutes.filter((c) => c.net);
           const NM = GARDE.nets || 26;
           if (nets.length > NM) for (const c of nets.filter((k) => ecart(k.r, ...foyer) > S + (LEGER ? 40 : 120)).sort((a, b) => ecart(b.r, ...foyer) - ecart(a.r, ...foyer)).slice(0, nets.length - NM)) { liberer(c.net); c.net = null; }
           // Le sol sous les pas d'abord, puis les façades, de la plus proche à la plus lointaine
-          const file = [...toutes.filter((k) => !k.net && k.loin && ecart(k.r, ...foyer) < S).map((c) => [c, 'net', priorite(c.r) - 60]), ...toutes.filter((k) => !k.fin && k.loin && ecart(k.r, ...foyer) < D).map((c) => [c, 'fin', priorite(c.r)])].sort((a, b) => a[2] - b[2]);
+          const file = [...toutes.filter((k) => !k.net && k.loin && ecart(k.r, ...foyer) < S).map((c) => [c, 'net', priorite(c.r) - 60]), ...toutes.filter((k) => !k.fin && k.loin && loinDe(k.r) < D).map((c) => [c, 'fin', priorite(c.r)])].sort((a, b) => a[2] - b[2]);
           if (!file.length) break;
           for (const [k, n] of file.slice(0, 6)) if (n === 'fin') precharger(k);
           const [c, cle] = file[0], g = cle === 'net' ? solNet(c) : await detailler(c);
@@ -263,7 +311,14 @@ window.Ville3D = (() => {
       if (ferme) return;
       const f = R.mode === 'pied' ? [R.p.x + v.cxm, R.p.z + v.cym] : [R.c.x + v.cxm, R.c.z + v.cym], d = Math.hypot(f[0] - foyer[0], f[1] - foyer[1]);
       if (d > 4) cap = [(f[0] - foyer[0]) / d, (f[1] - foyer[1]) / d];
+      // Vitesse lissée ; un saut d'un lieu à l'autre n'en est pas une
+      const t = performance.now(), dt = Math.max(0.05, Math.min(1, (t - tSuivi) / 1000)), saut = d > 400 || t - tSuivi > 1500;
+      allure = saut ? [0, 0] : [0, 1].map((k) => allure[k] * 0.5 + ((f[k] - foyer[k]) / dt) * 0.5);
+      tSuivi = t;
       foyer = f;
+      // Destination connue (clic au sol, zoom, glissé), sinon le point qu'on atteindra dans quelques instants à cette allure
+      const but = R.mode === 'pied' ? R.va : R.but, v2 = Math.hypot(...allure), k = v2 ? Math.min(DELAI, DEVANT / v2) : 0;
+      visee = but && Number.isFinite(but.x) && Math.hypot(but.x + v.cxm - f[0], but.z + v.cym - f[1]) > 12 ? [but.x + v.cxm, but.z + v.cym] : v2 > 3 ? [f[0] + allure[0] * k, f[1] + allure[1] * k] : null;
       if (R.mode === 'pied') cap = [Math.sin(R.ya), Math.cos(R.ya)]; // à pied, ce qu'on regarde passe avant ce vers quoi on glisse
       x.eloigne?.(Math.hypot(f[0] - v.cxm, f[1] - v.cym));
       etendre();
@@ -308,8 +363,8 @@ window.Ville3D = (() => {
       /** Tunnels du quartier voisin où se trouve ce point. */
       souterrain: (px, py) => { for (const q of quartiers.values()) { const L = q.Z?.env.L; if (q.cle !== '0' && L && q.Z.env.souterrain && px >= L[0] && px < L[2] && py >= L[1] && py < L[3]) return q.Z.env.souterrain; } return null; },
       dedans: (px, py) => { for (const q of quartiers.values()) if (q.Z) for (const p of (q.passages ||= o.traversees(q.Z.env))) { const a = px - p.A[0], b = py - p.A[1], t = a * p.u[0] + b * p.u[1]; if (t > -0.5 && t < p.L + 0.5 && Math.abs(a * p.n[0] + b * p.n[1]) < p.w / 2 - 0.12) return false; } const E0 = px > E[0] && py > E[1] && px < E[2] && py < E[3]; return !E0 && [...B, ...proches(px, py)].some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])); },
-      get etat() { const q = [...quartiers.values()]; return { quartiers: q.length, poses: q.filter((n) => n.etat === 'pose').length, detail: q.flatMap((n) => n.cases || []).filter((c) => c.fin).length, encours, pris, foyer }; },
-      fermer: () => { ferme = true; clearTimeout(minuteur); for (const w of ateliers) w.terminate(); for (const a of attente.values()) a.ko(new Error('Fermé')); attente.clear(); },
+      get etat() { const q = [...quartiers.values()]; return { quartiers: q.length, poses: q.filter((n) => n.etat === 'pose').length, detail: q.flatMap((n) => n.cases || []).filter((c) => c.fin).length, encours, pris, foyer, visee, reserve: reserve.size, prepare }; },
+      fermer: () => { ferme = true; clearTimeout(minuteur); avances.clear(); for (const w of ateliers) w.terminate(); for (const a of attente.values()) a.ko(new Error('Fermé')); attente.clear(); },
     };
   };
   return { creer };
