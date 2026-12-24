@@ -320,10 +320,11 @@ window.Monuments3D = (() => {
   const FR = ['#1d3f94', '#ffffff', '#c4161c'], EU = ['#1d3f94', '#1d3f94', '#1d3f94'], DK = ['#ffffff', '#23508f', '#ffffff'];
 
   /**
-   * Pignon arrière de la Communauté urbaine, face au pont. Photo de Pierre André (Wikimedia Commons, 2020, CC BY-SA 4.0) pour le dessin,
-   * LiDAR HD pour l'escalier. x vers la rue et le parvis, z vers le pont ; zéro au niveau du quai.
+   * Pignons de la Communauté urbaine : l'arrière, face au pont, et l'entrée, face au quai des Hollandais (entree). D'après une photo de
+   * Pierre André (Wikimedia Commons, 2020, CC BY-SA 4.0), une photo de rue de Panoramax (2015) et le LiDAR HD pour les escaliers.
+   * x vers la droite de qui regarde le pignon, z vers lui ; zéro au niveau du quai bas, la rue est à 1,8 m.
    */
-  const pignonPont = (E, W, loin) => {
+  const pignonCud = (E, W, loin, entree) => {
     const r = 3.4, P = 'pierreRose', seg = (x0, x1, y, f, n = 12) => Array.from({ length: n + 1 }, (_, i) => { const t = (i / n) * 2 - 1; return [x0 + ((x1 - x0) * i) / n, y + f * (1 - t * t)]; });
     const cintre = Array.from({ length: 13 }, (_, i) => [r * Math.cos((i * PI) / 12), 28.7 + r * Math.sin((i * PI) / 12)]);
     E.plaque('briqueRose', [[-W, 0], [W, 0], [W, 14], [14.2, 14], [14.2, 17.5], [8.5, 28.7], ...cintre, [-8.5, 28.7], [-14.2, 17.5], [-14.2, 14], [-W, 14]], 0.05);
@@ -337,10 +338,11 @@ window.Monuments3D = (() => {
       // Une seule colonne de larges baies par côté, sous linteau et arc surbaissé
       for (let j = 0; j < 4; j++) {
         const y = 0.3 + j * 3.35, x = u * 10.1;
-        baie(x, y, 4.1, 2.35);
+        if (entree && !j) continue;
+        if (entree && j === 1) baie(x, 2.4, 4.1, 3.6); else baie(x, y, 4.1, 2.35);
         E.plaque('ombre', [[x - 1.75, y + 2.52], [x + 1.75, y + 2.52], ...seg(x + 1.75, x - 1.75, y + 2.52, 0.42)], 0.09);
-        E.boite(P, 4.5, 0.2, 0.3, x, y + 2.35, 0.12); E.boite(P, 4.5, 0.14, 0.34, x, y - 0.14, 0.12);
-        for (const v of [-2.15, 2.15]) E.boite(P, 0.2, 2.95, 0.34, x + v, y - 0.05, 0.12);
+        E.boite(P, 4.5, 0.2, 0.3, x, y + 2.35, 0.12); const bas = entree && j === 1 ? 2.4 : y; if (bas === y) E.boite(P, 4.5, 0.14, 0.34, x, y - 0.14, 0.12);
+        for (const v of [-2.15, 2.15]) E.boite(P, 0.2, y + 2.9 - bas, 0.34, x + v, bas - 0.05, 0.12);
       }
     }
     // Portail de pierre : trois hautes arcades, celle du milieu plus large, puis petites ouvertures et baies
@@ -356,7 +358,7 @@ window.Monuments3D = (() => {
     const trait = (pts, e, z) => pts.slice(1).forEach((q, i) => E.k.bar([...pts[i], z], [...q, z], e, MAT.pierreRose(), 4));
     trait(seg(-2, 2, 7.1, 0.85), 0.16, 0.4);
     // Grand arc surbaissé : verrière au ras de la corniche, bandeau de brique, archivolte, deux vitrages d'écoinçon
-    E.plaque(P, [[-5, 13.9], [5, 13.9], [5, 18.4], [1.5, 18.4], [1.5, 19.4], [-1.5, 19.4], [-1.5, 18.4], [-5, 18.4]], 0.16);
+    E.plaque(P, [[-5, 13.9], [5, 13.9], [5, 18.9], [1.5, 18.9], [1.5, 19.6], [-1.5, 19.6], [-1.5, 18.9], [-5, 18.9]], 0.16);
     for (const u of [-1, 1]) { E.plaque('verriere', [[u * 1.6, 16.95], [u * 4.6, 15.6], [u * 4.6, 18], [u * 1.6, 18]], 0.2); if (!loin) { for (let i = 1; i < 5; i++) E.boite('ombre', 0.06, 1.1 + i * 0.27, 0.05, u * (1.6 + i * 0.6), 16.95 - i * 0.27, 0.22); E.boite('ombre', 3, 0.06, 0.05, u * 3.1, 17.4, 0.22); } }
     E.plaque('briqueRose', [[-4.9, 14], [4.9, 14], ...seg(4.9, -4.9, 14, 2.75, 18)], 0.22);
     E.plaque('verriere', [[-4, 14], [4, 14], ...seg(4, -4, 14, 1.95, 18)], 0.27);
@@ -369,6 +371,31 @@ window.Monuments3D = (() => {
     E.boite('verriere', 1.5, 9.3, 0.1, 0, 19.5, 0.12); for (const u of [-0.88, 0.88]) E.boite(P, 0.26, 9.3, 0.25, u, 19.5, 0.12);
     if (!loin) { for (let y = 20.3; y < 28.7; y += 0.85) E.boite('ombre', 1.5, 0.06, 0.1, 0, y, 0.14); E.boite('ombre', 0.06, 12, 0.1, 0, 19.5, 0.14); for (const u of [-2.2, -1.1, 1.1, 2.2]) E.boite('ombre', 0.06, Math.sqrt(r * r - u * u) - 0.15, 0.1, u, 28.7, 0.12); E.boite('ombre', 5.6, 0.06, 0.1, 0, 30.2, 0.12); }
 
+    /** Balustrade de pierre le long d'une ligne brisée : limon, main courante, balustres serrés, dés aux changements de pente. */
+    const balustrade = (pts, z, K = E) => {
+      pts.forEach(([x, y], i) => {
+        K.boite(P, 0.34, 1.12, 0.34, x, y - 0.02, z);
+        if (!i) return;
+        const [a, b] = pts[i - 1], d = x - a, n = Math.max(1, Math.round(Math.abs(d) / 0.3));
+        K.k.bar([a, b - 0.02, z], [x, y - 0.02, z], 0.24, MAT.pierreRose(), 4); K.k.bar([a, b + 0.98, z], [x, y + 0.98, z], 0.13, MAT.pierreRose(), 4);
+        if (!loin) for (let k = 1; k < n; k++) K.boite(P, 0.13, 0.86, 0.13, a + (d * k) / n, b + ((y - b) * k) / n + 0.08, z);
+      });
+    };
+    if (entree) {
+      const T = 3.6, R = 1.8, c = -1, l = 4.4, n = 11, z0 = 2.5, g = 0.31;
+      lettres(E, 'COMMUNAUTÉ', 4.5, 0.85, -2.65, 18.42, 0.24, '#8f7c63'); lettres(E, 'URBAINE', 3.3, 0.85, 2.75, 18.42, 0.24, '#8f7c63');
+      // Perron : palier devant les arcades, volée droite entre deux parapets pleins, garde-corps devant l'arcade de droite
+      E.boite('socle', l, T - R + 0.6, z0, c, R - 0.6, z0 / 2); E.boite('socle', 4.9, T - R + 0.6, 0.9, 3.4, R - 0.6, 0.45);
+      for (let k = 0; k < n; k++) { const y = T - ((T - R) * (k + 1)) / (n + 1); E.boite('socle', l, y - R + 0.6, g + 0.02, c, R - 0.6, z0 + g * (k + 0.5)); if (!loin) E.boite(P, l, 0.04, 0.05, c, y - 0.03, z0 + g * (k + 0.98)); }
+      for (const u of [-1, 1]) { const x = c + u * (l / 2 + 0.16), z1 = z0 + g * n; for (const v of [-0.16, 0.16]) E.face(P, [x + v, R - 0.6, 0], [x + v, R - 0.6, z1], [x + v, R + 0.95, z1], [x + v, T + 0.95, z0]); for (const v of [-0.16, 0.16]) E.face(P, [x + v, R - 0.6, 0], [x + v, T + 0.95, z0], [x + v, T + 0.95, 0], [x + v, T, 0]); E.boite(P, 0.42, 0.12, z0, x, T + 0.93, z0 / 2); E.k.bar([x, T + 0.98, z0], [x, R + 0.98, z1], 0.24, MAT.pierreRose(), 4); E.boite(P, 0.42, 1.65, 0.42, x, R - 0.6, z1); }
+      balustrade([[1.5, T], [5.7, T]], 0.75); balustrade([[-6, T], [-3.5, T]], 0.75);
+      // Jardinières étagées et fleuries, de part et d'autre
+      const bac = (x0, x1, a, b, h) => { E.boite('briqueRose', x1 - x0, h - R + 0.6, b - a, (x0 + x1) / 2, R - 0.6, (a + b) / 2); E.boite(P, x1 - x0 + 0.1, 0.12, b - a + 0.1, (x0 + x1) / 2, h - 0.04, (a + b) / 2); if (loin) return E.boite('#557a3a', x1 - x0 - 0.3, 0.4, b - a - 0.3, (x0 + x1) / 2, h, (a + b) / 2); let q = 7; const rnd = () => (q = (q * 16807) % 2147483647) / 2147483647; for (let i = 0, N = Math.round((x1 - x0) * (b - a) * 5); i < N; i++) { const fleur = i % 5 > 2, x = x0 + 0.3 + rnd() * (x1 - x0 - 0.6), z = a + 0.25 + rnd() * (b - a - 0.5), t = fleur ? 0.08 + rnd() * 0.05 : 0.2 + rnd() * 0.16; E.k.add(new X.IcosahedronGeometry(t, 0), matiere(fleur ? (i % 2 ? '#e3bd45' : '#d98236') : i % 2 ? '#4a6d34' : '#5f8240'), x, h + (fleur ? 0.36 : t * 0.6), z); } };
+      bac(-6.4, -3.45, 0.95, 2.4, 3.05); bac(-6.4, -3.45, 2.4, 3.9, 2.6); bac(-6.4, -3.45, 3.9, 5.4, 2.2); bac(1.45, 5.9, 0.95, 4.6, 2.35);
+      // Quatre marches et leur main courante devant chaque porte de côté
+      for (const u of [-1, 1]) { E.boite('socle', 5, 1.2, 1.1, u * 10.1, 1.2, 0.55); for (let k = 0; k < 3; k++) E.boite('socle', 5, 1.05 - k * 0.15, 0.34, u * 10.1, 1.2, 1.27 + k * 0.34); for (const v of [-2.6, 2.6]) { E.k.bar([u * 10.1 + v, 3.3, 0.6], [u * 10.1 + v, 2.75, 2.2], 0.03, MAT.metal(), 6); for (const [y, z, h] of [[2.4, 0.6, 0.9], [1.8, 2.2, 0.95]]) E.boite('metal', 0.05, h, 0.05, u * 10.1 + v, y, z); } }
+      return;
+    }
     // Escalier : quai (4,35 m NGF), palier (6,85), palier haut devant la façade (8,05), puis descente vers la rue (6,2)
     const zi = 0.95, zo = 2.85, l = zo - zi, c = (zi + zo) / 2, Q = [[3.6, -0.05], [7.1, 2.45], [8.7, 2.45], [10.3, 3.65], [13.5, 3.65], [16.6, 1.8]];
     for (const [i, monte] of [[0, 1], [2, 1], [4, 0]]) {
@@ -378,16 +405,6 @@ window.Monuments3D = (() => {
     E.boite('socle', 1.62, 0.3, l, 7.9, 2.15, c); E.boite('socle', 3.24, 0.3, l, 11.9, 3.35, c); E.boite('socle', 5.2, 0.3, zi, 10.9, 3.35, zi / 2);
     for (const z of [zi, zo]) { E.plaque('briqueRose', [[3.6, -0.6], [16.6, -0.6], ...[...Q].reverse()], z); E.boite(P, 8.4, 0.2, 0.1, 12.4, 1.5, z); }
     E.mur('briqueRose', [16.6, zi], [16.6, zo], -0.6, 1.8);
-    /** Balustrade de pierre le long d'une ligne brisée : limon, main courante, balustres serrés, dés aux changements de pente. */
-    const balustrade = (pts, z) => {
-      pts.forEach(([x, y], i) => {
-        E.boite(P, 0.34, 1.12, 0.34, x, y - 0.02, z);
-        if (!i) return;
-        const [a, b] = pts[i - 1], d = x - a, n = Math.max(1, Math.round(Math.abs(d) / 0.3));
-        E.k.bar([a, b - 0.02, z], [x, y - 0.02, z], 0.24, MAT.pierreRose(), 4); E.k.bar([a, b + 0.98, z], [x, y + 0.98, z], 0.13, MAT.pierreRose(), 4);
-        if (!loin) for (let k = 1; k < n; k++) E.boite(P, 0.13, 0.86, 0.13, a + (d * k) / n, b + ((y - b) * k) / n + 0.08, z);
-      });
-    };
     balustrade(Q, zo); balustrade(Q.slice(0, 4), zi); balustrade(Q.slice(4), zi); balustrade([[8.35, 3.65], [10.1, 3.65]], zi - 0.36);
   };
 
@@ -433,18 +450,7 @@ window.Monuments3D = (() => {
       const na = loin ? 2 : Math.round(w / 4); for (let i = 0; i <= na; i++) { const E = D.sous(x0 + 0.2 + ((w - 0.4) * i) / na, 0, PI / 2); E.arc(i % na ? 'inox' : 'pierreRose', 0, T + 0.3, i % na ? 3.45 : 3.1, i % na ? 3.6 : 3.9, i % na ? 0.12 : 0.5, i % na ? 0 : -0.25, 14); }
     }
     // Pignons, avec leur fente de verre
-    pignonPont(D.sous(-L, 0, -PI / 2), W, loin);
-    for (const s of [1]) {
-      const E = D.sous(s * L, 0, (s * PI) / 2), r = 3.4, c = Array.from({ length: 13 }, (_, i) => [r * Math.cos((i * PI) / 12), 28.7 + r * Math.sin((i * PI) / 12)]);
-      E.plaque('briqueRose', [[-W, 0], [W, 0], [W, 14], [14.2, 14], [14.2, 17.5], [8.5, 28.7], ...c, [-8.5, 28.7], [-14.2, 17.5], [-14.2, 14], [-W, 14]], 0.05);
-      for (const [y, w] of [[13.7, 30.4], [17.4, 28.4], [21.2, 24.6], [25, 20.8], [28.4, 17.4]]) E.boite('pierreRose', w, 0.35, 0.3, 0, y, 0.1);
-      for (const u of [-1, 1]) { E.k.bar([u * 14.3, 17.5, 0.1], [u * 8.5, 28.7, 0.1], 0.3, MAT.pierreRose(), 4); for (const x of [6.2, 9.6, 13]) for (const y of [1, 4.2, 7.3, 10.2]) { E.boite('pierreRose', 2.3, 2.4, 0.14, u * x, y - 0.2, 0.08); E.boite('verre', 1.9, 1.95, 0.1, u * x, y, 0.13); } E.boite('pierreRose', 0.7, 13.5, 0.5, u * 14.6, 0, 0.15); E.boite('pierreRose', 0.7, 13.5, 0.6, u * 4.3, 0, 0.15); }
-      E.arc('pierreRose', 0, 28.7, r - 0.1, r + 0.35, 0.4, 0, 14); E.demi('verriere', 0, 28.7, r - 0.1, 0.12, 14);
-      E.boite('verriere', 1.7, 10.4, 0.1, 0, 18.5, 0.12); for (const u of [-0.95, 0.95]) E.boite('pierreRose', 0.2, 10.4, 0.25, u, 18.5, 0.12); if (!loin) for (let y = 19.5; y < 28.7; y += 1) E.boite('pierreRose', 1.7, 0.08, 0.16, 0, y, 0.12);
-      E.boite('pierreRose', 7.9, 13.2, 0.2, 0, 0, 0.1); for (const u of [-2.4, 0, 2.4]) { E.boite('verre', 1.7, 7, 0.1, u, 0.4, 0.22); E.demi('verre', u, 7.4, 0.85, 0.28, 10); E.boite('verre', 1.7, 2.6, 0.1, u, 9.6, 0.22); }
-      E.arc('pierreRose', 0, 13.4, 3.1, 3.9, 0.5, 0, 16); E.demi('verre', 0, 13.4, 3.1, 0.24, 16);
-      if (s > 0) E.k.plane(8.6, 0.8, O.sign('COMMUNAUTÉ URBAINE', '#93604a', '#d9ccb4', 1024, 96), 0, 17.95, 0.3);
-    }
+    pignonCud(D.sous(-L, 0, -PI / 2), W, loin, false); pignonCud(D.sous(L, 0, PI / 2), W, loin, true);
     // Portique à colonnes baguées, au milieu du parvis : il laisse libres les rampes et les entrées du parking, de part et d'autre
     for (let i = 0; i < 8; i++) { const x = -13.5 + i * 4; D.k.cyl(0.55, 11.4, MAT.pierreRose(), x, 5.7, W + 4, 'y', 0.55, 10); if (!loin) for (const y of [4, 6, 8, 10]) D.boite('pierreRose', 1.4, 0.9, 1.4, x, y - 0.4, W + 4); }
     D.boite('pierreRose', 30, 1.3, 1.2, 0.5, 11.4, W + 4); D.boite('pierreRose', 30.6, 0.4, 5, 0.5, 12.7, W + 2); for (let i = 0; i < 8; i += 2) D.boite('pierreRose', 0.5, 0.9, 4, -13.5 + i * 4, 11.7, W + 2);

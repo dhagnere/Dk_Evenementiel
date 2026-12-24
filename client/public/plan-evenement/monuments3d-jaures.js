@@ -22,7 +22,7 @@
     const A = [12.8, 3.4], Z = [0.7, -6], n = 6, creux = Array.from({ length: n + 1 }, (_, i) => { const t = i / n, f = 1.4 * (1 - (2 * t - 1) ** 2), d = Math.hypot(Z[0] - A[0], Z[1] - A[1]), u = [(Z[0] - A[0]) / d, (Z[1] - A[1]) / d]; return [A[0] + (Z[0] - A[0]) * t + u[1] * f, A[1] + (Z[1] - A[1]) * t - u[0] * f]; });
     const est = lire('39.9 28.1, 41.8 36.4, 43 43.3'), quai = lire('25.6 53.3, 24.7 54.5, 16.8 49.9'), arriere = lire('18.1 47.7, 21.3 41.9, 27 42.5, 30 41, 32 38, 31.3 30');
     const tour = [...est, ...creux, ...quai, ...arriere];
-    for (let i = 0; i < tour.length; i++) { const a = tour[i], b = tour[(i + 1) % tour.length], [E, l] = pan(a, b); if (l < 0.05) continue; E.boite(B, l, HAUT, 0.2, 0, 0, -0.1); E.boite(C, l + 0.1, 0.22, 0.42, 0, HAUT - 0.1, -0.05); }
+    for (let i = 0; i < tour.length; i++) { const a = tour[i], b = tour[(i + 1) % tour.length], [E, l] = pan(a, b); if (l < 0.05) continue; E.mur(B, [-l / 2, 0], [l / 2, 0], -0.6, HAUT); E.mur(B, [-l / 2, -0.22], [l / 2, -0.22], TOIT, HAUT); E.boite(C, l + 0.1, 0.22, 0.42, 0, HAUT - 0.1, -0.05); }
     D.k.add(new X.ShapeGeometry(new X.Shape(tour.map(([x, z]) => new X.Vector2(x, -z)))), matiere('gravier'), 0, TOIT, 0).rotation.x = -Math.PI / 2;
     for (const [x, z, h] of [[7, 13, 1.7], [-2.5, 3.6, 1.7], [0.3, 7, 1.5]]) { D.boite(B, 1.5, h + 0.9, 0.7, x, TOIT, z); D.boite(C, 1.7, 0.14, 0.9, x, TOIT + h + 0.9, z); }
 

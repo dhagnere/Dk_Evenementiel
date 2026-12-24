@@ -17,6 +17,7 @@ window.Relief = (() => {
    */
   const FIXES = [
     { z: 5.15, p: [[655796, 7104688.5], [655858.5, 7104629], [655843.5, 7104613], [655781.5, 7104672.5]] },
+    { z: 6.2, p: [[655878.0, 7104641.0], [655886.7, 7104632.7], [655876.4, 7104621.9], [655867.7, 7104630.1]] }, // perron de l'entrée, dessiné avec le bâtiment
   ];
   const FORMAT = encodeURIComponent('image/x-bil;bits=32');
   const grille = async (couche, x0, y0, x1, y1, w, h) => {
