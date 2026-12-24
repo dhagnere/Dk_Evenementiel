@@ -15,6 +15,8 @@
   // Rue Dupouy, à la suite de l'immeuble du Palais Jean Bart : même brique brune
   [656290, 7104444.9, { teinte: '#a06d4e', mat: 'brique' }],
   [656291.8, 7104440, { teinte: '#a06d4e', mat: 'brique' }],
+  // Rue Thévenet : au-dessus du passage
+  [656281.35, 7104588.35, { teinte: '#85402f', mat: 'brique' }],
   // Place Turenne et avenue Kléber
   [657527, 7105936, { teinte: '#8a5443', mat: 'brique', pied: 1, raies: 1, fer: 1 }], // banque au coin de l'avenue
   [657516, 7105962, { teinte: '#a87a66', mat: 'brique', pied: 1, fer: 1 }],
