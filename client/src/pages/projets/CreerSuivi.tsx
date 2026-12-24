@@ -1,11 +1,9 @@
 import { useEffect, useState } from 'react';
 import dayjs, { type Dayjs } from 'dayjs';
-import { Alert, Button, Card, Checkbox, DatePicker, Drawer, Grid, Input, InputNumber, Segmented, Space, Typography } from 'antd';
+import { Button, Card, DatePicker, Drawer, Grid, Input, InputNumber, Space, Typography } from 'antd';
 import { api } from '../../api';
-import { SelecteurEvenement } from '../../components/SelecteurEvenement';
 import { lancer } from '../../lib/actionStock';
 import { formatLong, useReferentiels, useSimulation } from '../../lib/projets';
-import type { ResumeEvenementCalendrier } from '../../types';
 import { ApercuSimulation, CaracteristiquesEvenement } from './Caracteristiques';
 
 const { Text } = Typography;
@@ -20,9 +18,8 @@ function Champ({ libelle, children }: { libelle: string; children: React.ReactNo
 }
 
 /**
- * Crée le suivi d'un événement depuis le calendrier opérationnel : soit pour un événement choisi dans
- * le calendrier général, soit pour un nouvel événement. Dans les deux cas, un projet est créé et son
- * rétroplanning généré ; ses étapes prennent aussitôt place au calendrier opérationnel.
+ * Crée le suivi d'un événement depuis le calendrier opérationnel. Un projet est créé et son rétroplanning généré ; ses étapes prennent
+ * aussitôt place au calendrier opérationnel, et là seulement. Un événement qui y figure déjà est ouvert, jamais doublé.
  */
 export function CreerSuivi({
   ouvert,
@@ -38,58 +35,42 @@ export function CreerSuivi({
 }) {
   const ref = useReferentiels();
   const mobile = !Grid.useBreakpoint().md;
-  const [origine, setOrigine] = useState<'calendrier' | 'nouveau'>('calendrier');
-  const [evenement, setEvenement] = useState<ResumeEvenementCalendrier | null>(null);
   const [titre, setTitre] = useState('');
   const [dates, setDates] = useState<[Dayjs | null, Dayjs | null]>([null, null]);
   const [lieu, setLieu] = useState('');
-  const [inscrire, setInscrire] = useState(true);
   const [jauge, setJauge] = useState<number | null>(null);
   const [criteres, setCriteres] = useState<string[]>([]);
   const [envoi, setEnvoi] = useState(false);
 
-  // Formulaire vierge à chaque ouverture ; partir d'une case du calendrier propose un nouvel événement à cette date.
+  // Formulaire vierge à chaque ouverture ; partir d'une case du calendrier propose sa date.
   useEffect(() => {
     if (!ouvert) return;
-    setOrigine(jour ? 'nouveau' : 'calendrier');
-    setEvenement(null);
     setTitre('');
     setDates([jour ? dayjs(jour) : null, null]);
     setLieu('');
-    setInscrire(true);
     setJauge(null);
     setCriteres([]);
   }, [ouvert, jour]);
 
-  const depuisCalendrier = origine === 'calendrier';
-  const dateJour = depuisCalendrier
-    ? evenement?.dateDeDebut
-      ? dayjs(evenement.dateDeDebut).format('YYYY-MM-DD')
-      : null
-    : (dates[0]?.format('YYYY-MM-DD') ?? null);
+  const dateJour = dates[0]?.format('YYYY-MM-DD') ?? null;
   const simulation = useSimulation(ouvert ? dateJour : null, jauge, criteres);
-  const pret = !!dateJour && (depuisCalendrier ? !!evenement : !!titre.trim());
+  const pret = !!dateJour && !!titre.trim();
 
   const creer = async () => {
     if (!dateJour) return;
     setEnvoi(true);
     try {
       let projetId: string | undefined;
-      const appel = depuisCalendrier
-        ? api
-            .post<{ ok: boolean; message: string; projetId?: string }>(`/liaisons/evenement/${evenement!._id}/projet`, { jauge, criteres })
-            .then((r) => ((projetId = r.projetId), r))
-        : api
-            .post<{ ok: boolean; message: string; projet?: { _id: string } }>('/projets', {
-              titre,
-              dateJour,
-              dateFin: dates[1] && !dates[1].isSame(dates[0], 'day') ? dates[1].format('YYYY-MM-DD') : null,
-              lieu,
-              jauge,
-              criteres,
-              inscrireCalendrier: inscrire,
-            })
-            .then((r) => ((projetId = r.projet?._id), r));
+      const appel = api
+        .post<{ ok: boolean; message: string; projet?: { _id: string } }>('/projets', {
+          titre,
+          dateJour,
+          dateFin: dates[1] && !dates[1].isSame(dates[0], 'day') ? dates[1].format('YYYY-MM-DD') : null,
+          lieu,
+          jauge,
+          criteres,
+        })
+        .then((r) => ((projetId = r.projet?._id), r));
       if ((await lancer(appel)) && projetId) onCree(projetId, dateJour);
     } finally {
       setEnvoi(false);
@@ -112,25 +93,6 @@ export function CreerSuivi({
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <Segmented
-          block
-          value={origine}
-          onChange={(v) => setOrigine(v as typeof origine)}
-          options={[
-            { value: 'calendrier', label: 'Événement du calendrier' },
-            { value: 'nouveau', label: 'Nouvel événement' },
-          ]}
-        />
-
-        {depuisCalendrier ? (
-          <Champ libelle="Événement à suivre">
-            <SelecteurEvenement valeur={evenement?._id ?? null} onChange={(_, e) => setEvenement(e)} />
-            {evenement && !dateJour && (
-              <Alert style={{ marginTop: 8 }} type="warning" showIcon message="Cet événement n'a pas de date au calendrier : renseignez-la avant de créer son suivi." />
-            )}
-          </Champ>
-        ) : (
-          <>
             <Champ libelle="Intitulé">
               <Input value={titre} onChange={(e) => setTitre(e.target.value)} aria-label="Intitulé" placeholder="Ex. Fête de la musique, quartier de Malo" />
             </Champ>
@@ -146,11 +108,6 @@ export function CreerSuivi({
             <Champ libelle="Lieu">
               <Input value={lieu} onChange={(e) => setLieu(e.target.value)} aria-label="Lieu" />
             </Champ>
-            <Checkbox checked={inscrire} onChange={(e) => setInscrire(e.target.checked)}>
-              Inscrire aussi au calendrier général (statut « À valider »)
-            </Checkbox>
-          </>
-        )}
 
         <Champ libelle="Jauge prévisionnelle">
           <InputNumber min={0} value={jauge} onChange={(v) => setJauge(v === null ? null : Number(v))} style={{ width: '100%' }} aria-label="Jauge prévisionnelle" />

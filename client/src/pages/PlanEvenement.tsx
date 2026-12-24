@@ -7,6 +7,6 @@ export default function PlanEvenement() {
   const navigate = useNavigate();
   const { key } = useLocation();
   // Ouverte par un lien direct, la page n'a pas de précédente dans l'application.
-  const fermer = () => (key === 'default' ? navigate(id!.startsWith('test:') ? '/projets/tests' : `/evenement/${id}`, { replace: true }) : navigate(-1));
+  const fermer = () => (key === 'default' ? navigate(id!.startsWith('test:') ? '/projets/tests' : id!.startsWith('projet:') ? `/projets/${id!.slice(7)}?onglet=plan` : `/evenement/${id}`, { replace: true }) : navigate(-1));
   return <PlanPleinEcran evenementId={id!} fermer={fermer} />;
 }

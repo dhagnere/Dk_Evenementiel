@@ -479,8 +479,8 @@ export default function ChiffrageEvenement() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <div>
-        <Button type="link" icon={<ArrowLeftOutlined />} style={{ padding: 0 }} onClick={() => navigate(donnees.test ? '/projets/tests' : `/evenement/${id}`)}>
-          {donnees.test ? 'Événements de test' : 'Fiche événement'}
+        <Button type="link" icon={<ArrowLeftOutlined />} style={{ padding: 0 }} onClick={() => navigate(donnees.test ? '/projets/tests' : id!.startsWith('projet:') ? `/projets/${id!.slice(7)}?onglet=plan` : `/evenement/${id}`)}>
+          {donnees.test ? 'Événements de test' : id!.startsWith('projet:') ? 'Projet' : 'Fiche événement'}
         </Button>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12, justifyContent: 'space-between' }}>
           <div>

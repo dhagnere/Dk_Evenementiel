@@ -15,7 +15,7 @@ export default function DemandesRecues() {
   const [demandes, setDemandes] = useState<DemandeEvenement[]>([]);
   const [filtre, setFiltre] = useState<'a-instruire' | 'toutes'>('a-instruire');
   const [reponses, setReponses] = useState<Record<string, string>>({});
-  // Inscription au calendrier à l'acceptation : cochée par défaut.
+  // Le projet accepté entre au calendrier opérationnel ; l'inscrire aussi au calendrier général est un choix, jamais un automatisme.
   const [auCalendrier, setAuCalendrier] = useState<Record<string, boolean>>({});
 
   const charger = () => api.get<{ demandes: DemandeEvenement[] }>('/projets/demandes/toutes').then((d) => setDemandes(d.demandes));
@@ -28,7 +28,7 @@ export default function DemandesRecues() {
   const accepter = async (d: DemandeEvenement) => {
     const res = await api.post<{ ok: boolean; message: string; projetId?: string }>(`/projets/demandes/${d._id}/accepter`, {
       reponse: reponses[d._id] ?? '',
-      inscrireCalendrier: auCalendrier[d._id] ?? true,
+      inscrireCalendrier: auCalendrier[d._id] ?? false,
     });
     if ((await lancer(Promise.resolve(res))) && res.projetId) navigate(`/projets/${res.projetId}`);
   };

@@ -1,6 +1,6 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import { requete, requeteUne, transaction } from '../db.js';
+import { executer, requete, requeteUne, transaction } from '../db.js';
 import type { Evenement } from '../modeles.js';
 import { peut, requireAuth, requireModule } from '../middleware/auth.js';
 import { consigner, identiteDeRequete } from '../lib/journal.js';
@@ -168,6 +168,17 @@ liaisonsRouter.put('/projet/:id/evenement', requireModule('projets', 'administra
       }
       cle = cleDeLigne(ligne);
     }
+    // Détaché du calendrier général, le projet garde le plan dessiné sous ce lien
+    if (!cle.evenementId)
+      await executer(
+        `UPDATE evenement_plans SET projet_id = $1 WHERE id = (
+           SELECT e.id FROM evenement_plans e JOIN projets p ON p.id = $1
+            WHERE e.projet_id IS NULL AND e.test_id IS NULL
+              AND (e.evenement_id = p.evenement_id OR (e.evenement_nom = p.evenement_nom AND e.evenement_debut IS NOT DISTINCT FROM p.evenement_debut AND e.evenement_fin IS NOT DISTINCT FROM p.evenement_fin))
+              AND NOT EXISTS (SELECT 1 FROM evenement_plans q WHERE q.projet_id = $1)
+            ORDER BY e.updated_at DESC LIMIT 1)`,
+        [req.params.id]
+      );
     const projet = await requeteUne<{ titre: string }>(
       `UPDATE projets SET evenement_id = $2, evenement_nom = $3, evenement_debut = $4, evenement_fin = $5 WHERE id = $1 RETURNING titre`,
       [req.params.id, cle.evenementId, cle.evenementNom, cle.evenementDebut, cle.evenementFin]
@@ -177,7 +188,7 @@ liaisonsRouter.put('/projet/:id/evenement', requireModule('projets', 'administra
       return;
     }
     await consigner(identiteDeRequete(req), 'projets_liaison_calendrier', projet.titre, { evenement: cle.evenementNom });
-    res.json({ ok: true, message: cle.evenementId ? 'Projet relié au calendrier' : 'Projet détaché du calendrier' });
+    res.json({ ok: true, message: cle.evenementId ? 'Projet relié au calendrier général' : 'Projet détaché du calendrier général : il reste au calendrier opérationnel' });
   } catch (err) {
     next(err);
   }

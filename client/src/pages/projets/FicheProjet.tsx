@@ -45,7 +45,6 @@ import { imprimerFichePassage } from '../../lib/fichePassage';
 import { CaracteristiquesEvenement, NiveauProjet } from './Caracteristiques';
 import { lancer } from '../../lib/actionStock';
 import { CartePlanEvenement } from '../../components/PlanTerrain';
-import { SelecteurEvenement } from '../../components/SelecteurEvenement';
 import { couleurStatut, formatEuro, formatJour } from '../../lib/formatStock';
 
 const { Paragraph, Text, Title } = Typography;
@@ -1088,19 +1087,32 @@ function Informations({ fiche, referentiels: ref, majProjet, recharger, peut }: 
         devenues utiles sont ajoutées, celles qui ne le sont plus sont retirées si elles ne sont pas faites. Projet inscrit le{' '}
         {formatLong(projet.inscritLe)}.
       </Text>
-      {modifiable && (
-        <div style={{ margin: '16px 0', maxWidth: 640 }}>
-          <div style={{ fontSize: 12, color: '#595959', marginBottom: 4 }}>Événement du calendrier</div>
-          <SelecteurEvenement
-            valeur={fiche.evenement && !fiche.evenement.supprime ? fiche.evenement._id : null}
-            libelleInitial={fiche.evenement?.nom ?? undefined}
-            onChange={async (evenementId) => {
-              await lancer(api.put(`/liaisons/projet/${projet._id}/evenement`, { evenementId }));
-              await recharger();
-            }}
-          />
-        </div>
-      )}
+      <div style={{ margin: '16px 0', maxWidth: 640 }}>
+        <div style={{ fontSize: 12, color: '#595959', marginBottom: 4 }}>Calendrier opérationnel</div>
+        {projet.statut === 'annule' ? (
+          <Text type="secondary">Projet annulé : il n’apparaît plus au calendrier opérationnel.</Text>
+        ) : (
+          <Text>
+            Inscrit d’office, {projet.dateFin ? `du ${formatLong(projet.dateJour)} au ${formatLong(projet.dateFin)}` : `le ${formatLong(projet.dateJour)}`}. Ses étapes y suivent ses dates.
+          </Text>
+        )}
+        {fiche.evenement && !fiche.evenement.supprime && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 8 }}>
+            <Text type="secondary">Aussi relié à « {fiche.evenement.nom} » du calendrier général.</Text>
+            {modifiable && (
+              <Button
+                size="small"
+                onClick={async () => {
+                  await lancer(api.put(`/liaisons/projet/${projet._id}/evenement`, { evenementId: null }));
+                  await recharger();
+                }}
+              >
+                Détacher
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
       {modifiable && (
         <Popconfirm
           title="Supprimer ce projet ?"
@@ -1191,15 +1203,7 @@ export default function FicheProjet() {
     {
       key: 'plan',
       label: 'Plan et 3D',
-      children: fiche.evenement && !fiche.evenement.supprime ? (
-        <CartePlanEvenement evenementId={fiche.evenement._id} />
-      ) : (
-        <Alert
-          type="info"
-          showIcon
-          message="Reliez ce projet à un événement du calendrier (onglet Informations) pour ouvrir son plan de terrain sur carte, avec la vue 3D du quartier."
-        />
-      ),
+      children: <CartePlanEvenement evenementId={`projet:${fiche.projet._id}`} />,
     },
     { key: 'logistique', label: 'Logistique', children: <Logistique {...ops} /> },
     { key: 'reglementaire', label: 'Sécurité et réglementaire', children: <Reglementaire {...ops} /> },

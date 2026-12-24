@@ -481,17 +481,21 @@ projetsRouter.post(
   traiter(async (req, res) => {
     const parsed = schemaInfos.safeParse(req.body);
     if (!parsed.success) return invalide(res);
-    const inscrire = req.body?.inscrireCalendrier === true;
+    // Un projet est une ligne du calendrier opérationnel, et de lui seul : s'il y est déjà, on l'ouvre au lieu d'en créer un second
+    const { titre, dateJour, dateFin } = parsed.data;
+    const deja = await requeteUne<{ _id: string; titre: string }>(
+      `SELECT id, titre FROM projets
+        WHERE statut <> 'annule' AND lower(trim(titre)) = lower(trim($1)) AND date_jour <= $3::date AND COALESCE(date_fin, date_jour) >= $2::date
+        ORDER BY created_at LIMIT 1`,
+      [titre, dateJour, dateFin ?? dateJour]
+    );
+    if (deja) return void res.json({ ok: true, message: 'Déjà au calendrier opérationnel : voici son projet', projet: deja, existant: true });
     const projet = await creerProjet(parsed.data);
-    if (inscrire) {
-      const { titre, dateJour, dateFin, lieu } = parsed.data;
-      await inscrireEtRelier(projet._id, { nom: titre, debut: dateJour, fin: dateFin, lieu });
-    }
-    await consigner(identiteDeRequete(req), 'projets_creation', projet.titre, inscrire ? { inscritAuCalendrier: true } : undefined);
+    await consigner(identiteDeRequete(req), 'projets_creation', projet.titre);
     const niveau = (await requeteUne<{ niveau: number }>('SELECT niveau FROM projets WHERE id = $1', [projet._id]))!.niveau;
     res.json({
       ok: true,
-      message: `Projet créé au niveau N${niveau}, rétroplanning généré${inscrire ? ', événement inscrit au calendrier (à valider)' : ''}`,
+      message: `Projet créé au niveau N${niveau} et inscrit au calendrier opérationnel, rétroplanning généré`,
       projet,
     });
   })

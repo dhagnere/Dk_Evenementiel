@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { executer, pool, requete, requeteUne, transaction, type Executant } from '../db.js';
 import { peut, requireAuth, requireModule } from '../middleware/auth.js';
 import { consigner, identiteDeRequete } from '../lib/journal.js';
-import { cleDeLigne, conditionLienSerie, lignesSerie, resumeSerie, type CleSerie } from '../lib/liaisons.js';
+import { cleDeLigne, conditionLienSerie, lignesSerie, resoudre, resumeSerie, type CleSerie } from '../lib/liaisons.js';
 
 /** Plan de terrain d'un événement du calendrier (éditeur : client/public/plan-evenement). */
 export const plansRouter = Router();
@@ -48,6 +48,8 @@ interface Plan {
 
 /** Un événement de test s'adresse par « test:<identifiant> », partout où un événement du calendrier s'adresse par le sien. */
 const TEST = 'test:';
+/** Un projet du calendrier opérationnel, par « projet:<identifiant> ». */
+const PROJET = 'projet:';
 
 interface EvenementTest {
   _id: string;
@@ -78,8 +80,37 @@ async function charger(req: Request, res: Response, executant: Executant = pool)
       point: t.latitude !== null && t.longitude !== null ? { lat: t.latitude, lon: t.longitude } : null,
       cle,
       testId: t._id as string | null,
+      projetId: null as string | null,
       jauge: t.jauge as number | null,
-      lien: null,
+      plan,
+    };
+  }
+  if (req.params.id.startsWith(PROJET)) {
+    const p = await requeteUne<{ _id: string; titre: string; dateJour: string; dateFin: string | null; lieu: string; jauge: number | null } & CleSerie>(
+      'SELECT id, titre, date_jour, date_fin, lieu, jauge, evenement_id, evenement_nom, evenement_debut, evenement_fin FROM projets WHERE id = $1',
+      [req.params.id.slice(PROJET.length)],
+      executant
+    );
+    if (!p) {
+      res.status(404).json({ ok: false, message: 'Projet introuvable' });
+      return null;
+    }
+    // Un plan dessiné quand le projet passait par le calendrier général reste le sien
+    const serie = await resoudre(p, executant);
+    const lignes = serie ? await lignesSerie(serie._id, executant) : [];
+    const lien = serie && conditionLienSerie(serie, lignes.map((l) => l._id));
+    const plan =
+      (await requeteUne<Plan>('SELECT * FROM evenement_plans WHERE projet_id = $1', [p._id], executant)) ??
+      (lien && (await requeteUne<Plan>(`SELECT * FROM evenement_plans WHERE ${lien.texte} ORDER BY updated_at DESC LIMIT 1`, lien.params, executant)));
+    const place = lignes.find((l) => l.latitude !== null && l.longitude !== null);
+    const cle: CleSerie = { evenementId: null, evenementNom: PROJET + p._id, evenementDebut: null, evenementFin: null };
+    return {
+      serie: { _id: PROJET + p._id, nom: p.titre, dateDeDebut: p.dateJour as string | Date | null, dateDeFin: p.dateFin as string | Date | null, lieu: p.lieu },
+      point: place ? { lat: place.latitude, lon: place.longitude } : null,
+      cle,
+      testId: null as string | null,
+      projetId: p._id as string | null,
+      jauge: p.jauge,
       plan,
     };
   }
@@ -90,23 +121,24 @@ async function charger(req: Request, res: Response, executant: Executant = pool)
     return null;
   }
   const lien = conditionLienSerie(serie, lignes.map((l) => l._id));
-  const plan = await requeteUne<Plan>(`SELECT * FROM evenement_plans WHERE ${lien.texte} ORDER BY updated_at DESC LIMIT 1`, lien.params, executant);
+  const projet = await requeteUne<{ _id: string }>(`SELECT id FROM projets WHERE ${lien.texte} ORDER BY created_at LIMIT 1`, lien.params, executant);
+  const plan = await requeteUne<Plan>(`SELECT * FROM evenement_plans WHERE projet_id = $5 OR ${lien.texte} ORDER BY projet_id IS NULL, updated_at DESC LIMIT 1`, [...lien.params, projet?._id ?? null], executant);
   const place = lignes.find((l) => l.latitude !== null && l.longitude !== null);
   return {
     serie: { _id: serie._id, nom: serie.nom, dateDeDebut: serie.dateDeDebut as string | Date | null, dateDeFin: serie.dateDeFin as string | Date | null, lieu: serie.lieu },
     point: place ? { lat: place.latitude, lon: place.longitude } : null,
     cle: cleDeLigne(lignes[0]),
     testId: null as string | null,
+    projetId: projet?._id ?? null,
     jauge: null as number | null,
-    lien,
     plan,
   };
 }
 
 /** Projet de l'événement, pour les comptes qui voient les projets : jauge et matériel réservé. */
 async function projetDe(req: Request, e: NonNullable<Awaited<ReturnType<typeof charger>>>) {
-  if (!e.lien || !peut(req.session, 'projets', 'lecture')) return null;
-  const p = await requeteUne<{ _id: string; jauge: number | null }>(`SELECT id, jauge FROM projets WHERE ${e.lien.texte} ORDER BY created_at LIMIT 1`, e.lien.params);
+  if (!e.projetId || !peut(req.session, 'projets', 'lecture')) return null;
+  const p = await requeteUne<{ _id: string; jauge: number | null }>(`SELECT id, jauge FROM projets WHERE id = $1`, [e.projetId]);
   return (
     p && {
       ...p,
@@ -154,7 +186,7 @@ plansRouter.put(
       // Un seul enregistrement à la fois par nom d'événement : deux créations simultanées feraient deux plans.
       const ligne = await requeteUne<{ nom: string }>('SELECT nom FROM evenements WHERE id = $1', [req.params.id], client);
       if (ligne) await executer('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan:${ligne.nom}`], client);
-      else if (req.params.id.startsWith(TEST)) await executer('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan:${req.params.id}`], client);
+      else if (req.params.id.startsWith(TEST) || req.params.id.startsWith(PROJET)) await executer('SELECT pg_advisory_xact_lock(hashtext($1))', [`plan:${req.params.id}`], client);
       const e = await charger(req, res, client);
       if (!e) return null;
       if ((e.plan?.revision ?? 0) !== parsed.data.revision) return { conflit: e.plan?.auteurNom ?? '' };
@@ -164,8 +196,8 @@ plansRouter.put(
         return { revision: e.plan.revision + 1, cree: null };
       }
       await executer(
-        `INSERT INTO evenement_plans (evenement_id, evenement_nom, evenement_debut, evenement_fin, test_id, document, auteur_nom) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-        [e.cle.evenementId, e.cle.evenementNom, e.cle.evenementDebut, e.cle.evenementFin, e.testId, document, auteur],
+        `INSERT INTO evenement_plans (evenement_id, evenement_nom, evenement_debut, evenement_fin, test_id, projet_id, document, auteur_nom) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [e.cle.evenementId, e.cle.evenementNom, e.cle.evenementDebut, e.cle.evenementFin, e.testId, req.params.id.startsWith(PROJET) ? e.projetId : null, document, auteur],
         client
       );
       return { revision: 1, cree: e.serie.nom };
