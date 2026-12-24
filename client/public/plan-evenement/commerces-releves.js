@@ -105,6 +105,9 @@
   [656191, 7104559, 'Le Grand Morien', 'table', ['#5a2a30', '#4a2228', '#e9dcc4'], '#a3232f'],
   [656270, 7104460, 'Chamas Tacos', 'table', ['#3a4a55', '#3a4a55', '#ffffff']],
   [656275, 7104460, 'Au Palais Jean Bart', 'table', ['#a97c48', '#d9cdb4', '#4a3a2a']],
+  // Rue Dupouy, côté pair, depuis la place (avril 2025)
+  [656288.6, 7104461.7, 'Bio’Thé Divine', 'table', ['#7d8a86', '#5f9c86', '#f2f4f0'], '', { ici: 1, l: 4.8, e: 'seul' }],
+  [656290.7, 7104455.9, 'Tokyo', 'table', ['#3a2420', '#4a2c28', '#e8dcc8'], '', { ici: 1, l: 6, e: 'seul' }],
   [656241, 7104551, 'Food Guys', 'table', ['#4a4c4e', '#4a4c4e', '#f2f0ea'], '#c23a3a'],
   [656240, 7104551, 'Credifi', 'service', ['#8f7f72', '#3a3532', '#d9b87a']],
   [656249, 7104551, 'Marionnaud', 'mode', ['#3a2458', '#3a2458', '#e9e2f2']],

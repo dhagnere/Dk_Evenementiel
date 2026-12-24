@@ -14,13 +14,17 @@
   /** Totem d'arrêt : mât, tête bleue et plan du réseau. */
   const totem = (D, x, z) => { D.boite(A, 0.12, 2.9, 0.12, x, 0, z); D.boite('#1f5fa8', 0.5, 0.5, 0.14, x, 2.4, z); for (const s of [0, PI]) { const e = D.k.plane(0.46, 0.23, O.sign('BUS', '#1f5fa8', '#ffffff', 128, 64), x, 2.65, z + (s ? -0.076 : 0.076), s); e.castShadow = false; } D.boite('#eef0ef', 0.44, 0.75, 0.06, x, 1.15, z); };
 
-  /** Grand abri du réseau : toit de tôle pliée à deux pans inégaux, sombre dessous, posé sur des paires de poteaux. */
+  /** Grand abri du réseau : toit clair et mince à deux pans inégaux, lames de tôle noire dessous, sur des paires de poteaux. */
   const plisse = (D, L, l, loin) => {
-    const n = Math.max(4, Math.round(L / 0.62)), z1 = l / 2, z0 = -l / 2, zf = -l * 0.12, pli = 0.13, haut = [3.25, 4.15, 3.45];
-    const y = (i, k) => haut[k] + (i % 2 ? pli : -pli) * (k === 1 ? 0.6 : 1), x = (i) => -L / 2 + (L * i) / n;
-    for (let i = 0; i < n; i++) for (const [a, b, u, v] of [[z1, zf, 0, 1], [zf, z0, 1, 2]]) {
-      D.face('tolePlissee', [x(i), y(i, u), a], [x(i + 1), y(i + 1, u), a], [x(i + 1), y(i + 1, v), b], [x(i), y(i, v), b]);
-      D.face('toleDessous', [x(i), y(i, v) - 0.07, b], [x(i + 1), y(i + 1, v) - 0.07, b], [x(i + 1), y(i + 1, u) - 0.07, a], [x(i), y(i, u) - 0.07, a]);
+    const z1 = l / 2, z0 = -l / 2, zf = -l * 0.12, haut = [3.35, 4.2, 3.55], yz = (z) => (z > zf ? haut[1] + ((haut[0] - haut[1]) * (z - zf)) / (z1 - zf) : haut[1] + ((haut[2] - haut[1]) * (z - zf)) / (z0 - zf));
+    // Toit clair et mince, à deux pans
+    for (const [a, b] of [[z1, zf], [zf, z0]]) { D.face('tolePlissee', [-L / 2, yz(a), a], [L / 2, yz(a), a], [L / 2, yz(b), b], [-L / 2, yz(b), b]); D.face('toleDessous', [-L / 2, yz(b) - 0.06, b], [L / 2, yz(b) - 0.06, b], [L / 2, yz(a) - 0.06, a], [-L / 2, yz(a) - 0.06, a]); }
+    for (const z of [z1, z0]) D.boite('tolePlissee', L, 0.07, 0.05, 0, yz(z) - 0.06, z);
+    // Dessous : lames de tôle noire pendues en travers, au bas ondulé
+    const n = Math.max(6, Math.round(L / (loin ? 1.2 : 0.42)));
+    for (let i = 0; i <= n; i++) {
+      const x = -L / 2 + (L * i) / n, c = (z) => yz(z) - 0.2 - 0.13 * (1 + Math.sin(i * 0.8 + z * 1.3)), P = [z1, (z1 + zf) / 2, zf, (zf + z0) / 2, z0];
+      for (let k = 1; k < P.length; k++) D.face('toleDessous', [x, c(P[k - 1]), P[k - 1]], [x, c(P[k]), P[k]], [x, yz(P[k]) - 0.05, P[k]], [x, yz(P[k - 1]) - 0.05, P[k - 1]]);
     }
     const p = Math.max(2, Math.round(L / 4.6)), zs = [l * 0.2, -l * 0.3];
     for (const z of zs) D.boite(A, L * 0.94, 0.16, 0.1, 0, z > 0 ? 3.28 : 3.4, z);
