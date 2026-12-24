@@ -422,12 +422,14 @@ const proposer=t=>{const c=$('d3en');c.hidden=true;propose=null;window.Vue3D?.R?
  (async()=>{let l=null;try{l=await lesInterieurs()}catch(e){console.warn(e)}const x=q=>[q[0]-S.site.x+W/2,S.site.y+H/2-q[1]];p.lieu=l?.lieux.find(q=>q.mon&&q.mon===b.mon?.k||q.point&&inside(x(q.point),b.p[0]))||null;if(p.lieu)p.cle=p.lieu.cle;p.trace=!!l?.traces.some(q=>q.cle===p.cle);if(!recevant(b)&&!p.lieu&&!p.trace&&!S.interieurs?.[p.cle])return;p.nom=p.lieu?.nom||await nomBat(b);vu()})();
  return recevant(b)};
 $('d3en').onclick=e=>{const k=e.target.closest('[data-e]')?.dataset.e,p=propose;if(!k)return;$('d3en').hidden=true;window.Vue3D?.R?.cerner?.(null);propose=null;if(k==='ok'&&p)entrer(p.cle,p.b,p.nom)};
+// Niveaux que l'IGN ne donne pas, ou que la hauteur d'un beffroi fausserait
+const NIVEAUX={cud:7,'mairie-dunkerque':3,'mairie-malo':2,'mairie-petite-synthe':2};
 let int=null;
 const entrer=async(cle,b,nom)=>{if(int||!ctx.interieurs)return;const I=ctx.interieurs;try{await charger3d();const d=await I.lire(cle);if(fini||int)return;
  let coque=d.perso?.coque||null;if(!d.lieu&&!coque){if(!b)return ctx.toast('Ce bâtiment n’est pas sur la carte affichée. Recentrez la carte sur lui, puis réessayez.');
   const suite=b.mon?batis().filter(q=>q!==b&&q.mon?.k==='compris'&&principal(q)===b):[];coque=Interieur3D.redresser([b,...suite].map(q=>q.p[0]))}
  const R=window.Vue3D?.R,cachee=R?.cachee;if(R){R.cachee=true;R.tenues.clear()}
- int=Interieur3D.ouvrir({hote:$('int'),T,menu,plier,note,esc,nf,propre,edit,tactile,toast:ctx.toast,cle,nom:nom||d.lieu?.nom||d.perso?.nom||'Bâtiment',source:d.lieu?.source,precision:d.lieu?.precision,plan:!!d.lieu,niveaux:d.lieu?d.lieu.niveaux:Interieur3D.coquille(coque,b?.et||(/^(gymnase|piscine|eglise|chapelle|culte|tribune)$/.test(b?.g||'')||!(b?.h>6.5)?1:Math.min(b.mon?3:12,Math.round(b.h/3.3))),b?.h),coque,perso:d.perso,
+ int=Interieur3D.ouvrir({hote:$('int'),T,menu,plier,note,esc,nf,propre,edit,tactile,toast:ctx.toast,cle,nom:nom||d.lieu?.nom||d.perso?.nom||'Bâtiment',source:d.lieu?.source,precision:d.lieu?.precision,plan:!!d.lieu,niveaux:d.lieu?d.lieu.niveaux:Interieur3D.coquille(coque,NIVEAUX[b?.mon?.k]||b?.et||(/^(gymnase|piscine|eglise|chapelle|culte|tribune)$/.test(b?.g||'')||!(b?.h>6.5)?1:Math.min(b.mon?4:12,Math.round(b.h/(b.mon?4.5:3.3)))),b?.h),coque,perso:d.perso,
   creer:(k,p)=>T[k].k?P(k,p):O(k,...p),poses:S.interieurs?.[cle]?.niveaux,
   changer:n=>{const o={...S.interieurs},q={};for(const[k,v]of Object.entries(n))if(v.items.length)q[k]=v;if(Object.keys(q).length)o[cle]={nom:nom||d.lieu?.nom||'',niveaux:JSON.parse(JSON.stringify(q))};else delete o[cle];if(Object.keys(o).length)S.interieurs=o;else delete S.interieurs;save()},
   garder:I.garder&&(q=>I.garder(cle,q).then(()=>{connus=null},e=>ctx.toast(e?.message||'L’intérieur n’a pas pu être enregistré.'))),
