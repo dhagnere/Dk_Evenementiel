@@ -6,6 +6,7 @@
  * b : mur, couleur, « brique:#… » ou « carreaux:#… »   p : encadrements   m : menuiseries   so : soubassement   bd : bandes entre étages
  * r : rez-de-chaussée, e : étages du bas vers le haut (le dernier dessin se répète si la maison est plus haute), c : couronnement
  * n : enseignes [nom, fond, lettres, de %, à %]   k : véranda ou kiosque   d : nom peint sur la façade [nom, étage]
+ * g : genre du commerce d'angle, pour la vitrine de son retour (table par défaut ; service, bazar, mode…)
  * plat : hauteur en mètres d'un toit plat, quand le LiDAR est plus ancien que le bâtiment ou le lit mal
  * pans : parties des étages dans une autre matière [de %, à %, mur]
  * nv : nombre d'étages au-dessus du rez-de-chaussée quand la hauteur mesurée ne suffit pas à le deviner

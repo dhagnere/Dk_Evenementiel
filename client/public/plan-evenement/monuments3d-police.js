@@ -6,7 +6,7 @@
   const { X, O, PI, Dessin, matiere, MAT, m, deux, lettres, drapeau, FR } = Monuments3D.outils, { MODELES, STATUES } = Monuments3D;
   Object.assign(MAT, {
     enduitPolice: () => m('#dfdcd2', { ...deux, roughness: 0.92 }), enduitVieux: () => m('#cfc6b3', { ...deux, roughness: 0.95 }), briquePolice: () => m('#9a4a36', { ...deux, roughness: 0.92, map: MAT.brique().map }), pierreBleue: () => m('#6d6f72', { ...deux, roughness: 0.8 }),
-    bleuPolice: () => m('#23408f', { ...deux, roughness: 0.5 }), rayon: () => m('#d9d2c3', { ...deux, roughness: 0.95 }), borneNoire: () => m('#25282b', { roughness: 0.55, metalness: 0.3 }),
+    bleuPolice: () => m('#23408f', { ...deux, roughness: 0.5 }), rayon: () => m('#c9c2b4', { ...deux, roughness: 0.95 }), borneNoire: () => m('#25282b', { roughness: 0.55, metalness: 0.3 }),
   });
 
   /** Hôtel de police : trois niveaux d'enduit blanc sur un rez-de-chaussée de brique, porche de verre au carrefour, aile arrière et cour murée. Origine : 656165, 7104905. */

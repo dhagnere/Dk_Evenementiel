@@ -31,13 +31,13 @@
   [656212.25, 7104884.80, { dir: 192.6, b: 'brique:#a8603f', p: '#efece4', nv: 2, r: '#2c7a55|s48/blanc p22/blanc', e: ['t66/vert'], c: 'plat', n: ['EUROPÉEN’S PUB', '#2f9a78', '#f4f2ea'] }],
   [656217.05, 7104883.75, { dir: 192.5, b: 'brique:#cfd2d8', p: '#e6e7ea', m: '#5a5d58', nv: 2, r: '#dfe1e5|c78/gris', e: ['y9 f26'], c: 'plat', store: '#ece6d8' }],
   [656224.50, 7104882.05, { dir: 192.6, b: 'brique:#cfd2d8', p: '#e6e7ea', m: '#5a5d58', nv: 2, r: '#dfe1e5|c27/gris c27/gris c27/gris', e: ['f15 _8 f15 f15'], c: 'plat', n: ['LE CLET’CHÉ', '#dfe1e5', '#2a2c30'], store: '#ece6d8' }],
-  [656257.05, 7104860.70, { dir: 282.5, b: '#b9b1a2', p: '#cdc6b8', nv: 4, pans: [[0, 30, 'brique:#a5714f']], r: 'c9/bleu c25/noir p7/brun c22/blanc c15/blanc', e: ['f9 f9 l15/verre t22 t22 l12/verre'], c: 'corniche', n: [['ISA INTÉRIM', '#2b6fb5', '#ffffff', 2, 14], ['L’ANDALOU CHEZ CAZ', '#2f3a45', '#eef0f0', 16, 42], ['SVELTÉO', '#2b2d31', '#e8e4f0', 54, 78], ['DÉPILÉO', '#2b2d31', '#e85a9a', 80, 97]] }],
-  [656253.00, 7104842.60, { dir: 282.6, b: '#b9b1a2', p: '#cdc6b8', nv: 4, r: 'p9/gris a10 p8/brun c50/noir', e: ['l19/verre l19/verre t24 t24'], c: 'corniche', n: ['DESSANGE', '#1d1d1f', '#f4f2ee', 46, 100] }],
+  [656257.05, 7104860.70, { dir: 282.5, b: '#b9b1a2', p: '#cdc6b8', nv: 4, pans: [[0, 30, 'brique:#a5714f']], r: 'c9/bleu c25/noir p7/brun c22/blanc c15/blanc', e: ['f9 f9 l15/verre t22 t22 l12/verre'], c: 'corniche', n: [['ISA INTÉRIM', '#2b6fb5', '#ffffff', 2, 14], ['L’ANDALOU CHEZ CAZ', '#2f3a45', '#eef0f0', 16, 42], ['SVELTÉO', '#2b2d31', '#e8e4f0', 54, 78], ['DÉPILÉO', '#2b2d31', '#e85a9a', 80, 97]], g: 'service' }],
+  [656253.00, 7104842.60, { dir: 282.6, b: '#b9b1a2', p: '#cdc6b8', nv: 4, r: 'p9/gris a10 p8/brun c50/noir', e: ['l19/verre l19/verre t24 t24'], c: 'corniche', n: ['DESSANGE', '#1d1d1f', '#f4f2ee', 46, 100], g: 'service' }],
   [656250.00, 7104829.05, { dir: 282.6, b: '#b9b1a2', p: '#cdc6b8', nv: 4, r: 'c26/noir p11/brun f10 f10', e: ['t40 l40/verre'], c: 'corniche', n: ['', '#1d1d1f', '', 0, 34] }],
-  [656245.10, 7104807.45, { dir: 282.5, b: '#b9b1a2', p: '#cdc6b8', nv: 4, r: 'p10/brun c78/noir', e: ['l20/verre t33 t33'], c: 'corniche', n: ['SQUARE HABITAT', '#3a3f42', '#f2f2ef', 17, 100] }],
+  [656245.10, 7104807.45, { dir: 282.5, b: '#b9b1a2', p: '#cdc6b8', nv: 4, r: 'p10/brun c78/noir', e: ['l20/verre t33 t33'], c: 'corniche', n: ['SQUARE HABITAT', '#3a3f42', '#f2f2ef', 17, 100], g: 'service' }],
   [656242.20, 7104793.90, { dir: 282.6, b: '#b9b1a2', p: '#cdc6b8', nv: 4, pans: [[34, 100, 'brique:#a5714f']], r: 'c12/noir p8/brun f12 p8/gris c28/noir', e: ['l28/verre f12 f12 f12'], c: 'corniche' }],
-  [656208.30, 7104782.60, { dir: 12.8, b: 'brique:#8a5a48', p: '#cfcabe', nv: 7, r: 'brique:#8a5a48|c86/gris', e: ['f14 l58/noir'], c: 'plat', n: ['LAFORÊT', '#d5d6d8', '#2456b0'] }],
-  [656171.20, 7104792.30, { dir: 102, b: 'brique:#8f5742', p: '#4a4d50', nv: 3, r: '#dfdbd0|c90/noir', e: ['t70'], c: 'plat', n: ['MOBALPA', '#e4e1d6', '#1f7a48'] }],
+  [656208.30, 7104782.60, { dir: 12.8, b: 'brique:#8a5a48', p: '#cfcabe', nv: 7, r: 'brique:#8a5a48|c86/gris', e: ['f14 l58/noir'], c: 'plat', n: ['LAFORÊT', '#d5d6d8', '#2456b0'], g: 'service' }],
+  [656171.20, 7104792.30, { dir: 102, b: 'brique:#8f5742', p: '#4a4d50', nv: 3, r: '#dfdbd0|c90/noir', e: ['t70'], c: 'plat', n: ['MOBALPA', '#e4e1d6', '#1f7a48'], g: 'bazar' }],
   // ————— Centre commercial, côté parc de la Marine —————
   [655927.85, 7104516, { dir: 193, b: 'brique:#b06a48', p: '#eceae5', m: '#33383c', nv: 1, r: 'y2 c15/noir y2 c15/noir y2 c14/noir y2 c15/noir y2 c17/noir y2', e: ['#eceae5|t94/noir'], c: 'plat', n: [['BOHÉBON', '#2f3438', '#f0ede4', 14, 48], ['POINT B', '#2a2d31', '#f5f5f2', 62, 88]], d: ['E. LECLERC', 1] }],
 ];
