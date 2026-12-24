@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Maquette plan carnaval</title>
+<meta name="claude:search" content="Maquette cliquable d'un éditeur de plans d'événement à l'échelle, sur la rue des Chaudronniers à Dunkerque. On place scènes, barrières, secours et sanitaires sur une photo aérienne ou un plan clair, on lit les contrôles de sécurité et le décompte du matériel, et on sort une zone en 3D réaliste avec public et soleil à l'heure choisie. Bandeau jaune, panneaux blancs, carte au centre.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#171b1f);--ink:light-dark(#14202a,#eef1f3);--soft:light-dark(#5a6670,#a7b1b9);--line:light-dark(#d9dde0,#343b41);--fill:light-dark(#f2f3f1,#22282d);--red:light-dark(#c4161c,#ff7a75);--ok:light-dark(#0d6b52,#6fd3b4);--y:#ffd21f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Barlow,Arial,sans-serif;display:grid;grid-template:auto minmax(0,1fr)/264px minmax(0,1fr) 312px;overflow:hidden}
+header{grid-column:1/-1;background:var(--y);color:#14202a;display:flex;align-items:center;gap:6px 14px;padding:6px 16px;flex-wrap:wrap}
+h1{font:700 24px/1.05 "Barlow Condensed",Arial,sans-serif;margin:0;flex:1 1 210px}
+h1 small{display:block;font:500 14px/1.3 Barlow,Arial,sans-serif}
+h2{font:700 20px/1.1 "Barlow Condensed",Arial,sans-serif;margin:18px 0 8px}h2:first-child{margin-top:0}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border:0;border-radius:6px;background:var(--fill);padding:0 12px;cursor:pointer;font-weight:500}
+button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true]{background:light-dark(#14202a,#ffd21f);color:light-dark(#fff,#14202a)}
+:focus-visible{outline:3px solid #2a7de1;outline-offset:1px}
+header button{background:#14202a14}header .go{background:#14202a;color:#fff}
+input:not([type=range]),select{width:100%;min-height:44px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:0 10px}
+input[type=range]{width:100%;min-height:32px;accent-color:var(--red)}
+aside{overflow:auto;padding:14px 16px}
+#lib{border-right:1px solid var(--line)}#side{border-left:1px solid var(--line)}
+#list{padding-top:16px}
+#list button{display:flex;width:100%;align-items:center;gap:10px;text-align:left;background:none;padding:4px 6px}
+#list button:hover{background:var(--fill)}#list button[aria-pressed=true]{background:light-dark(#14202a,#ffd21f)}
+#list span{flex:1}#list small{font-size:13px;color:var(--soft);white-space:nowrap}#list [aria-pressed=true] small{color:inherit}
+i.k{flex:none;width:48px;height:48px;border-radius:8px;border:2px solid;background:#fff url(icones.png) 0 0/352px 440px no-repeat}
+#map{position:relative;overflow:hidden;background:#dfe3e2}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+#cv.pose{cursor:crosshair}
+.fl{position:absolute;background:var(--bg);border-radius:8px;box-shadow:0 1px 6px #0005}
+#zoom{right:12px;bottom:36px;display:grid}#zoom button{background:none;width:44px;padding:0;font-size:22px}
+#bases{left:12px;top:12px;padding:6px;max-width:calc(100% - 24px);display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+#bases label{font-size:14px;display:flex;align-items:center;gap:8px;padding:0 8px}#bases input{width:110px}#bases .ck{min-height:44px;cursor:pointer}#bases .ck input{width:20px;min-height:20px;height:20px;margin:0;accent-color:var(--red)}
+#hint{left:50%;bottom:36px;transform:translateX(-50%);padding:8px 8px 8px 14px;display:flex;gap:10px;align-items:center;max-width:calc(100% - 140px);font-size:15px}
+#src{position:absolute;right:0;bottom:0;background:#fffd;color:#14202a;font-size:13px;padding:2px 8px}
+[hidden]{display:none!important}
+.tabs{display:flex;gap:4px;margin-bottom:14px}.tabs button{flex:1;padding:0 6px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.row label,label.f{font-size:14px;color:var(--soft);display:block}label.f{margin-bottom:8px}
+.big{font:700 44px/1 "Barlow Condensed",Arial,sans-serif;font-variant-numeric:tabular-nums}
+ul{list-style:none;margin:0;padding:0}li{padding:8px 0;border-top:1px solid var(--line);display:flex;gap:10px}
+li b{font-weight:600}li span{flex:1}li button{min-height:44px;flex:none}
+.bad{color:var(--red)}.good{color:var(--ok)}
+p{margin:0 0 10px}.s{font-size:14px;color:var(--soft)}
+table{width:100%;border-collapse:collapse;font-size:15px}td,th{text-align:left;padding:7px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}td:last-child,th:last-child{text-align:right}
+a{color:inherit}
+#d3{position:fixed;inset:0;background:#cfd9de;z-index:5}#d3 canvas{display:block;touch-action:none}
+#d3 .fl{top:12px;left:12px;right:auto;padding:8px 8px 8px 14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;max-width:calc(100% - 24px)}
+#d3 label{display:flex;align-items:center;gap:8px;font-size:15px}#d3 label input{width:130px}#d3 label b{min-width:62px}#d3i{font-size:14px;color:var(--soft)}
+@media(max-width:700px){#d3i{display:none}#d3 .fl{gap:4px;padding:6px}#d3 .fl button{padding:0 9px;font-size:15px}#d3 label input{width:96px}#d3s{font-size:13px}}
+#d3s{position:absolute;right:0;bottom:0;background:#fffd;color:#14202a;font-size:13px;padding:2px 8px}
+#dock{display:none}
+@media(max-width:1000px){
+body{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}
+#map{grid-row:2;grid-column:1}
+aside{grid-row:2;grid-column:1;z-index:2;align-self:end;height:52%;background:var(--bg);border:0!important;box-shadow:0 -2px 12px #0004;display:none}
+aside.on{display:block}
+#dock{display:flex;gap:4px;padding:6px;grid-row:3;border-top:1px solid var(--line)}#dock button{flex:1;padding:0 4px}
+h1{font-size:20px;flex-basis:180px}h1 small{display:none}#bases input{width:80px}
+}
+</style></head><body>
+<header><h1>Carnaval, rue des Chaudronniers<small>Maquette de l'étape 1. Implantation fictive, à ne pas utiliser sur le terrain.</small></h1>
+<button id="undo" title="Annuler (Ctrl+Z)">Annuler</button><button id="redo" title="Rétablir (Ctrl+Y)">Rétablir</button><button id="png">Image PNG</button><button id="go3" class="go">Focus 3D</button></header>
+<aside id="lib" aria-label="Bibliothèque"><h2>Placer un élément</h2><input id="q" type="search" placeholder="Rechercher : barrière, secours…" aria-label="Rechercher un élément"><div id="list"></div></aside>
+<main id="map"><canvas id="cv" tabindex="0" aria-label="Plan de la rue des Chaudronniers"></canvas>
+<div id="bases" class="fl"><span id="bb" style="display:flex;flex-wrap:wrap;gap:4px"></span><label id="fadeL">Estomper<input id="fade" type="range" min="0" max="85" value="35"></label><label class="ck"><input id="noms" type="checkbox" checked>Noms des rues</label></div>
+<div id="zoom" class="fl"><button id="zp" aria-label="Zoomer">+</button><button id="zm" aria-label="Dézoomer">−</button><button id="zf" aria-label="Recadrer sur la rue" style="font-size:14px">Rue</button></div>
+<div id="hint" class="fl" hidden><span id="ht"></span><button id="hd">Terminer</button></div>
+<div id="src">© IGN, Géoplateforme</div></main>
+<aside id="side" aria-label="Réglages et contrôles"><div class="tabs" id="tabs"></div><div id="pane"></div></aside>
+<nav id="dock"><button data-d="lib">Éléments</button><button data-d="sel">Sélection</button><button data-d="chk">Sécurité</button><button data-d="inv">Matériel</button></nav>
+<div id="d3" hidden><div class="fl"><button id="d3a">Vue aérienne</button><button id="d3w">À hauteur d’homme</button><button id="d3f">Public</button><button id="d3e">Été</button><button id="d3n">Noms des rues</button><label>Heure <b id="d3t"></b><input id="d3h" type="range" min="8" max="21" step="0.25"></label><button id="d3p">Image PNG</button><button id="d3x">Retour au plan</button><span id="d3i"></span></div><div id="d3s">Volumes et arbres : LiDAR HD IGN. Façades reconstituées d’après des photos <a href="https://panoramax.openstreetmap.fr" target="_blank" rel="noopener">Panoramax</a> de 2016 (cquest, CC BY-SA 4.0), extrapolées là où il n’y a pas de photo. Soleil du 15 février, ou du 21 juin en « Été ».</div></div>
+<script src="app.js"></script>
+</body></html>
