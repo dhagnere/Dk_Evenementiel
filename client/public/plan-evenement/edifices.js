@@ -75,6 +75,7 @@ window.Edifices = (() => {
     { k: 'compris', x: 655447, y: 7105778, ry: 0, r: [-6, 6, -9, 9], s: 92, h: 12.2 }, // portique du pont basculant Trystram, dessiné avec lui
     { k: 'laac', x: 656603.2, y: 7105767.3, ry: 0.2321, r: [-8, 8, -8, 8], s: 2296, h: 10.7 },
     { k: 'voiles-legende', x: 655600, y: 7104600, ry: 0, r: [-4, 4, -9, 0], s: 207, h: 9 },
+    { k: 'dock-28', x: 655900, y: 7105100, ry: 0, r: [20, 101, -22, 17], s: 3229, h: 21, nom: 'Dock 28' },
     { k: 'port-siege', x: 655900, y: 7105200, ry: 0, r: [40, 60, -122, -98], s: 1106, h: 18.5 },
     { k: 'bureaux-guillain', x: 655900, y: 7105200, ry: 0, r: [85, 180, -66, 10], s: 983, h: 17 },
     { k: 'pavillon-guillain', x: 655900, y: 7105200, ry: 0, r: [-32, -22, -27, -15], s: 826, h: 6 },
@@ -97,6 +98,7 @@ window.Edifices = (() => {
     { k: 'veranda-palais', x: 656281.9, y: 7104464.2, ry: -3.1067, r: [-2, 2, 0, 3.4], s: 29.6, h: 3.8, nom: 'Café Au Palais Jean Bart' },
     { k: 'protocole', x: 656160.55, y: 7105069.5, ry: -2.7871, r: [-14, 14, -17, 0], s: 263, h: 6.5 },
     { k: 'la-halle', x: 656194.1, y: 7105118.65, ry: -0.4813, r: [-5, 5, -13, -4], s: 164, h: 7.5 },
+    { k: 'angle-minck', x: 656230, y: 7104948, ry: 0, r: [-4, 6, -2, 9], s: 272, h: 12 },
     { k: 'aubettes', x: 656261.1, y: 7105050.7, ry: 0, r: [-16, 21, -46, -38], s: 77, h: 5 },
     { k: 'mairie-fort-mardyck', x: 651175, y: 7103766, ry: -2.8316, r: [-20, 20, -17, 14], s: 687, h: 9.5 },
   ];
@@ -140,7 +142,9 @@ window.Edifices = (() => {
   ];
   /** Sols que la photo rend mal : contour en Lambert 93, matière, et part de la photo ou d'herbe mêlée dessus. */
   const SOLS = [{ m: 'sable', photo: 0.5, p: [[660560, 7107250], [660800, 7107350], [661050, 7107470], [661200, 7107560], [661420, 7107625], [661420, 7107330], [661000, 7107180], [660640, 7107120]] },
-    { m: 'sable', dessus: 1, p: Array.from({ length: 28 }, (_, i) => [655929.3 + 12.5 * Math.cos((i * Math.PI) / 14), 7104380.9 + 12.5 * Math.sin((i * Math.PI) / 14)]) }]; // rond du kiosque de la Marine
+    { m: 'sable', dessus: 1, p: Array.from({ length: 28 }, (_, i) => [655929.3 + 12.5 * Math.cos((i * Math.PI) / 14), 7104380.9 + 12.5 * Math.sin((i * Math.PI) / 14)]) }, // rond du kiosque de la Marine
+    { m: 'macadam', p: [[655918, 7105142], [655874, 7105077], [655953, 7105020], [655974, 7105046], [656000, 7105079], [656021, 7105110], [655983, 7105139], [655974, 7105128], [655942, 7105124], [655937, 7105140]] }, { m: 'pelouse', dessus: 1, p: [[655899, 7105087], [655914, 7105110], [655929, 7105133], [655935, 7105134], [655931, 7105108], [655969, 7105081], [655967, 7105066], [655959, 7105055], [655952, 7105046], [655949, 7105049]] },
+    { m: 'pelouse', dessus: 1, p: [[655945, 7105124], [655980, 7105099], [656001, 7105083], [656012, 7105097], [655974, 7105125], [655962, 7105133]] }]; // cour et jardin de Dock 28, encore en chantier sur la photo aérienne
   const MIROIRS = [660844, 7107354];
   /** Noms à afficher, absents de la BD TOPO ou mal écrits : nom, nature, Lambert 93. */
   const NOMS = [
@@ -149,6 +153,7 @@ window.Edifices = (() => {
     ['Statue de Jean Bart', 'David d’Angers, 1845', 656238.7, 7104507.5], ['Théâtre Le Bateau Feu', 'Scène nationale', 656486.4, 7104791.6], ['Halles des Sœurs Blanches', 'Halles alimentaires, 2025', 656278, 7104727], ['Bibliothèque B!B', 'Ancien musée des Beaux-Arts, 1973 et 2019', 656516, 7104651], ['Ancien collège Lamartine', 'École puis collège, 1914', 656407, 7104631], ['Bâtiment Lamartine', 'Université du Littoral, 1993', 656374, 7104676], ['LAAC', 'Lieu d’art et action contemporaine', 656602.9, 7105768.5],
     ['Beffroi de Saint-Éloi', 'Beffroi et office de tourisme', 656145.9, 7104612.4], ['Plage de Malo-les-Bains', 'Plage', 657120, 7106190], ['Digue de Mer', 'Promenade', 657260, 7106190], ['Casino de Dunkerque', 'Reichen et Robert, 2002', 656955, 7105998], ['Îlots bleus', 'Reconstruction, 1956', 656748, 7106052], ['Poste central de secours', 'André Neuville, 1955', 657873, 7106345], ['Mairie de Malo-les-Bains', '1899-1903', 657713, 7105842], ['Église Notre-Dame du Sacré-Cœur', 'Paul Destombes, 1903', 657441, 7105998], ['Kiosque de la place Turenne', 'Kiosque à musique', 657467.7, 7105927.2], ['Passerelle du Grand Large', 'Brigit de Kosmi, 2015', 656388, 7106014], ['Parc de la Marine', 'Parc', 655935, 7104425], ['Kiosque du parc de la Marine', 'Jules Lecocq, 1885', 655929.3, 7104380.9], ['Centre Marine', 'Atelier de l’Île, 2001', 656045, 7104472], ['Porte de la Marine', 'Ancienne porte remontée', 656017, 7104471], ['Pôle Marine', 'Reichen et Robert, 1999', 655765, 7104400], ['Blockhaus aux miroirs', 'Anonyme', 660844, 7107354], ['Grand Hôtel de Malo', 'Radisson Blu, 2022', 656591, 7106031], ['Hôtel Le Merveilleux', '77, digue de Mer', 657763, 7106292],
     ['Mairie de Saint-Pol-sur-Mer', 'Place Jean-Jaurès', 653741, 7103750], ['Centre Jean Cocteau', 'Centre culturel et médiathèque', 653449, 7103432], ['Centre Romain Rolland', 'Complexe sportif et salle', 654306, 7104227],
+    ['Dock 28', '152 logements et deux commerces, 2026', 655905, 7105108],
     ['Bains dunkerquois', 'Bains publics de style mauresque, 1896', 655883, 7104043], ['Passerelle Saint-Martin', 'Passerelle', 656060, 7104032], ['Fontaine Wallace', 'Place du Palais de Justice', 656062.3, 7104089.8],
     ['Hôtel de police', 'Commissariat, quai des Hollandais', 656160, 7104905], ['Le Protocole', 'Restaurant, place du Minck', 656161, 7105060], ['La Halle', 'Poissonnerie et restaurant, place du Minck', 656197, 7105126], ['Aubettes du Minck', 'Étals des pêcheurs', 656261, 7105095],
     ['Piscine Auguste Delaune', 'Piscine, Saint-Pol-sur-Mer', 652983, 7103887], ['Mairie de Petite-Synthe', 'Mairie annexe, rue de la Concorde', 653561, 7103002], ['Mairie de Fort-Mardyck', 'Mairie', 651175, 7103766],
