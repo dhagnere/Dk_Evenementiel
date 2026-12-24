@@ -34,10 +34,11 @@ window.Dunes3D = (() => {
     for (const b of env.b) { forme(b.p); oc.fill('evenodd'); oc.lineWidth = 5; oc.stroke(); }
     for (const s of [...(env.e || []), ...(env.parc || []), ...(env.sport || []).map((q) => q.p), ...(env.dalles || []).map((d) => [d.c])]) { forme(s); oc.fill('evenodd'); }
     for (const r of env.r) { const sentier = /^(Sentier|Escalier|Chemin)/.test(r.t); oc.lineWidth = sentier ? 2 : largeur(r) + 5; oc.beginPath(); r.p.forEach((p, i) => (i ? oc.lineTo(...p) : oc.moveTo(...p))); oc.stroke(); }
-    const occ = oc.getImageData(0, 0, w, h).data, n = w * h, libre = new Uint8Array(n), sable = new Float32Array(n), vert = new Uint8Array(n), z = new Float32Array(n), q = new Float32Array(n);
+    const occ = oc.getImageData(0, 0, w, h).data, n = w * h, libre = new Uint8Array(n), lum = new Float32Array(n), sable = new Float32Array(n), vert = new Uint8Array(n), z = new Float32Array(n), q = new Float32Array(n);
     for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) {
       const x = L[0] + (i + 0.5) * PAS, y = L[1] + (j + 0.5) * PAS, r = pix[k * 4], g = pix[k * 4 + 1], b = pix[k * 4 + 2];
       z[k] = Relief.alt(x, y);
+      lum[k] = (r + g + b) / 3;
       q[k] = m.dSable(x, y);
       libre[k] = occ[k * 4 + 3] < 90 && m.ds(x, y) > 6 && q[k] >= 1 && q[k] < 1100 ? 1 : 0;
       sable[k] = libre[k] && r > 128 && r - b > 20 && r >= g * 0.99 ? 1 : 0;
@@ -62,20 +63,24 @@ window.Dunes3D = (() => {
       for (let d = -2; d < 3; d += 2) for (let c = -2; c < 3; c += 2) { const t = z[k + d * w + c]; a = Math.min(a, t); b = Math.max(b, t); }
       if (b - a > 0.6) v[k] = 1;
     }
-    const doux = flou(v, w, h, 3), [masque, mc] = toile(w, h), d = mc.createImageData(w, h);
+    // L'oyat tient les pentes et les crêtes : sur la photo, des taches plus sombres ou plus vertes que le sable d'à côté
+    const clair = flou(lum, w, h, 12), tache = flou(lum, w, h, 1), doux = flou(v, w, h, 3), [masque, mc] = toile(w, h), d = mc.createImageData(w, h);
     let total = 0, gr = 17;
     const rnd = () => (gr = (gr * 16807) % 2147483647) / 2147483647, touffes = [];
     for (let k = 0; k < n; k++) {
       if (!libre[k] || doux[k] < 0.3) continue;
       total++;
       d.data.set([255, 255, 255, Math.min(255, (doux[k] - 0.3) * 900)], k * 4);
-      if (vert[k] || (!plage[k] && proche[k] < 0.6 && q[k] > 20)) { const x = L[0] + (k % w) * PAS, y = L[1] + Math.floor(k / w) * PAS; for (let t = 0; t < 2; t++) touffes.push([x + rnd() * PAS, y + rnd() * PAS, 0.55 + rnd() * 0.6]); }
+      if (plage[k] ? !vert[k] : !vert[k] && tache[k] > clair[k] - 4) continue;
+      const x = L[0] + (k % w) * PAS, y = L[1] + Math.floor(k / w) * PAS, loin = x < -120 || x > 760 || y < -120 || y > 600;
+      if (loin && rnd() > 0.3) continue;
+      for (let t = 0; t < 2; t++) touffes.push([x + rnd() * PAS, y + rnd() * PAS, 0.7 + rnd() * 0.65]);
     }
     if (total < 60) return;
     mc.putImageData(d, 0, 0);
     env.dune = masque;
     // Les mêmes touffes à chaque ouverture, clairsemées également quand il y en a trop
-    const max = Appareil.leger ? 900 : 9000, saut = Math.max(1, touffes.length / max);
+    const max = Appareil.leger ? 1500 : 15000, saut = Math.max(1, touffes.length / max);
     for (let i = 0; i < touffes.length; i += saut) env.oyats.push(touffes[Math.floor(i)]);
     if (env.herbe) { if (!env.herbe.getContext) { const [c, t] = toile(env.herbe.width, env.herbe.height); t.drawImage(env.herbe, 0, 0); env.herbe = c; } const g = env.herbe.getContext('2d'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'destination-out'; g.drawImage(masque, 0, 0, env.herbe.width, env.herbe.height); g.restore(); }
   };
@@ -86,8 +91,8 @@ window.Dunes3D = (() => {
     if (gerbe) return gerbe;
     let g = 5;
     const rnd = () => (g = (g * 16807) % 2147483647) / 2147483647, p = [], n = [], c = [];
-    for (let i = 0; i < 20; i++) {
-      const a = rnd() * 6.283, e = 0.25 + rnd() * 0.55, h = 0.75 + rnd() * 0.35, u = Math.cos(a), v = Math.sin(a), l = 0.016 + rnd() * 0.012, x0 = (rnd() - 0.5) * 0.2, z0 = (rnd() - 0.5) * 0.2;
+    for (let i = 0; i < 9; i++) {
+      const a = i * 0.7 + rnd() * 0.5, e = 0.25 + rnd() * 0.55, h = 0.75 + rnd() * 0.35, u = Math.cos(a), v = Math.sin(a), l = 0.03 + rnd() * 0.02, x0 = (rnd() - 0.5) * 0.2, z0 = (rnd() - 0.5) * 0.2;
       const at = (t, s) => [x0 + u * e * t * t - v * l * s * (1 - t * 0.8), h * (t - 0.28 * t * t * e * 1.6), z0 + v * e * t * t + u * l * s * (1 - t * 0.8)];
       for (const [t0, t1] of [[0, 0.5], [0.5, 1]]) for (const [t, s] of [[t0, -1], [t0, 1], [t1, 1], [t0, -1], [t1, 1], [t1, -1]]) { p.push(...at(t, s)); n.push(u * 0.4, 0.85, v * 0.4); const f = 0.55 + t * 0.55; c.push(f, f, f * (1 - t * 0.12)); }
     }
