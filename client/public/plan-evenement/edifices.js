@@ -89,6 +89,7 @@ window.Edifices = (() => {
     { k: 'mairie-petite-synthe', x: 653561, y: 7103002, ry: -1.2356, r: [-9, 24, -12, 12], s: 723, h: 13 },
     { k: 'mairie-coudekerque', x: 656472, y: 7102706, ry: 0, r: [-15, 6, -16, 4], s: 1266, h: 18 },
     { k: 'commissariat', x: 656165, y: 7104905, ry: 0, r: [-22, 32, -12, 15], s: 551, h: 14 },
+    { k: 'veranda-palais', x: 656281.9, y: 7104464.2, ry: -3.1067, r: [-2, 2, 0, 3.4], s: 29.6, h: 3.8, nom: 'Café Au Palais Jean Bart' },
     { k: 'protocole', x: 656160.55, y: 7105069.5, ry: -2.7871, r: [-14, 14, -17, 0], s: 263, h: 6.5 },
     { k: 'la-halle', x: 656194.1, y: 7105118.65, ry: -0.4813, r: [-5, 5, -13, -4], s: 164, h: 7.5 },
     { k: 'aubettes', x: 656261.1, y: 7105050.7, ry: 0, r: [-16, 21, -46, -38], s: 77, h: 5 },
@@ -154,6 +155,7 @@ window.Edifices = (() => {
         for (const b of la) b.mon = { k: 'compris' };
         la[0].mon = { k: l.k, x, y, ry: l.ry };
         la[0].h = l.h;
+        if (l.nom) la[0].nom = l.nom;
       }
       for (const [n, k, X, Y] of NOMS) {
         const x = px(X), y = py(Y), d = noms.find((o) => o.n === n || (Math.hypot(o.x - x, o.y - y) < 45 && /Mairie de Quartier de Malo|Mairie de la Commune Associée de (?:Saint-Pol|Fort)|Mairie Annexe de Petite|Poste de secours|Sacr[ée]-C|^Passerelle du Grand|^Kiosque de la place|^la Porte de la Marine|Beffroi de l'Hôtel|^Statue|Art Contemporain|B[âa]teau Feu|Siège de la Comm|Beffroi de Saint|Halle aux|^Kursaal|Biblioth[èe]que Municipale/i.test(o.n)));

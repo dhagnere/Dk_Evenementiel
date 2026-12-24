@@ -49,6 +49,33 @@
     return O.fusion(D.fin());
   };
 
+  /**
+   * Véranda du café Au Palais Jean Bart, au coin de la rue Dupouy (photos d'avril 2025) : menuiserie brune, bandeau de bois gravé, toit de
+   * tôle brune arrondi qui se prolonge en auvent sur l'entrée, enseigne peinte sur le mur. z vers la place, x vers Chamas Tacos.
+   */
+  MODELES['veranda-palais'] = () => {
+    const D = new Dessin(), B = '#5a4030', T = '#8b7050', V = [[-5.7, 0.05], [-4.9, 2.35], [-4.3, 3], [4.2, 3], [4.2, 2], [5.7, 0.05]], h = 2.75;
+    const mots = [['SALON DE THÉ'], ['SNACK'], ['CAFÉ GLACIER', 'SALON DE THÉ', 'PALAIS JEAN BART'], ['BAR'], ['CAFÉ BRASSERIE']];
+    for (let i = 1; i < V.length; i++) {
+      const a = V[i - 1], b = V[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), E = D.sous(a[0], a[1], Math.atan2(-(b[1] - a[1]), b[0] - a[0])), n = Math.max(1, Math.round(l / 1.45));
+      E.boite(B, l, 0.42, 0.1, l / 2, 0, 0); E.boite('vitrage', l, 1.95, 0.04, l / 2, 0.42, -0.02); E.boite('#e9ecec', l, 0.34, 0.05, l / 2, 0.44, 0); // bas de vitre dépoli
+      E.boite('#6b4c38', l + 0.06, 0.38, 0.14, l / 2, 2.37, 0); for (let k = 0; k <= n; k++) E.boite(B, 0.1, h, 0.13, (l * k) / n, 0, 0);
+      mots[i - 1].forEach((t, k, tous) => { const w = Math.min(l / tous.length - 0.2, t.length * 0.17); if (w > 0.4) E.k.plane(w, 0.2, O.sign(t, '#6b4c38', '#e6d9bd', 512, 64), (l * (k + 0.5)) / tous.length, 2.56, 0.08); });
+    }
+    D.k.plane(1.2, 0.5, O.sign('LE PALAIS JEAN BART', '#2b3a44', '#eef0ee', 512, 200), 0.66, 1.75, 3.05);
+    // Toit arrondi : quatre anneaux, du bord jusqu'au mur
+    const nor = V.map((p, i) => { const a = V[Math.max(0, i - 1)], b = V[Math.min(V.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; });
+    const anneau = (d, y) => V.map((p, i) => [p[0] + nor[i][0] * d, y, Math.max(0.04, p[1] + nor[i][1] * d)]);
+    const R = [anneau(0.38, 2.78), anneau(0.3, 3.12), anneau(0.05, 3.36), anneau(-0.4, 3.48), anneau(-0.4, 3.62).map((p) => [p[0], 3.62, 0.03])];
+    for (let k = 1; k < R.length; k++) for (let i = 1; i < V.length; i++) D.face(T, R[k - 1][i - 1], R[k - 1][i], R[k][i], R[k][i - 1]);
+    for (let i = 1; i < V.length; i++) { const a = R[0][i - 1], b = R[0][i]; D.face('#e8e6df', [a[0], 2.72, a[2]], [b[0], 2.72, b[2]], b, a); D.face(B, [a[0], 2.76, a[2]], [V[i - 1][0], 2.76, V[i - 1][1]], [V[i][0], 2.76, V[i][1]], [b[0], 2.76, b[2]]); }
+    // Auvent sur l'entrée, enseigne du mur et disque de brasseur
+    for (const [z0, y0, z1, y1] of [[1.35, 2.78, 1.28, 3.1], [1.28, 3.1, 0.95, 3.36], [0.95, 3.36, 0.03, 3.6]]) D.face(T, [4.9, y0, z0], [8.7, y0, z0], [8.7, y1, z1], [4.9, y1, z1]);
+    D.k.plane(4.8, 0.5, O.sign('CAFÉ AU PALAIS JEAN BART', '#d8cfb4', '#27509a', 1024, 108), 6.1, 3.93, 0.16); D.boite('#8f866c', 4.9, 0.56, 0.08, 6.1, 3.65, 0.08);
+    D.k.cyl(0.34, 0.1, matiere('#b3342c'), 8.75, 3.15, 0.75, 'x', 0.34, 18);
+    return O.fusion(D.fin());
+  };
+
   // ————— Musée maritime et portuaire, ancien entrepôt des tabacs —————
   /** Brique jaune sur soubassement gris, travées entre contreforts, corniche de brique rouge, huit toits de tuile en travers. z vers le quai. */
   MODELES['musee-portuaire'] = (loin) => {
