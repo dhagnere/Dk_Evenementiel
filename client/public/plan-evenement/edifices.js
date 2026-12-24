@@ -92,6 +92,7 @@ window.Edifices = (() => {
     { k: 'banque-de-france', x: 656242.75, y: 7104463.05, ry: -3.1102, r: [-6, 8, -24, -15], s: 1156, h: 15.5, nom: 'Ancienne Banque de France' },
     { k: 'bains', x: 655880, y: 7104041, ry: 0, r: [20, 35, -10, 0], s: 1356, h: 12, nom: 'Bains dunkerquois' },
     { k: 'sous-prefecture', x: 655900, y: 7104085, ry: 0, r: [-21, 26, -24, 33], s: 747, h: 17 },
+    { k: 'immeuble-republique', x: 656108, y: 7104302, ry: 0, r: [-24, 24, -4, 15], s: 1164, h: 19.4 },
     { k: 'palais-justice', x: 656068, y: 7104136, ry: 0, r: [-3, 3, -3, 3], s: 1601, h: 20 },
     { k: 'veranda-palais', x: 656281.9, y: 7104464.2, ry: -3.1067, r: [-2, 2, 0, 3.4], s: 29.6, h: 3.8, nom: 'Café Au Palais Jean Bart' },
     { k: 'protocole', x: 656160.55, y: 7105069.5, ry: -2.7871, r: [-14, 14, -17, 0], s: 263, h: 6.5 },

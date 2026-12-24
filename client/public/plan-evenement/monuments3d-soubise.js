@@ -11,7 +11,7 @@
   Object.assign(MAT, {
     creme: () => m('#e8dcbb', { ...deux, roughness: 0.85 }), turquoise: () => m('#7dbfb0', { ...deux, roughness: 0.35 }), vertEmail: () => m('#a9bf78', { ...deux, roughness: 0.35 }), terreCuite: () => m('#b4562b', { roughness: 0.6 }),
     zincBulbe: () => m('#565a60', { ...deux, roughness: 0.42, metalness: 0.5 }), zincClair: () => m('#a9b0b4', { ...deux, roughness: 0.6, metalness: 0.2 }), soubassement: () => m('#7d776c', { ...deux, roughness: 0.95 }),
-    briqueSoubise: () => m('#9c4a35', { ...deux, roughness: 0.92, map: MAT.brique().map }), pierreClaire: () => m('#d8ccb0', { ...deux, roughness: 0.9 }), ferNoir: () => m('#1e2224', { ...deux, roughness: 0.5, metalness: 0.4 }),
+    briqueSoubise: () => m('#94523f', { ...deux, roughness: 0.92, map: MAT.brique().map }), pierreClaire: () => m('#d8ccb0', { ...deux, roughness: 0.9 }), ferNoir: () => m('#1e2224', { ...deux, roughness: 0.5, metalness: 0.4 }),
     enduitOcre: () => m('#c8b186', { ...deux, roughness: 0.92 }), pierrePalais: () => m('#e2d6b8', { ...deux, roughness: 0.9 }), gresRose: () => m('#a9705c', { ...deux, roughness: 0.9 }), gresSombre: () => m('#8d5847', { ...deux, roughness: 0.92 }),
     or: () => m('#d9a93a', { roughness: 0.3, metalness: 0.7 }), soignies: () => m('#a7a9a4', { ...deux, roughness: 0.8 }), panneauRouge: () => m('#9c4634', { ...deux, roughness: 0.55 }), vertWallace: () => m('#1d4a3a', { roughness: 0.45, metalness: 0.3 }),
     verreNoir: () => m('#2c3942', { ...deux, roughness: 0.12, metalness: 0.55, emi: '#ffdca8', emissiveIntensity: 0.5 }), vegetal: () => m('#5f7f3e', { roughness: 1 }), graminee: () => m('#a8a662', { roughness: 1 }), terreau: () => m('#8c7a5c', { roughness: 1 }),
@@ -216,6 +216,31 @@
     { const E = D.sous(9.5, -1.4, 0.235); E.boite(M, 17, 17.4, 12.6, 0, 0, 0); for (const s of [-1, 1]) E.pan([-s * 8.6, 17.4, s * 6.4], [s * 8.6, 17.4, s * 6.4], [s * 8.6, 20, 0], [-s * 8.6, 20, 0]); E.boite(M, 0.2, 2.2, 6, -8.5, 17.4, 0); }
     const c = P(656054.2, 7104132.4); D.k.cyl(2.7, 19, MAT.enduitOcre(), c[0], 9.5, c[1], 'y', 2.7, 8); D.k.add(new X.ConeGeometry(3, 2, 8), MAT.ardoise(), c[0], 20, c[1]); D.boite('zincFonce', 20, 0.1, 8, -8.5, 7.5, 2, 0.235);
     for (const [x, y] of [[656049.5, 7104142.6], [656047, 7104136.8], [656055, 7104122.8], [656065, 7104128.6], [656075.4, 7104132], [656079.6, 7104133.2], [656077.4, 7104143.8], [656087.2, 7104151], [656091, 7104133.4], [656080.4, 7104152.4], [656054.4, 7104127.2]]) { const p = P(x, y); D.boite('briqueSoubise', 1.7, 2.4, 0.75, p[0], 19, p[1], 0.235); D.boite(S, 1.9, 0.18, 0.95, p[0], 21.4, p[1], 0.235); }
+    return O.fusion(D.fin());
+  };
+
+  // ————— Immeuble commercial au coin de la place de la République et du boulevard Alexandre-III —————
+  MODELES['immeuble-republique'] = (loin) => {
+    const D = new Dessin(), P = lieu(656108, 7104302), Q = 'briqueSoubise', N = 'ferNoir', V = 'verreNoir', NE = P(656101.2, 7104323.6), NO = P(656082, 7104308.4), SO = P(656088.3, 7104281.5), H = 16.6;
+    const corps = [NO, SO, P(656098.5, 7104284.6), P(656129.8, 7104299), P(656124.2, 7104307.4), P(656117.9, 7104304.9), NE];
+    bloc(D, corps, 0, H, Q, 'zincFonce');
+    const haut = [P(656085.6, 7104308.4), P(656089.4, 7104295), P(656128, 7104299), P(656124, 7104306.6), P(656117.4, 7104304), P(656101, 7104319.6)]; bloc(D, haut, H, 19.4, V, 'zincFonce'); if (!loin) haut.forEach((a, i) => { const E = pan(D, a, haut[(i + 1) % 6]); for (let k = 0; k <= Math.round(E.w / 1.6); k++) E.boite(N, 0.08, 2.8, 0.1, -E.w / 2 + (k * E.w) / Math.round(E.w / 1.6), H, 0.02); E.boite(N, E.w + 0.9, 0.3, 1.2, 0, 19.3, 0.2); });
+    const face = (E, noms, loggia) => {
+      const w = E.w; E.boite('noir', w, 4.3, 0.14, 0, 0, 0.02); const n = Math.round(w / 4.2); for (let k = 0; k < n; k++) { const x = -w / 2 + ((k + 0.5) * w) / n; E.boite('vitrage', w / n - 0.7, 3, 0.06, x, 0.25, 0.1); if (!loin) E.boite('blanc', 0.14, 3.1, 0.12, x - w / n / 2 + 0.2, 0.2, 0.12); }
+      noms.forEach(([t, x, l, fond, enc]) => { E.boite(fond, l + 0.5, 0.75, 0.12, x * w, 3.4, 0.14); lettres(E, t, l, 0.5, x * w, 3.78, 0.22, enc); });
+      E.boite('blanc', w + 1.6, 0.42, 3, 0, 4.35, 1.2); E.boite(V, w, 2.1, 0.1, 0, 4.85, 0.04); const c = Math.round(w / 1.3); if (!loin) for (let k = 0; k <= c; k++) E.boite(N, 0.09, 2.1, 0.14, -w / 2 + (k * w) / c, 4.85, 0.06); E.boite(N, w, 0.22, 0.25, 0, 6.95, 0.06);
+      // Bandeaux vitrés du deuxième et du dernier étage, volets blancs à moitié baissés
+      const ruban = (x0, x1, y, h) => { const l = x1 - x0, x = (x0 + x1) / 2, q = Math.max(2, Math.round(l / 1.5)); E.boite('pierreClaire', l + 0.5, h + 0.45, 0.2, x, y - 0.22, 0.03); E.boite(V, l, h, 0.1, x, y, 0.12); for (let k = 0; k <= q; k++) E.boite(N, 0.09, h, 0.12, x0 + (k * l) / q, y, 0.14); if (!loin) for (let k = 0; k < q; k++) if ((k * 7) % 3 === 1) E.boite('blanc', l / q - 0.14, h * 0.55, 0.03, x0 + ((k + 0.5) * l) / q, y + h * 0.44, 0.19); };
+      ruban(-w * 0.12, w * 0.24, 9.9, 1.3); E.boite(N, w, 2.1, 0.12, 0, 13.35, 0.02); E.boite(V, w - 0.4, 1.6, 0.06, 0, 13.6, 0.07); if (!loin) for (let k = 0; k <= c; k++) E.boite(N, 0.1, 1.7, 0.16, -w / 2 + (k * w) / c, 13.55, 0.08); for (let k = 0; k < c; k++) if ((k * 5) % 4 === 1) E.boite('blanc', w / c - 0.16, 1.05, 0.04, -w / 2 + ((k + 0.5) * w) / c, 14.1, 0.12);
+      E.boite(N, w + 0.3, 0.35, 0.4, 0, H - 0.1, 0.05);
+      if (loggia) { const x = -w / 2 + 3.4; E.boite(N, 6, 9.6, 0.3, x, 7, 0.08); E.boite(V, 5.3, 9, 0.1, x, 7.3, 0.22); for (const y of [7.2, 10.3, 13.4]) { E.boite(N, 5.8, 0.4, 0.5, x, y, 0.25); if (y > 7.5) E.boite(N, 5.4, 0.06, 0.06, x, y + 1.35, 0.42); } if (!loin) for (let k = 0; k <= 4; k++) E.boite(N, 0.1, 9, 0.14, x - 2.65 + k * 1.325, 7.3, 0.28); }
+    };
+    face(pan(D, NE, NO), [['OKAÏDI', -0.3, 2.6, '#2c3f86', '#ffffff'], ['LABORATOIRE DE BIOLOGIE', 0.05, 6.4, '#23282c', '#ffffff'], ['NORMAL', 0.38, 2.6, '#23282c', '#8fe0c0']], 1);
+    face(pan(D, NO, SO), [['NORMAL', -0.3, 3, '#23282c', '#8fe0c0']], 0);
+    // Tour de logements au sud : pignon et flanc de brique, bandes de balcons clairs côté boulevard et côté place
+    const t = [P(656089, 7104294.6), P(656091.6, 7104282.7), P(656122.5, 7104290.4), P(656121, 7104298.2)]; bloc(D, t, 0, 25.4, Q, 'zincFonce');
+    for (const [a, b] of [[t[1], t[2]], [t[3], t[0]]]) { const E = pan(D, a, b), w = E.w, n = 7; for (let y = H + 0.6; y < 24.5; y += 2.85) { for (let k = 0; k < n; k++) { const x = -w / 2 + ((k + 0.5) * w) / n; if (k % 3 === 1) { E.boite('ombre', w / n - 0.6, 2.2, 0.06, x, y, 0.04); E.boite('verre', 1.6, 2, 0.05, x, y, 0.08); E.boite('blanc', w / n - 0.3, 0.95, 1, x, y - 0.1, 0.5); } else { E.boite('blanc', 2, 1.6, 0.1, x, y + 0.35, 0.03); E.boite('verre', 1.7, 1.35, 0.06, x, y + 0.48, 0.08); } } } }
+    { const E = pan(D, t[0], t[1]), w = E.w; for (let y = 1.2; y < 24.5; y += 2.95) { E.boite('blanc', w * 0.42, 2.95, 0.12, -w * 0.24, y, 0.02); E.boite(V, w * 0.36, 1.7, 0.08, -w * 0.24, y + 0.75, 0.1); if (y > 4) { E.boite('blanc', 1.7, 1.6, 0.1, w * 0.25, y + 0.7, 0.03); E.boite('verre', 1.4, 1.35, 0.06, w * 0.25, y + 0.82, 0.08); } } E.boite('zincClair', w + 0.4, 0.4, 0.5, 0, 25.2, 0); }
     return O.fusion(D.fin());
   };
 

@@ -525,9 +525,23 @@ window.LieuxIGN = (() => {
     return ([x, y]) => !cadres.some((c) => x > c.x0 && x < c.x1 && y > c.y0 && y < c.y1 && dans(x, y, c.q[0]) && !c.q.slice(1).some((t) => dans(x, y, t)));
   };
   /** Rien ne pousse dans l'eau : un bateau ou un ponton verdâtre passait pour une haie. La mer est écartée à part (littoral.js). */
-  const vegetation = (G, env, ...suite) => {
-    const r = relever(G, env, ...suite), sec = horsEau([...(env.e ?? []), ...(G.e ?? [])]);
-    return { ...r, a: r.a.filter(sec), b: r.b.filter(sec) };
+  const vegetation = (G, env, mesures, prepare, C, s) => {
+    const r = relever(G, env, mesures, prepare, C), sec = horsEau([...(env.e ?? []), ...(G.e ?? [])]);
+    return rideaux({ ...r, a: r.a.filter(sec), b: r.b.filter(sec) }, env, s);
+  };
+  /** Rideaux d'arbres taillés, que le relevé confond en quelques gros houppiers : début et fin en Lambert 93, hauteur, rayon, un arbre tous les p mètres. */
+  const RIDEAUX = [
+    [656081.8, 7104239.5, 656096.2, 7104193.5, 8, 1.9, 3.3], [656122.6, 7104238, 656131, 7104224, 8.6, 1.9, 3.3], [656133.8, 7104218.5, 656141.6, 7104206.5, 8, 1.9, 3.3], // place de la République
+  ];
+  const rideaux = (r, env, s) => {
+    if (!s) return r;
+    for (const [X0, Y0, X1, Y1, h, ray, pas] of RIDEAUX) {
+      const a = [X0 - s.x + W / 2, s.y + H / 2 - Y0], b = [X1 - s.x + W / 2, s.y + H / 2 - Y1], L = env.L ?? CADRE; if ((a[0] + b[0]) / 2 < L[0] || (a[0] + b[0]) / 2 >= L[2] || (a[1] + b[1]) / 2 < L[1] || (a[1] + b[1]) / 2 >= L[3]) continue;
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l / pas), pres = (t) => { const k = Math.max(0, Math.min(1, ((t[0] - a[0]) * (b[0] - a[0]) + (t[1] - a[1]) * (b[1] - a[1])) / (l * l))); return Math.hypot(t[0] - a[0] - k * (b[0] - a[0]), t[1] - a[1] - k * (b[1] - a[1])) < 3.4; };
+      r.a = r.a.filter((t) => !pres(t)); r.b = r.b.filter((t) => !pres(t));
+      for (let i = 0; i <= n; i++) r.a.push([a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n, h - 0.4 * Math.abs(Math.sin(i * 5)), ray]);
+    }
+    return r;
   };
 
 
@@ -551,7 +565,7 @@ window.LieuxIGN = (() => {
     const voi = await window.Voirie?.relever(s, L, q, LARGEUR);
     window.Habillage?.vetir(q.b, voi, q, s);
     window.Habillage?.jardins(q, voi, s);
-    const env = { ...q, L, voi, ...tapis(L, large, null, q.r) }, veg = vegetation({ b: [], a: [] }, env, m, false, L);
+    const env = { ...q, L, voi, ...tapis(L, large, null, q.r) }, veg = vegetation({ b: [], a: [] }, env, m, false, L, s);
     const rel = m ? relief(q.b, m, L) : null;
     window.Edifices?.mesurer(q.b.filter((b) => b.m), rel);
     if (rel) { self.Toits3D?.poser(q.b.filter((b) => b.m), rel); delete rel.brut; }
