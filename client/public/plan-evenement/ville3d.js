@@ -139,6 +139,8 @@ window.Ville3D = (() => {
     };
     /** Toits d'une parcelle du quartier de départ, demandés dès qu'elle entre dans la file. */
     const toitsDe = (c) => (c.toits ||= (() => { const r = c.q.rel, h = new Set(horsReleve(c)); return toitsAPart(c.q, c.b.filter((b) => !b.toit && !h.has(b)), r); })());
+    /** Dessin destiné à être relu point par point : tenu hors de la carte graphique, dont la relecture fige la page. */
+    const lecture = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c.getContext('2d', { willReadFrequently: true }); };
     const detailler = async (c) => {
       let t = performance.now();
       const souffle = async () => { if (performance.now() - t > 9) { await pause(); t = performance.now(); } };
@@ -154,7 +156,9 @@ window.Ville3D = (() => {
         if (releve && reste.length) { await toitsDe(c); t = performance.now(); }
         for (const b of reste) { if (releve) TO.poser([b], r, Z.B); else if (!propre) b.toit = TO.plat(b); await souffle(); }
         if (propre) { await TO.poserParPas(reste, rr, Z.B); t = performance.now(); for (const b of reste) b.toit ||= TO.plat(b); }
-        const w = (e[2] - e[0]) * 4, h = (e[3] - e[1]) * 4, d = o.cv(w, h, (k) => { k.fillStyle = '#000'; k.fillRect(0, 0, w, h); o.plan(k, 4, e, Z.B.filter((b) => b.x1 > e[0] && b.y1 > e[1] && b.x0 < e[2] && b.y0 < e[3])); k.fillStyle = '#fff'; k.fill('evenodd'); }).getContext('2d').getImageData(0, 0, w, h).data;
+        const w = (e[2] - e[0]) * 4, h = (e[3] - e[1]) * 4, k = lecture(w, h);
+        k.fillStyle = '#000'; k.fillRect(0, 0, w, h); o.plan(k, 4, e, Z.B.filter((b) => b.x1 > e[0] && b.y1 > e[1] && b.x0 < e[2] && b.y0 < e[3])); k.fillStyle = '#fff'; k.fill('evenodd');
+        const d = k.getImageData(0, 0, w, h).data;
         const enB = (px, py) => { const i = Math.floor((px - e[0]) * 4), j = Math.floor((py - e[1]) * 4); return i >= 0 && j >= 0 && i < w && j < h && d[(j * w + i) * 4] > 127; };
         const hAt = lecteur(rr);
         await souffle();
