@@ -18,6 +18,11 @@ window.Relief = (() => {
   const FIXES = [
     { z: 5.15, p: [[655796, 7104688.5], [655858.5, 7104629], [655843.5, 7104613], [655781.5, 7104672.5]] },
     { z: 6.2, p: [[655878.0, 7104641.0], [655886.7, 7104632.7], [655876.4, 7104621.9], [655867.7, 7104630.1]] }, // perron de l'entrée, dessiné avec le bâtiment
+    // Poste de secours des Alliés, posé sur la plage au bout de sa terrasse ; pied et palier de l'escalier du stationnement haut
+    { z: 5.3, p: [[656637, 7106085.6], [656650.6, 7106089], [656652.7, 7106080.6], [656639, 7106077.4]] },
+    { z: 5.75, p: [[656712.8, 7106071], [656721.2, 7106073.2], [656722.2, 7106068.2], [656713.6, 7106066.2]] }, { z: 6.7, p: [[656713.6, 7106066], [656721, 7106067.6], [656722.2, 7106060.4], [656715.8, 7106059]] },
+    // Marches du parvis de la gare : la place, en contrebas du hall
+    { z: 4.6, p: [[655643, 7104018.6], [655648.8, 7104020.4], [655638.4, 7104053.6], [655632.6, 7104051.6]] },
   ];
   const FORMAT = encodeURIComponent('image/x-bil;bits=32');
   const grille = async (couche, x0, y0, x1, y1, w, h) => {
@@ -250,7 +255,7 @@ window.Relief = (() => {
 
   // ————— Bâtiments —————
   /** Pied de quelques monuments, en altitude NGF : ils sont bâtis sur deux niveaux. */
-  const PIEDS = { cud: 4.4 };
+  const PIEDS = { cud: 4.4, gare: 6, 'parc-ecluse': 4.7 };
   const KASE = 16, ranger = (b) => { for (let i = Math.floor(b.x0 / KASE); i <= Math.floor(b.x1 / KASE); i++) for (let j = Math.floor(b.y0 / KASE); j <= Math.floor(b.y1 / KASE); j++) { const k = i * 100003 + j; lieu.cases.has(k) ? lieu.cases.get(k).push(b) : lieu.cases.set(k, [b]); } };
   /**
    * Donne à chaque bâtiment le niveau de son rez-de-chaussée (b.base) et le point le plus bas de son pourtour (b.pied). Un immeuble reste

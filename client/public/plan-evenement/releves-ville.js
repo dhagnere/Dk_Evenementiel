@@ -166,6 +166,17 @@
   [656171.20, 7104792.30, { dir: 102, b: 'brique:#8f5742', p: '#4a4d50', nv: 3, r: '#dfdbd0|c90/noir', e: ['t70'], c: 'plat', n: ['MOBALPA', '#e4e1d6', '#1f7a48'], g: 'bazar' }],
   // ————— Centre commercial, côté parc de la Marine —————
   [655927.85, 7104516, { dir: 193, b: 'brique:#b06a48', p: '#eceae5', m: '#33383c', nv: 1, r: 'y2 c15/noir y2 c15/noir y2 c14/noir y2 c15/noir y2 c17/noir y2', e: ['#eceae5|t94/noir'], c: 'plat', n: [['BOHÉBON', '#2f3438', '#f0ede4', 14, 48], ['POINT B', '#2a2d31', '#f5f5f2', 62, 88]], d: ['E. LECLERC', 1] }],
+  // ————— Place de la Gare (avril 2016) : rive sud d'est en ouest, rive est du nord au sud, puis l'hôtel —————
+  [655711.3, 7104018.7, { dir: 343, b: '#aaa3ab', p: '#dcd8d8', m: '#f0f0ee', nv: 2, r: '#d9d6d2|s24/blanc p10/blanc s24/blanc f12', e: ['f14 f14 f14'], c: 'attique' }],
+  [655701.6, 7104013.5, { dir: 343, b: '#c9c5bd', p: '#e4e1da', m: '#6d7073', nv: 3, r: '#d8d2c4|c26/jaune c26/jaune c26/jaune', e: ['f11 f11 f11 f11 f11'], c: 'attique' }],
+  [655695, 7104008.2, { dir: 343, b: 'brique:#6f3a30', p: '#d3c9b5', m: '#e9e6de', nv: 2, r: '#dccfae|a17 a17 a17', e: ['f16 f16 f16', 't20 t20 t20'], c: 'corniche' }],
+  [655688.3, 7104006.3, { dir: 343, b: 'brique:#a8683f', p: '#e6dfcf', m: '#f0f0ee', nv: 3, r: '#9a4a2c|c48/gris p16/bleu', e: ['t62/blanc', 't62/blanc', 'f18 f18 f18'], c: 'corniche' }],
+  [655682.2, 7104004.1, { dir: 343, b: 'brique:#a2452e', p: '#2b3350', m: '#2b3350', nv: 3, r: '#2f3648|s28/blanc s28/blanc p12/noir', e: ['t36/noir t36/noir'], c: 'attique' }],
+  [655675.5, 7104001.5, { dir: 343, b: 'brique:#cbb583', p: '#e5d9b8', m: '#2f3a48', nv: 3, r: '#1f4a35|c34/vert p12/noir c34/noir', e: ['f13 l22/noir f13'], c: 'attique' }],
+  [655731.3, 7104047.4, { dir: 260, b: 'brique:#8f4033', raies: 1, p: '#e2d9c4', m: '#f1f1ee', nv: 3, r: '#e9dcae|c30/noir p10/noir c40/noir', e: ['f15 f15 f15'], c: 'corniche', store: '#e8c84a' }],
+  [655737.1, 7104039.1, { dir: 260, b: 'brique:#8f4a3b', p: '#d9d2c2', m: '#f1f1ee', nv: 2, r: '#e4dac0|c36/noir c36/noir', e: ['f15 f15 f15 f15'], c: 'attique' }],
+  [655742, 7104031.8, { dir: 260, b: 'brique:#9a5142', p: '#d9d2c2', m: '#f1f1ee', nv: 3, r: '#6a3f5e|c40/noir p10/noir c30/noir', e: ['f15 f15 f15'], c: 'corniche' }],
+  [655659.2, 7104084.8, { dir: 250, b: '#cfccc3', p: '#dedbd2', m: '#4a4f4c', nv: 4, r: '#33424f|c44/noir c44/noir', e: ['f12/vert f12/vert f12/vert f12/vert'], c: 'plat', n: [['ESPACE DK’BUS', '#1f5fa8', '#ffffff', 0, 48]], g: 'service' }],
 ];
 
 /**

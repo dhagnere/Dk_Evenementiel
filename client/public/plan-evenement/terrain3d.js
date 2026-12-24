@@ -15,6 +15,13 @@ window.Terrain3D = (() => {
     for (const u of x < r ? [0, n] : x > n - r ? [0, -n] : [0]) for (const v of y < r ? [0, n] : y > n - r ? [0, -n] : [0]) f(x + u, y + v);
   };
 
+  /** Pavage régulier en quinconce : lignes et dalles par côté du motif. */
+  const paver = (g, n, tons, lignes, dalles) => {
+    const h = n / lignes, w = n / dalles;
+    g.fillStyle = '#8f8a7e'; g.fillRect(0, 0, n, n);
+    for (let j = 0; j < lignes; j++) for (let i = -1; i < dalles; i++) { const x = i * w + (j % 2 ? w / 2 : 0); g.fillStyle = tons[((((i + dalles) % dalles) * 5 + j * 3) >> 1) % tons.length]; g.fillRect(x + 1, j * h + 1, w - 2, h - 2); if (i < 0) g.fillRect(x + n + 1, j * h + 1, w - 2, h - 2); }
+    for (let i = 0; i < 24000; i++) { g.fillStyle = rnd() < 0.5 ? 'rgba(60,56,48,.12)' : 'rgba(255,255,255,.14)'; g.fillRect(rnd() * n, rnd() * n, 2, 2); }
+  };
   /** Motifs de sol : [côté en mètres, dessin]. */
   const MOTIFS = {
     macadam: [12, (g, n) => {
@@ -102,6 +109,8 @@ window.Terrain3D = (() => {
         raccord(n, rnd() * n, rnd() * n, 18, (x, y) => { g.beginPath(); g.ellipse(x, y, r, r * 0.7, a, 0, 7); g.fill(); });
       }
     }],
+    dalles: [6, (g, n) => paver(g, n, ['#d6d1c5', '#cec9bc', '#dcd8cd', '#c9c3b6'], 12, 8)],
+    dallesGrises: [6, (g, n) => paver(g, n, ['#a7a59e', '#9d9b95', '#afada6', '#a19e97'], 12, 8)],
     platier: [14, (g, n) => {
       g.fillStyle = '#5c574c';
       g.fillRect(0, 0, n, n);

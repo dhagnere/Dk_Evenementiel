@@ -100,12 +100,17 @@ window.Edifices = (() => {
     { k: 'la-halle', x: 656194.1, y: 7105118.65, ry: -0.4813, r: [-5, 5, -13, -4], s: 164, h: 7.5 },
     { k: 'angle-minck', x: 656230, y: 7104948, ry: 0, r: [-4, 6, -2, 9], s: 272, h: 12 },
     { k: 'aubettes', x: 656261.1, y: 7105050.7, ry: 0, r: [-16, 21, -46, -38], s: 77, h: 5 },
+    { k: 'gare', x: 655640, y: 7104038, ry: 0, r: [-30, 10, -30, 20], s: 1387, h: 9, nom: 'Gare de Dunkerque' },
+    { k: 'pavillons-gare', x: 655692, y: 7104052, ry: 0, r: [-6, 6, -12, 12], s: 167, h: 4.4 },
+    { k: 'parc-ecluse', x: 655816, y: 7104143, ry: 0, r: [-4, 4, -6, 6], s: 2790, h: 12, nom: 'Parc de stationnement et commerces' },
+    { k: 'kiosque-saint-pol', x: 653749.6, y: 7103717.6, ry: 0, r: [-3, 3, -3, 3], s: 73, h: 8, nom: 'Kiosque' },
     { k: 'mairie-fort-mardyck', x: 651175, y: 7103766, ry: -2.8316, r: [-20, 20, -17, 14], s: 687, h: 9.5 },
   ];
   /** Ouvrages dessinés à part et posés en un point : modèle, Lambert 93, orientation. */
   const OUVRAGES = [['pont-rosendael', 656890, 7104492, 0], ['pont-carnot', 656858, 7105216, 0], ['pont-furnes', 656555, 7103948, 0], ['pont-ghesquiere', 654097, 7103347, 0], ['pont-mole2', 655560, 7105474, 0], ['pont-trystram', 655472, 7105779, 0], ['pont-samaritaine', 655362, 7104545, 0], ['pont-universite', 655655, 7104720, 0], ['pont-pertuis', 655760, 7104708, 0], ['pont-texel', 656130, 7105348, 0], ['pont-bains', 656775, 7105662, 0],
     ['parvis-mairie', 656200, 7104850, 0], ['passerelle', 656279, 7105991, 0], ['portail-malo', 657253.3, 7105827.3, 2.746], ['camping-licorne', 659240, 7106440, 0], ['steles', 655948.3, 7104468.2, 0],
-    ['passerelle-saint-martin', 656059.8, 7104032, 0], ['fontaine-wallace', 656062.3, 7104089.8, 0]];
+    ['passerelle-saint-martin', 656059.8, 7104032, 0], ['fontaine-wallace', 656062.3, 7104089.8, 0],
+    ['poste-marsouin', 656645, 7106083.3, 0.2409], ['escalier-allies', 656716.7, 7106068.8, 0.2409], ['passage-devienne', 657480, 7106240.5, 0.209]];
   /** Massifs plantés que la photo montre en terre nue : contours en Lambert 93 (monuments3d-soubise.js). */
   const MASSIFS = [
     [[656055.8, 7104105], [656069.9, 7104108.3], [656070, 7104098.8], [656057, 7104096.4]], [[656074, 7104104.2], [656075.5, 7104104.6], [656075.7, 7104098.6], [656074.2, 7104098.3]], // place du Palais de Justice
@@ -144,10 +149,13 @@ window.Edifices = (() => {
   const SOLS = [{ m: 'sable', photo: 0.5, p: [[660560, 7107250], [660800, 7107350], [661050, 7107470], [661200, 7107560], [661420, 7107625], [661420, 7107330], [661000, 7107180], [660640, 7107120]] },
     { m: 'sable', dessus: 1, p: Array.from({ length: 28 }, (_, i) => [655929.3 + 12.5 * Math.cos((i * Math.PI) / 14), 7104380.9 + 12.5 * Math.sin((i * Math.PI) / 14)]) }, // rond du kiosque de la Marine
     { m: 'macadam', p: [[655918, 7105142], [655874, 7105077], [655953, 7105020], [655974, 7105046], [656000, 7105079], [656021, 7105110], [655983, 7105139], [655974, 7105128], [655942, 7105124], [655937, 7105140]] }, { m: 'pelouse', dessus: 1, p: [[655899, 7105087], [655914, 7105110], [655929, 7105133], [655935, 7105134], [655931, 7105108], [655969, 7105081], [655967, 7105066], [655959, 7105055], [655952, 7105046], [655949, 7105049]] },
-    { m: 'pelouse', dessus: 1, p: [[655945, 7105124], [655980, 7105099], [656001, 7105083], [656012, 7105097], [655974, 7105125], [655962, 7105133]] }]; // cour et jardin de Dock 28, encore en chantier sur la photo aérienne
+    { m: 'pelouse', dessus: 1, p: [[655945, 7105124], [655980, 7105099], [656001, 7105083], [656012, 7105097], [655974, 7105125], [655962, 7105133]] }, // cour et jardin de Dock 28, encore en chantier sur la photo aérienne
+    { m: 'dallesGrises', dessus: 1, p: Array.from({ length: 28 }, (_, i) => [653749.6 + 12.6 * Math.cos((i * Math.PI) / 14), 7103717.6 + 12.6 * Math.sin((i * Math.PI) / 14)]) }, // rond du kiosque de Saint-Pol
+    { m: 'dalles', dessus: 2, p: [[656591.6, 7106077.5], [656649.7, 7106092.2], [656651.5, 7106079], [656630, 7106076.4], [656613, 7106074.4], [656593.1, 7106069]] }]; // perré et terrasse du poste de secours des Alliés, 2 : par-dessus le sable
   const MIROIRS = [660844, 7107354];
   /** Noms à afficher, absents de la BD TOPO ou mal écrits : nom, nature, Lambert 93. */
   const NOMS = [
+    ['Poste de secours des Alliés', 'Le Marsouin, 2021', 656646, 7106083], ['Passage Devienne', 'Passage couvert', 657481.5, 7106230], ['Kiosque de Saint-Pol', 'Place de la mairie', 653749.6, 7103717.6],
     ['Hôtel de ville de Dunkerque', 'Mairie et beffroi, 1901', 656186, 7104836], ['Communauté urbaine de Dunkerque', 'Siège, rue du Pertuis de la Marine', 655836.6, 7104670],
     ['Tour du Reuze', 'Tour, 1974', 656270, 7104906], ['Halle aux sucres', 'Learning center, Môle 1', 655445, 7104848], ['Patinoire Michel-Raffoux', 'Deux pistes, 2019', 655376, 7104761], ['Kursaal', 'Palais des congrès et des expositions', 657030.6, 7106108.5],
     ['Statue de Jean Bart', 'David d’Angers, 1845', 656238.7, 7104507.5], ['Théâtre Le Bateau Feu', 'Scène nationale', 656486.4, 7104791.6], ['Halles des Sœurs Blanches', 'Halles alimentaires, 2025', 656278, 7104727], ['Bibliothèque B!B', 'Ancien musée des Beaux-Arts, 1973 et 2019', 656516, 7104651], ['Ancien collège Lamartine', 'École puis collège, 1914', 656407, 7104631], ['Bâtiment Lamartine', 'Université du Littoral, 1993', 656374, 7104676], ['LAAC', 'Lieu d’art et action contemporaine', 656602.9, 7105768.5],
