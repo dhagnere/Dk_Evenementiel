@@ -97,6 +97,21 @@ window.Edifices = (() => {
   /** Ouvrages dessinés à part et posés en un point : modèle, Lambert 93, orientation. */
   const OUVRAGES = [['pont-rosendael', 656890, 7104492, 0], ['pont-carnot', 656858, 7105216, 0], ['pont-furnes', 656555, 7103948, 0], ['pont-ghesquiere', 654097, 7103347, 0], ['pont-mole2', 655560, 7105474, 0], ['pont-trystram', 655472, 7105779, 0], ['pont-samaritaine', 655362, 7104545, 0], ['pont-universite', 655655, 7104720, 0], ['pont-pertuis', 655760, 7104708, 0], ['pont-texel', 656130, 7105348, 0], ['pont-bains', 656775, 7105662, 0],
     ['parvis-mairie', 656200, 7104850, 0], ['passerelle', 656279, 7105991, 0], ['portail-malo', 657253.3, 7105827.3, 2.746], ['camping-licorne', 659240, 7106440, 0], ['steles', 655948.3, 7104468.2, 0]];
+  /**
+   * Abris de bus et marquises de quai, que la BD TOPO donne parfois pour des maisons : centre en Lambert 93, longueur, largeur, azimut vers
+   * lequel l'abri s'ouvre, modèle (monuments3d-abris.js). Repérés un par un sur la vue aérienne, parmi les emprises étroites et basses
+   * proches d'un arrêt. L'emprise IGN qui se trouve dessous n'est plus dessinée.
+   */
+  const ABRIS = [
+    [656167.4, 7104687.1, 21.6, 3.9, 98.5, 'plisse'], // rue Clemenceau
+    [656009.8, 7104281, 14.4, 4.9, 149.2, 'plisse'], [656029.2, 7104292.2, 21.8, 4.6, 151.5, 'plisse'], [656043.2, 7104285.3, 14.7, 4.4, 331, 'plisse'], [656023.5, 7104274.4, 6.4, 5, 331, 'plisse'], // République
+    [655609.1, 7104137.9, 35.9, 7.1, 255.8, 'quai'], [655599, 7104177.6, 35.9, 7.1, 255.8, 'quai'], [655621.7, 7104162.5, 76.8, 4.9, 255.2, 'quai'], // gare routière
+    [655587.8, 7104086.3, 91.8, 5.5, 252.9, 'quai'], [655585.5, 7104153.5, 74.3, 5.6, 252.9, 'quai'], // quais de la gare SNCF
+    [660914, 7106444, 14.4, 1.5, 176, 'verre'], [660146, 7106238, 3.8, 1.5, 157, 'verre'], [660134, 7106219, 3.8, 1.5, 337, 'verre'], [660004, 7105971, 3.6, 1.5, 175, 'verre'], // Leffrinckoucke
+    [659000, 7100042, 3.6, 1.5, 178, 'verre'], [656724.6, 7100091, 5, 1.7, 301, 'verre'], [660761, 7102516, 4, 2, 82, 'verre'], [653006.5, 7101722, 8.5, 1.6, 261, 'verre'],
+  ];
+  /** Vrai si un point (Lambert 93) est à moins de m mètres d'un abri de la liste : son arrêt n'a pas besoin d'un second abri. */
+  const sousAbri = (X, Y, m = 8) => ABRIS.some(([x, y, L, l, d]) => { const a = (d * Math.PI) / 180, u = (X - x) * Math.cos(a) - (Y - y) * Math.sin(a), v = (X - x) * Math.sin(a) + (Y - y) * Math.cos(a); return Math.hypot(Math.max(0, Math.abs(u) - L / 2), Math.max(0, Math.abs(v) - l / 2)) < m; });
   /** Garde-corps des ponts vus sur photo : Lambert 93, rayon, couleur ; 0 quand monuments3d-ponts.js dessine les poutres et les garde-corps ; -1 : pont à ne pas dessiner. Un 1 final garde le pont au niveau du sol. */
   const PONTS = [
     [655787, 7103986, 14, '#b9bcb8', 1], [655878, 7103994, 9, '#b9bcb8', 1], // quai de Mardyck, au niveau du pont de l'Europe
@@ -147,6 +162,11 @@ window.Edifices = (() => {
       // Monuments dont la BD TOPO ne donne que le point
       for (const [k, n, X, Y, ry] of [['jean-bart', 'Statue de Jean Bart', 656238.7, 7104507.5, 0.222], ['allies', 'Mémorial des Alliés', 656487.7, 7106030.8, 1.35], ['guillain', 'Monument à Guillain', 655963.5, 7105245.5, 0.35]]) for (const p of [...(env.pts || []), ...zones]) if (p.k === 'Monument' && Math.hypot(p.x - px(X), p.y - py(Y)) < (k === 'guillain' ? 10 : 6)) Object.assign(p, { mon: k, n, ry });
       if (env.pts) for (const [k, X, Y, ry] of OUVRAGES) env.pts.push({ k: 'Ouvrage', d: '', n: '', h: 0, x: px(X), y: py(Y), ry, mon: k });
+      for (const [X, Y, L, l, d, t] of ABRIS) {
+        const x = px(X), y = py(Y), ry = Math.atan2(Math.sin((d * Math.PI) / 180), -Math.cos((d * Math.PI) / 180));
+        for (const b of bats) if (!b.mon && b.h < 7 && aire(b.p[0]) < 950 && (Math.hypot((b.x0 + b.x1) / 2 - x, (b.y0 + b.y1) / 2 - y) < 3.6 || (dans(x, y, b.p[0]) && aire(b.p[0]) < L * l * 2.2))) { b.mon = { k: 'compris', abri: 1 }; b.nom = t === 'quai' ? 'Quai couvert' : 'Abri de bus'; b.g = undefined; }
+        if (env.pts) env.pts.push({ k: 'Ouvrage', d: '', n: '', h: 0, x, y, ry, mon: 'abri-bus', t, L, l });
+      }
       if (env.pts) for (const [X, Y, d, t] of window.TERRASSES || []) env.pts.push({ k: 'Ouvrage', d: '', n: '', h: 0, x: px(X), y: py(Y), ry: Math.atan2(Math.sin((d * Math.PI) / 180), -Math.cos((d * Math.PI) / 180)), mon: 'terrasse', t });
       // Blockhaus : béton brut, sans fenêtres ni toit ; celui de la plage de Leffrinckoucke est couvert de miroirs
       for (const b of bats) if (!b.mon && /blockhaus/i.test(b.n || '') && b.s < 420) { const x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2; b.mon = { k: 'blockhaus', x, y, ry: 0, X: Math.round(x + site.x), Y: Math.round(site.y - y) }; if (Math.hypot(x - px(MIROIRS[0]), y - py(MIROIRS[1])) < 9) b.mon.m = 1; }
@@ -279,5 +299,5 @@ window.Edifices = (() => {
     return bats;
   };
 
-  return { typer, mesurer, dans, aire, proche, cadre, noms: NOMS.map(([nom, nature, x, y]) => ({ nom, nature, x, y })) };
+  return { typer, sousAbri, mesurer, dans, aire, proche, cadre, noms: NOMS.map(([nom, nature, x, y]) => ({ nom, nature, x, y })) };
 })();

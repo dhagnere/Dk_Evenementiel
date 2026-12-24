@@ -184,7 +184,7 @@ window.Reperes3D = (() => {
       const { b, x, y } = t, mx = (b.x0 + b.x1) / 2, my = (b.y0 + b.y1) / 2;
       const ici = lieux().filter((o) => (o.p ? OU.dans(x, y, o.p[0]) || OU.dans(mx, my, o.p[0]) : false) || OU.dans(o.x, o.y, b.p[0])).sort((o, q) => (o.p ? Math.abs(OU.aire(o.p[0])) : 0) - (q.p ? Math.abs(OU.aire(q.p[0])) : 0))[0];
       if (ici) { basculer({ ...ici, x: mx, y: my, h: b.h + 4 }); return true; }
-      passage = carte({ x: mx, y: my, h: b.h + 1, n: USAGE[b.u] || 'Bâtiment', k: `Sans nom à l’IGN, ${Math.round(b.h)} m de haut` });
+      passage = carte({ x: mx, y: my, h: b.h + 1, ...(b.mon?.abri ? { h: 5, n: b.nom, k: 'Mobilier urbain' } : { n: USAGE[b.u] || 'Bâtiment', k: `Sans nom à l’IGN, ${Math.round(b.h)} m de haut` }) });
       return true;
     };
 

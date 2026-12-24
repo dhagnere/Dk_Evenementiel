@@ -167,7 +167,7 @@
   };
   /** Centre, longueur, largeur et direction d'un contour allongé. */
   const cadreDe = (p) => { let m = 0, u = [1, 0]; for (let i = 0; i < p.length; i++) for (let j = 0; j < i; j++) { const l = Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]); if (l > m) { m = l; u = [(p[i][0] - p[j][0]) / l, (p[i][1] - p[j][1]) / l]; } } if (m < 6) return null; const a = p.map((q) => q[0] * u[0] + q[1] * u[1]), b = p.map((q) => -q[0] * u[1] + q[1] * u[0]), s = (Math.min(...a) + Math.max(...a)) / 2, t = (Math.min(...b) + Math.max(...b)) / 2; return { x: s * u[0] - t * u[1], y: s * u[1] + t * u[0], a: Math.atan2(u[1], u[0]), l: m, w: Math.max(...b) - Math.min(...b) }; };
-  const preparer = (R, q, L, largeur) => {
+  const preparer = (R, q, L, largeur, s) => {
     // L'IGN décrit parfois les allées d'un parking comme des rues : le parking suffit
     const surfaceP = R.s.filter((o) => /^parking$/.test(o.t.amenity || '') && !/street_side|lane|multi|underground|rooftop/.test(o.t.parking || '')).map((o) => o.p);
     if (surfaceP.length) for (const r of q.r) { const j = jalons(r.p, 4); if (r.l < 7 && j.length && j.filter((e) => surfaceP.some((p) => dedans(e.x, e.y, p))).length > j.length * 0.62) r.parc = 1; }
@@ -284,7 +284,7 @@
       } else if (t.highway === 'bus_stop') {
         const c = I.proche(x, y, 12); let X = x, Y = y;
         if (c && c.d < c.e.w / 2 + 0.6) { const n = c.d > 0.3 ? [(x - c.q[0]) / c.d, (y - c.q[1]) / c.d] : [-c.e.u[1], c.e.u[0]]; X = c.q[0] + n[0] * (c.e.w / 2 + 1); Y = c.q[1] + n[1] * (c.e.w / 2 + 1); }
-        const v = c ? [c.q[0] - X, c.q[1] - Y] : [0, 1], abri = t.shelter === 'yes';
+        const v = c ? [c.q[0] - X, c.q[1] - Y] : [0, 1], abri = t.shelter === 'yes' && !(s && window.Edifices?.sousAbri(X + s.x - 320, s.y + 240 - Y));
         if (!enBat(X, Y)) V.arrets.push({ x: X, y: Y, a: Math.atan2(v[0], v[1]), n: (t.name || '').slice(0, 30), abri: abri ? 1 : 0 });
       } else if (t.barrier === 'bollard' || t.barrier === 'block') V.bornes.push([x, y, t.barrier === 'block' ? 1 : 0]);
       else if (/gate/.test(t.barrier || '')) { const w = lignes.find((l) => l.p.some((p) => Math.abs(p[0] - x) + Math.abs(p[1] - y) < 0.15)), i = w ? w.p.findIndex((p) => Math.abs(p[0] - x) + Math.abs(p[1] - y) < 0.15) : 0; if (w) { const u = dir(w, i); V.barrieres.push({ x, y, a: Math.atan2(u[0], u[1]), k: t.barrier }); } }
@@ -373,7 +373,7 @@
   const relever = async (s, L, q, largeur, delai = 6000) => {
     try {
       const R = await charger(s, L, delai);
-      return R && preparer(R, q, L, largeur);
+      return R && preparer(R, q, L, largeur, s);
     } catch (e) { console.warn('Voirie', e); return null; }
   };
   return { relever, charger, preparer, jalons, connus, lireTuile, versDegres, completer };
