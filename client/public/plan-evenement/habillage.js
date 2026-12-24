@@ -112,7 +112,7 @@
     for (const c of boutiques) {
       let meilleur = null;
       for (const b of bats) {
-        if (b.mon || c.x < b.x0 - 9 || c.x > b.x1 + 9 || c.y < b.y0 - 9 || c.y > b.y1 + 9 || b.h < 2.6) continue;
+        if (b.mon || c.x < b.x0 - 9 || c.x > b.x1 + 9 || c.y < b.y0 - 9 || c.y > b.y1 + 9 || b.h < (c.ici ? 2.2 : 2.6)) continue;
         const l = b.p[0], interieur = dans(c.x, c.y, l);
         let ar = 0; for (let i = 0; i < l.length; i++) { const q = l[(i + 1) % l.length]; ar += l[i][0] * q[1] - q[0] * l[i][1]; }
         for (let i = 0; i < l.length; i++) {
@@ -124,6 +124,7 @@
           if (!meilleur || cout < meilleur.cout) meilleur = { cout, b, m: [mx, my], s: pr };
         }
       }
+      if (c.ici && meilleur?.cout < 40 && meilleur.b.st === 'annexe') meilleur.b.st = 'commerce'; // boutique basse, pas un garage
       if (meilleur && meilleur.cout < 40) (meilleur.b.com ||= []).push({ n: c.n, g: c.g, m: meilleur.m, s: meilleur.s, ...(c.s ? { a: c.s } : {}), ...(c.l ? { l: c.l } : {}), ...(c.r ? { r: c.r } : {}), ...(c.e ? { e: c.e } : {}), ...(c.ici ? { ici: 1 } : {}), ...(c.c ? { c: c.c } : {}), ...(c.t ? { t: c.t } : {}) });
     }
     return bats;

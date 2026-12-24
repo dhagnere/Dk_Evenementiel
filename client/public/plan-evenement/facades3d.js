@@ -186,7 +186,7 @@ window.Facades3D = (() => {
       return true;
     }
     if (st === 'commerce') {
-      const ac = rgb(['#5a6670', '#2f5d7c', '#8a2f2a', '#3d6b4f', '#7a7f82'][n % 5]), rez = Math.min(3.4, hm - 0.5);
+      const ac = rgb(['#5a6670', '#2f5d7c', '#8a2f2a', '#3d6b4f', '#7a7f82'][n % 5]), rez = Math.min(3.4, Math.max(hm - 0.5, Math.min(hm - 0.2, 2.3)));
       if (rue && com.length) {
         pied(rez, (a, z) => { Q(a, z, 0, rez, 0, F.pied, T); });
         comble(rez, mele(T, BL, 0.2), F.bar);
