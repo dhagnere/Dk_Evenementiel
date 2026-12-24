@@ -188,7 +188,7 @@ const paint=(c=cx,exp=false)=>{
 let raf=0;const draw=()=>{raf||=requestAnimationFrame(()=>{raf=0;paint()})};
 // Panneaux
 const TABS={sel:'Sélection',chk:'Sécurité',inv:'Matériel',ver:'Versions'};
-const need=[['Voie de secours',['voie']],['Entrées et sorties du public',['sortie','filtre','issue']],['Poste de secours',['poste','posteav']],['PC organisation',['pc']],['Extincteurs',['ext']],['Dispositif anti-bélier',['beton','vbelier','pitagone','pitagone44','plotacier','herse','gba','blocage','jardin']],['Sanitaires',['wc','wcp','uri','wcreseau','wcmodule','wcsec','wcrang','urif']],['Point d’eau potable',['eau','fontaine']]];
+const need=[['Voie de secours',['voie']],['Entrées et sorties du public',['sortie','filtre','issue']],['Poste de secours',['poste','posteav']],['PC organisation',['pc']],['Extincteurs',['ext']],['Dispositif anti-bélier',['beton','vbelier','pitagone','pitagone44','plotacier','herse','gba','blocage','jardin']],['Sanitaires',['wc','wcp','uri','wcreseau','wcmodule','wcbloc','wcsec','wcrang','urif']],['Point d’eau potable',['eau','fontaine']]];
 const pane=()=>{$('tabs').innerHTML=Object.entries(TABS).map(([k,n])=>`<button data-t="${k}" aria-pressed="${k===tab}">${n}</button>`).join('');
  const i=get(sel),cnt=t=>S.items.filter(x=>t.includes(x.t)).length;let h='';
  if(tab==='sel'){

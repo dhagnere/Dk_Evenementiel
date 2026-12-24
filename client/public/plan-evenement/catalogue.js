@@ -104,6 +104,8 @@ window.CataloguePlan = (() => {
     cuvefuel: objet('ele', 'Cuve de carburant et rétention', [2, 1.2, 1.3], { m: 'fioul gazole' }),
     tuyau: trace('ele', 'Tuyau d’eau ou d’évacuation', 2, 0.06, 0.15, { sol: 1, met: 1 }),
     cuveeau: objet('ele', 'Cuve d’eau 1 000 litres', [1.2, 1, 1.2], { m: 'ibc' }),
+    compteurel: objet('ele', 'Compteur électrique provisoire', [0.7, 0.45, 1.6], { m: 'coffret comptage enedis branchement forain chantier' }),
+    compteureau: objet('ele', 'Compteur d’eau provisoire', [0.9, 0.6, 1], { m: 'comptage branchement hydrant disconnecteur' }),
     recharge: objet('ele', 'Borne de recharge de téléphones', [0.6, 0.6, 1.8]),
 
     // Accessibilité
@@ -125,6 +127,7 @@ window.CataloguePlan = (() => {
     wcp: objet('san', 'WC autonome PMR', [1.57, 1.57, 2.31], { m: 'toilette' }),
     wcreseau: objet('san', 'WC raccordé au réseau', [1.2, 1.2, 2.3], { m: 'connecté toilette' }),
     wcmodule: objet('san', 'Remorque sanitaire à cabines', [6, 2.5, 3], { m: 'wc toilette module' }),
+    wcbloc: objet('san', 'Bungalow sanitaire, 14 WC (2 × 7)', [6.1, 2.5, 2.8], { m: 'wc toilettes cabine sanitaire module algeco' }),
     wcsec: objet('san', 'Toilettes sèches', [1.2, 1.5, 2.4], { m: 'wc' }),
     wcrang: objet('san', 'Rangée de cabines WC', [6, 1.2, 2.3], { m: 'toilette' }),
     uri: objet('san', 'Urinoir 4 places', [1.2, 1.2, 2]),
@@ -172,6 +175,8 @@ window.CataloguePlan = (() => {
     lest: objet('acc', 'Lest de tente', [0.4, 0.4, 0.4], { m: 'poids' }),
     buv: objet('acc', 'Buvette', [4, 3, 3]),
     food: objet('acc', 'Camion restauration', [6, 2.4, 3], { m: 'food truck friterie' }),
+    cabane6: objet('acc', 'Cabine en bois 6 × 2,5 m', [6, 2.5, 2.9], { m: 'chalet cabane stand marché exposant' }),
+    cabane3: objet('acc', 'Cabine en bois 3 × 3 m', [3, 3, 3], { m: 'chalet cabane stand marché exposant' }),
     chalet: objet('acc', 'Chalet de Noël', [3, 2.2, 2.8], { m: 'marché' }),
     etal: objet('acc', 'Étal de marché', [3, 2, 2.5], { m: 'stand parapluie' }),
     triporteur: objet('acc', 'Triporteur de restauration', [3, 2, 2.5], { m: 'remorque glace café' }),
@@ -204,6 +209,7 @@ window.CataloguePlan = (() => {
     // Signalétique et circulation
     direction: objet('sig', 'Panneau directionnel', [0.8, 0.3, 2]),
     totemi: objet('sig', 'Totem d’information', [0.8, 0.3, 2]),
+    vaninfo: objet('sig', 'Van point d’information', [5.4, 2, 2.6], { m: 'fourgon camionnette accueil renseignements infos tourisme' }),
     planor: objet('sig', 'Plan d’orientation', [1.5, 0.3, 2]),
     oriflamme: objet('sig', 'Oriflamme', [0.8, 0.8, 3.5]),
     kakemono: objet('sig', 'Kakémono', [0.85, 0.4, 2]),
@@ -288,6 +294,8 @@ window.CataloguePlan = (() => {
       case 'tribune': return `${fr(Math.max(1, Math.floor(i.d / 0.8)) * Math.floor(i.w / 0.5))} places assises au plus, à 0,50 m par personne.`;
       case 'chaises': return `${fr(Math.max(1, Math.floor(i.w / 0.5 + 1e-6)) * Math.max(1, Math.floor(i.d / 0.9 + 1e-6)))} chaises, soit ${Math.max(1, Math.floor(i.d / 0.9 + 1e-6))} rangées de ${Math.max(1, Math.floor(i.w / 0.5 + 1e-6))}.`;
       case 'wcrang': return `${Math.max(1, Math.round(i.w / 1.2))} cabines côte à côte.`;
+      case 'wcbloc': return '14 WC dos à dos, sept de chaque côté : laissez les deux longueurs dégagées. À raccorder à l’eau, à l’évacuation et à l’électricité. Il ne compte pas de cabine PMR : ajoutez un WC autonome PMR à côté.';
+      case 'vaninfo': return 'Le comptoir et l’auvent s’ouvrent sur un seul côté, à placer face au public.';
       case 'velos': return `${Math.max(1, Math.round(i.w / 1)) * 2} vélos.`;
       case 'parking': return `Environ ${fr(Math.floor(aire / 25))} voitures, à 25 m² par place, allées comprises.`;
       case 'cableair': return 'La hauteur saisie est celle des points d’accroche. Le câble descend un peu entre deux.';
