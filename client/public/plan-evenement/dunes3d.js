@@ -41,7 +41,7 @@ window.Dunes3D = (() => {
       q[k] = m.dSable(x, y);
       libre[k] = occ[k * 4 + 3] < 90 && m.ds(x, y) > 6 && q[k] >= 1 && q[k] < 1100 ? 1 : 0;
       sable[k] = libre[k] && r > 128 && r - b > 20 && r >= g * 0.99 ? 1 : 0;
-      vert[k] = g >= r * 0.96 && g > b * 1.04 ? 1 : 0;
+      vert[k] = g >= r * 0.96 && g > b * 1.1 && g < 190 ? 1 : 0;
     }
     // Haut de plage : de proche en proche depuis le sable découvert, jusqu'à ce qu'une digue, un mur ou un revêtement gris l'arrête
     const plage = new Uint8Array(n), suite = [], chaud = new Float32Array(n);

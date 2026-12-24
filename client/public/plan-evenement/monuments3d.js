@@ -319,6 +319,78 @@ window.Monuments3D = (() => {
   const drapeau = (D, x, y, z, h, c) => { D.k.cyl(0.05, h, MAT.metal(), x, y + h / 2, z, 'y', 0.04, 6); c.forEach((q, i) => D.k.box(0.45, 0.95, 0.03, m(q, { side: X.DoubleSide }), x + 0.28 + i * 0.45, y + h - 0.6, z)); };
   const FR = ['#1d3f94', '#ffffff', '#c4161c'], EU = ['#1d3f94', '#1d3f94', '#1d3f94'], DK = ['#ffffff', '#23508f', '#ffffff'];
 
+  /**
+   * Pignon arrière de la Communauté urbaine, face au pont. Photo de Pierre André (Wikimedia Commons, 2020, CC BY-SA 4.0) pour le dessin,
+   * LiDAR HD pour l'escalier. x vers la rue et le parvis, z vers le pont ; zéro au niveau du quai.
+   */
+  const pignonPont = (E, W, loin) => {
+    const r = 3.4, P = 'pierreRose', seg = (x0, x1, y, f, n = 12) => Array.from({ length: n + 1 }, (_, i) => { const t = (i / n) * 2 - 1; return [x0 + ((x1 - x0) * i) / n, y + f * (1 - t * t)]; });
+    const cintre = Array.from({ length: 13 }, (_, i) => [r * Math.cos((i * PI) / 12), 28.7 + r * Math.sin((i * PI) / 12)]);
+    E.plaque('briqueRose', [[-W, 0], [W, 0], [W, 14], [14.2, 14], [14.2, 17.5], [8.5, 28.7], ...cintre, [-8.5, 28.7], [-14.2, 17.5], [-14.2, 14], [-W, 14]], 0.05);
+    for (const [y, w] of [[13.5, 30.4], [17.4, 28.4], [21.2, 24.6], [25, 20.8], [28.4, 17.4]]) E.boite(P, w, 0.4, 0.3, 0, y, 0.1);
+    /** Baie ouverte : fond noir, un peu de vitrage au loin, dessus en arc s'il y a lieu. */
+    const baie = (x, y, w, h, f = 0, z = 0.2) => { E.plaque('ombre', [[x - w / 2, y], [x + w / 2, y], ...(f ? seg(x + w / 2, x - w / 2, y + h, f) : [[x + w / 2, y + h], [x - w / 2, y + h]])], z); if (!loin) { E.boite('verre', w * 0.24, h * 0.86, 0.04, x + w * 0.16, y + h * 0.06, z + 0.02); E.boite(P, 0.05, h * 0.86, 0.05, x + w * 0.16, y + h * 0.06, z + 0.03); } };
+    for (const u of [-1, 1]) {
+      E.k.bar([u * 14.3, 17.5, 0.1], [u * 8.5, 28.7, 0.1], 0.3, MAT.pierreRose(), 4);
+      E.k.bar([u * 14.3, 14, 0.1], [u * 14.3, 17.5, 0.1], 0.3, MAT.pierreRose(), 4);
+      for (const [x, w] of [[14.55, 0.5], [13.75, 0.22]]) E.boite(P, w, 13.5, 0.4, u * x, 0, 0.1);
+      // Une seule colonne de larges baies par côté, sous linteau et arc surbaissé
+      for (let j = 0; j < 4; j++) {
+        const y = 0.3 + j * 3.35, x = u * 10.1;
+        baie(x, y, 4.1, 2.35);
+        E.plaque('ombre', [[x - 1.75, y + 2.52], [x + 1.75, y + 2.52], ...seg(x + 1.75, x - 1.75, y + 2.52, 0.42)], 0.09);
+        E.boite(P, 4.5, 0.2, 0.3, x, y + 2.35, 0.12); E.boite(P, 4.5, 0.14, 0.34, x, y - 0.14, 0.12);
+        for (const v of [-2.15, 2.15]) E.boite(P, 0.2, 2.95, 0.34, x + v, y - 0.05, 0.12);
+      }
+    }
+    // Portail de pierre : trois hautes arcades, celle du milieu plus large, puis petites ouvertures et baies
+    E.boite(P, 12.4, 13.6, 0.24, 0, 0, 0.12);
+    for (const u of [-6.1, -2.35, 2.35, 6.1]) E.boite(P, 0.75, u % 6.1 ? 8.6 : 13.6, 0.7, u, 0, 0.25);
+    baie(0, 0, 3.7, 6.9, 0.75, 0.27);
+    for (const u of [-1, 1]) {
+      const x = u * 4.2;
+      baie(x, 0, 2.7, 6.9, 0.35, 0.27); baie(x - 0.72, 7.75, 1.2, 0.85, 0, 0.27); baie(x + 0.72, 7.75, 1.2, 0.85, 0, 0.27); baie(x, 9.05, 2.7, 3.1, 0, 0.27); baie(u * 1.3, 8.7, 0.8, 1.25, 0, 0.27);
+      if (!loin) for (let i = 0; i < 4; i++) E.boite('briqueRose', 0.42, 0.62, 0.05, x - 1.05 + i * 0.7, 12.55, 0.27);
+      E.boite(P, 3, 0.22, 0.16, x, 8.72, 0.3);
+    }
+    const trait = (pts, e, z) => pts.slice(1).forEach((q, i) => E.k.bar([...pts[i], z], [...q, z], e, MAT.pierreRose(), 4));
+    trait(seg(-2, 2, 7.1, 0.85), 0.16, 0.4);
+    // Grand arc surbaissé : verrière au ras de la corniche, bandeau de brique, archivolte, deux vitrages d'écoinçon
+    E.plaque(P, [[-5, 13.9], [5, 13.9], [5, 18.4], [1.5, 18.4], [1.5, 19.4], [-1.5, 19.4], [-1.5, 18.4], [-5, 18.4]], 0.16);
+    for (const u of [-1, 1]) { E.plaque('verriere', [[u * 1.6, 16.95], [u * 4.6, 15.6], [u * 4.6, 18], [u * 1.6, 18]], 0.2); if (!loin) { for (let i = 1; i < 5; i++) E.boite('ombre', 0.06, 1.1 + i * 0.27, 0.05, u * (1.6 + i * 0.6), 16.95 - i * 0.27, 0.22); E.boite('ombre', 3, 0.06, 0.05, u * 3.1, 17.4, 0.22); } }
+    E.plaque('briqueRose', [[-4.9, 14], [4.9, 14], ...seg(4.9, -4.9, 14, 2.75, 18)], 0.22);
+    E.plaque('verriere', [[-4, 14], [4, 14], ...seg(4, -4, 14, 1.95, 18)], 0.27);
+    trait(seg(-4.9, 4.9, 14, 2.75, 16), 0.16, 0.28); trait(seg(-4, 4, 14, 1.95, 16), 0.14, 0.32);
+    if (!loin) for (let i = -6; i <= 6; i++) { const h = 1.95 * (1 - ((i * 0.6) / 4) ** 2); E.boite('ombre', 0.06, h, 0.05, i * 0.6, 14, 0.29); }
+    E.boite('verriere', 1.1, 3.9, 0.1, 0, 10.1, 0.27); if (!loin) for (let y = 10.9; y < 14; y += 0.8) E.boite('ombre', 1.1, 0.06, 0.05, 0, y, 0.33);
+    for (const u of [-0.66, 0.66]) E.boite(P, 0.2, 3.5, 0.2, u, 10.1, 0.25);
+    // Fente vitrée jusqu'au faîte
+    E.arc(P, 0, 28.7, r - 0.1, r + 0.35, 0.4, 0, 14); E.demi('verriere', 0, 28.7, r - 0.1, 0.12, 14);
+    E.boite('verriere', 1.5, 9.3, 0.1, 0, 19.5, 0.12); for (const u of [-0.88, 0.88]) E.boite(P, 0.26, 9.3, 0.25, u, 19.5, 0.12);
+    if (!loin) { for (let y = 20.3; y < 28.7; y += 0.85) E.boite('ombre', 1.5, 0.06, 0.1, 0, y, 0.14); E.boite('ombre', 0.06, 12, 0.1, 0, 19.5, 0.14); for (const u of [-2.2, -1.1, 1.1, 2.2]) E.boite('ombre', 0.06, Math.sqrt(r * r - u * u) - 0.15, 0.1, u, 28.7, 0.12); E.boite('ombre', 5.6, 0.06, 0.1, 0, 30.2, 0.12); }
+
+    // Escalier : quai (4,35 m NGF), palier (6,85), palier haut devant la façade (8,05), puis descente vers la rue (6,2)
+    const zi = 0.95, zo = 2.85, l = zo - zi, c = (zi + zo) / 2, Q = [[3.6, -0.05], [7.1, 2.45], [8.7, 2.45], [10.3, 3.65], [13.5, 3.65], [16.6, 1.8]];
+    for (const [i, monte] of [[0, 1], [2, 1], [4, 0]]) {
+      const [xa, ya] = Q[i], [xb, yb] = Q[i + 1], n = Math.round(Math.abs(yb - ya) / 0.17), g = (xb - xa) / n, h = (yb - ya) / n;
+      for (let k = 0; k < n; k++) { const y = ya + h * (monte ? k + 1 : k); E.boite('socle', g + 0.03, 0.3, l - 0.06, xa + g * (k + 0.5), y - 0.3, c); if (!loin) E.boite(P, 0.05, 0.04, l, xa + g * (monte ? k + 0.03 : k + 0.97), y - 0.035, c); }
+    }
+    E.boite('socle', 1.62, 0.3, l, 7.9, 2.15, c); E.boite('socle', 3.24, 0.3, l, 11.9, 3.35, c); E.boite('socle', 5.2, 0.3, zi, 10.9, 3.35, zi / 2);
+    for (const z of [zi, zo]) { E.plaque('briqueRose', [[3.6, -0.6], [16.6, -0.6], ...[...Q].reverse()], z); E.boite(P, 8.4, 0.2, 0.1, 12.4, 1.5, z); }
+    E.mur('briqueRose', [16.6, zi], [16.6, zo], -0.6, 1.8);
+    /** Balustrade de pierre le long d'une ligne brisée : limon, main courante, balustres serrés, dés aux changements de pente. */
+    const balustrade = (pts, z) => {
+      pts.forEach(([x, y], i) => {
+        E.boite(P, 0.34, 1.12, 0.34, x, y - 0.02, z);
+        if (!i) return;
+        const [a, b] = pts[i - 1], d = x - a, n = Math.max(1, Math.round(Math.abs(d) / 0.3));
+        E.k.bar([a, b - 0.02, z], [x, y - 0.02, z], 0.24, MAT.pierreRose(), 4); E.k.bar([a, b + 0.98, z], [x, y + 0.98, z], 0.13, MAT.pierreRose(), 4);
+        if (!loin) for (let k = 1; k < n; k++) E.boite(P, 0.13, 0.86, 0.13, a + (d * k) / n, b + ((y - b) * k) / n + 0.08, z);
+      });
+    };
+    balustrade(Q, zo); balustrade(Q.slice(0, 4), zi); balustrade(Q.slice(4), zi); balustrade([[8.35, 3.65], [10.1, 3.65]], zi - 0.36);
+  };
+
   /** Siège de la Communauté urbaine : 105 m sur 30, socle de pierre et de brique, grands toits de tuile fendus de terrasses. z vers le parvis. */
   const cud = (loin) => {
     const D = new Dessin(), L = 52.2, W = 15, haut = (x) => (Math.abs(x) <= 25 ? 30.6 : 28.4), zs = (y) => (y < 17.5 ? -0.8 : -0.8 - (y - 17.5) * 0.52);
@@ -361,7 +433,8 @@ window.Monuments3D = (() => {
       const na = loin ? 2 : Math.round(w / 4); for (let i = 0; i <= na; i++) { const E = D.sous(x0 + 0.2 + ((w - 0.4) * i) / na, 0, PI / 2); E.arc(i % na ? 'inox' : 'pierreRose', 0, T + 0.3, i % na ? 3.45 : 3.1, i % na ? 3.6 : 3.9, i % na ? 0.12 : 0.5, i % na ? 0 : -0.25, 14); }
     }
     // Pignons, avec leur fente de verre
-    for (const s of [-1, 1]) {
+    pignonPont(D.sous(-L, 0, -PI / 2), W, loin);
+    for (const s of [1]) {
       const E = D.sous(s * L, 0, (s * PI) / 2), r = 3.4, c = Array.from({ length: 13 }, (_, i) => [r * Math.cos((i * PI) / 12), 28.7 + r * Math.sin((i * PI) / 12)]);
       E.plaque('briqueRose', [[-W, 0], [W, 0], [W, 14], [14.2, 14], [14.2, 17.5], [8.5, 28.7], ...c, [-8.5, 28.7], [-14.2, 17.5], [-14.2, 14], [-W, 14]], 0.05);
       for (const [y, w] of [[13.7, 30.4], [17.4, 28.4], [21.2, 24.6], [25, 20.8], [28.4, 17.4]]) E.boite('pierreRose', w, 0.35, 0.3, 0, y, 0.1);
