@@ -39,6 +39,8 @@ import Referentiel from './pages/projets/Referentiel';
 import FormationPilotes from './pages/projets/FormationPilotes';
 import FicheEvenementUnique from './pages/FicheEvenementUnique';
 import PlanEvenement from './pages/PlanEvenement';
+import ChiffrageEvenement from './pages/ChiffrageEvenement';
+import EvenementsTest from './pages/projets/EvenementsTest';
 import CarteVille from './pages/CarteVille';
 
 export default function App() {
@@ -50,6 +52,7 @@ export default function App() {
         <Route path="/" element={<Accueil />} />
         <Route path="/evenement/:id" element={<FicheEvenementUnique />} />
         <Route path="/evenement/:id/plan" element={<PlanEvenement />} />
+        <Route path="/evenement/:id/chiffrage" element={<ChiffrageEvenement />} />
         <Route path="/carte-ville" element={<CarteVille />} />
 
         <Route element={<RequireModule module="calendrier" niveau="lecture" />}>
@@ -91,6 +94,7 @@ export default function App() {
           <Route path="/projets/liste" element={<ListeProjets />} />
           <Route path="/projets/deposer" element={<DeposerDemande />} />
           <Route path="/projets/materiel" element={<Materiel />} />
+          <Route path="/projets/tests" element={<EvenementsTest />} />
         </Route>
         <Route element={<RequireModule module="projets" niveau="validation" />}>
           <Route path="/projets/demandes" element={<DemandesRecues />} />

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, Card, Empty, message, Modal, Space, Typography } from 'antd';
 import dayjs from 'dayjs';
@@ -6,7 +6,9 @@ import { api } from '../api';
 import { useAuth } from '../context/AuthContext';
 import { lirePlan } from '../lib/planImage';
 import { aujourdhui, formatLong } from '../lib/projets';
+import { calculer, chiffrageVide, ecartsAvecPlan, reporterPlan, type Chiffrage, type Contexte, type Fourniture, type ObjetPlan } from '../lib/chiffrage';
 import type { ArticleMateriel } from '../types';
+import { SuiviImplantations } from './SuiviImplantations';
 import '@fontsource/barlow/latin-400.css';
 import '@fontsource/barlow/latin-500.css';
 import '@fontsource/barlow/latin-600.css';
@@ -22,6 +24,9 @@ interface VersionPlan {
 
 interface ReponsePlan {
   evenement: { _id: string; nom: string; dateDeDebut: string | null; dateDeFin: string | null; lieu: string };
+  /** Événement de test, hors calendrier. */
+  test?: boolean;
+  jauge?: number | null;
   point: { lat: number; lon: number } | null;
   plan: { document: unknown; revision: number; auteurNom: string; updatedAt: string } | null;
   versions: VersionPlan[];
@@ -36,7 +41,29 @@ interface Editeur {
   /** Enregistre ce qui reste ; faux si le serveur a refusé ou n'a pas répondu. */
   enregistrer(): Promise<boolean>;
   demonter(): Promise<void>;
+  /** Fournisseur donné aux prochains objets posés : « r » régie, « c » contrat, vide : automatique. */
+  origine: '' | 'r' | 'c';
+  donnerOrigine(type: string, origine: '' | 'r' | 'c'): void;
+  voir(type: string): void;
 }
+
+/** Fiche de chiffrage telle que le serveur la donne. */
+export interface ReponseChiffrage {
+  evenement: { _id: string; nom: string; dateDeDebut: string | null; dateDeFin: string | null; lieu: string };
+  test: boolean;
+  jauge: number;
+  planExiste: boolean;
+  chiffrage: { document: Chiffrage; revision: number; statut: 'brouillon' | 'valide'; auteurNom: string; updatedAt: string } | null;
+  service: Contexte['service'];
+  stocks: Contexte['stocks'];
+}
+export const contexteDe = (d: ReponseChiffrage): Contexte => ({
+  jauge: d.jauge,
+  joursCalendrier: d.evenement.dateDeDebut && d.evenement.dateDeFin ? Math.max(1, dayjs(d.evenement.dateDeFin).startOf('day').diff(dayjs(d.evenement.dateDeDebut).startOf('day'), 'day') + 1) : 1,
+  service: d.service,
+  stocks: d.stocks,
+});
+
 
 const BASE = '/plan-evenement/';
 // Éléments du plan présents au catalogue du matériel (codes de la migration 004).
@@ -102,9 +129,63 @@ const versionsPourEditeur = (versions: VersionPlan[]) =>
   versions.map((v) => ({ _id: v._id, label: v.libelle, auteur: v.auteurNom, creeLe: dayjs(v.createdAt).format('YYYY-MM-DD') }));
 
 function Plan({ donnees, mode, fermer }: { donnees: ReponsePlan; mode: Mode; fermer?: () => void }) {
-  const modifieFacades = useAuth().peut('projets', 'contribution');
+  const { peut, session } = useAuth();
+  const navigate = useNavigate();
+  const modifieFacades = peut('projets', 'contribution');
   const conteneur = useRef<HTMLDivElement>(null);
+  const editeurRef = useRef<Editeur | null>(null);
   const [erreur, setErreur] = useState(false);
+  const [objets, setObjets] = useState<ObjetPlan[] | null>(null);
+  const [fiche, setFiche] = useState<ReponseChiffrage | null>(null);
+  const [origine, setOrigine] = useState<Fourniture>('auto');
+  const [enCours, setEnCours] = useState(false);
+  const adresse = `/plans/evenement/${donnees.evenement._id}/chiffrage`;
+
+  useEffect(() => {
+    if (mode !== 'edit') return;
+    let actif = true;
+    api
+      .get<ReponseChiffrage>(adresse)
+      .then((d) => actif && setFiche(d))
+      .catch(() => null); // sans les tarifs, le plan reste utilisable : seule la fenêtre de suivi manque
+    return () => {
+      actif = false;
+    };
+  }, [adresse, mode]);
+
+  const contexte = useMemo(() => fiche && contexteDe(fiche), [fiche]);
+  const ecarts = useMemo(() => (fiche?.chiffrage && objets ? ecartsAvecPlan(fiche.chiffrage.document, objets) : null), [fiche, objets]);
+
+  /** Porte le plan dans la fiche, puis l'ouvre. Les saisies déjà faites sur la fiche sont gardées. */
+  const accepter = async () => {
+    if (!objets) return;
+    const ouvrir = () => navigate(`/evenement/${donnees.evenement._id}/chiffrage`);
+    setEnCours(true);
+    try {
+      if (!(await editeurRef.current?.enregistrer())) throw new Error('Le plan n’est pas enregistré : vérifiez la connexion, puis réessayez.');
+      const d = await api.get<ReponseChiffrage>(adresse);
+      const deja = d.chiffrage;
+      if (deja && !ecartsAvecPlan(deja.document, objets).length) return ouvrir();
+      const porter = async () => {
+        const document: Chiffrage = { ...reporterPlan(deja?.document ?? chiffrageVide(), objets), accepte: { le: new Date().toISOString(), par: session?.nom ?? '' } };
+        const r = calculer(document, contexteDe(d));
+        await api.put(adresse, { revision: deja?.revision ?? 0, document, statut: 'brouillon', coutTotal: r.total, aPayer: r.payer });
+        ouvrir();
+      };
+      if (deja?.statut !== 'valide') return await porter();
+      Modal.confirm({
+        title: 'La fiche de chiffrage est validée',
+        content: 'La mettre à jour avec le plan la repasse en brouillon. Il faudra la valider de nouveau.',
+        okText: 'Mettre à jour',
+        cancelText: 'Garder la fiche validée',
+        onOk: () => porter().catch((err: Error) => { message.error(err.message); }),
+      });
+    } catch (err) {
+      message.error(err instanceof Error ? err.message : 'Chiffrage impossible');
+    } finally {
+      setEnCours(false);
+    }
+  };
 
   useEffect(() => {
     // Un shadow root ne se crée qu'une fois par élément : chaque montage a le sien.
@@ -149,9 +230,10 @@ function Plan({ donnees, mode, fermer }: { donnees: ReponsePlan; mode: Mode; fer
         jalon: () => 'Réunion',
         point: donnees.point,
         initial: donnees.plan ? JSON.stringify(donnees.plan.document) : undefined,
-        getEvent: () => ({ titre: evenement.nom, date: evenement.dateDeDebut, lieu: evenement.lieu, jauge: projet?.jauge ?? 0, materiel }),
+        getEvent: () => ({ titre: evenement.nom, date: evenement.dateDeDebut, lieu: evenement.lieu, jauge: projet?.jauge ?? donnees.jauge ?? 0, materiel }),
         articles: () => articles.filter((a) => a.code).map((a) => ({ id: a.code, nom: a.nom, total: a.total })),
-        sansStock: projet ? '' : "Créez le projet de l'événement pour comparer le plan au matériel réservé.",
+        sansStock: projet ? '' : donnees.test ? 'Un événement de test ne réserve aucun matériel.' : "Créez le projet de l'événement pour comparer le plan au matériel réservé.",
+        suivi: mode === 'edit' ? (l: ObjetPlan[]) => !demonte && setObjets(l) : undefined,
         applyQuantities: async (quantites: Record<string, number>) => {
           try {
             const res = await api.post<{ ok: boolean; message: string }>(`/projets/${projet!._id}/materiel/depuis-plan`, { quantites });
@@ -183,7 +265,7 @@ function Plan({ donnees, mode, fermer }: { donnees: ReponsePlan; mode: Mode; fer
         fermer: quitter,
       });
       if (demonte) monte.demonter();
-      else editeur = monte;
+      else editeurRef.current = editeur = monte;
     })().catch((err) => {
       console.error(err);
       if (!demonte) setErreur(true);
@@ -205,7 +287,28 @@ function Plan({ donnees, mode, fermer }: { donnees: ReponsePlan; mode: Mode; fer
       </Empty>
     );
   }
-  return <div ref={conteneur} style={{ height: '100%' }} />;
+  return (
+    <div style={{ position: 'relative', height: '100%' }}>
+      <div ref={conteneur} style={{ height: '100%' }} />
+      {mode === 'edit' && objets && contexte && (
+        <SuiviImplantations
+          objets={objets}
+          contexte={contexte}
+          fiche={fiche?.chiffrage?.document}
+          ecarts={ecarts}
+          enCours={enCours}
+          origine={origine}
+          choisirOrigine={(f) => {
+            setOrigine(f);
+            if (editeurRef.current) editeurRef.current.origine = f === 'regie' ? 'r' : f === 'contrat' ? 'c' : '';
+          }}
+          voir={(types) => editeurRef.current?.voir(types[0])}
+          poser={(types, og) => types.forEach((t) => editeurRef.current?.donnerOrigine(t, og))}
+          accepter={accepter}
+        />
+      )}
+    </div>
+  );
 }
 
 function usePlan(evenementId: string) {
@@ -239,7 +342,14 @@ export function CartePlanEvenement({ evenementId }: { evenementId: string }) {
     <Card
       title="Plan de terrain"
       loading={!donnees && !erreur}
-      extra={plan && <Button type="primary" onClick={ouvrir}>{modifiable ? 'Ouvrir et modifier' : 'Ouvrir le plan'}</Button>}
+      extra={
+        plan && (
+          <Space>
+            <Button onClick={() => navigate(`/evenement/${evenementId}/chiffrage`)}>Chiffrage</Button>
+            <Button type="primary" onClick={ouvrir}>{modifiable ? 'Ouvrir et modifier' : 'Ouvrir le plan'}</Button>
+          </Space>
+        )
+      }
     >
       {erreur ? (
         <Typography.Text type="danger">{erreur}</Typography.Text>
