@@ -75,7 +75,7 @@ window.Facades3D = (() => {
   const enseigneDe = (b, droite) => {
     const f = b.digue.f, l = !f.n ? [] : Array.isArray(f.n[0]) ? f.n : [f.n], e = l[droite ? l.length - 1 : 0], rez = String(f.r || 'c84');
     if (f.k || (!e && !/(^|[ |])c\d/.test(rez))) return null;
-    const c = (b.cor?.coms && (b.com || [])[droite ? b.com.length - 1 : 0])?.n, bois = f.m && /^#/.test(f.m) ? f.m : '#3c4248';
+    const c = (b.cor?.coms && f.dir === undefined && (b.com || [])[droite ? b.com.length - 1 : 0])?.n, bois = f.m && /^#/.test(f.m) ? f.m : '#3c4248';
     return { n: c ?? e?.[0] ?? '', g: f.g || 'table', c: [bois, e?.[1] || bois, e?.[2] || '#ffffff'], ...(typeof f.store === 'string' ? { t: f.store } : {}), releve: 1 };
   };
   /**

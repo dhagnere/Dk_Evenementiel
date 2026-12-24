@@ -79,6 +79,34 @@
   };
 
   /**
+   * Façade de ville relevée (releves-ville.js) : les commerces connus de la carte que le relevé ne nomme pas prennent les vitrines restées
+   * sans enseigne, chacun à sa place le long du mur. Une enseigne relevée n'est jamais remplacée.
+   */
+  const nommer = (b) => {
+    const f = b.digue?.f, rez = String(f?.r || 'c84'); if (!f || f.dir === undefined || f.k || !b.com?.length || !/(^|[ |])c\d/.test(rez)) return;
+    const v = b.digue.v, u = [v[1], -v[0]], l = b.p[0], su = (p, w) => p[0] * w[0] + p[1] * w[1], av = Math.max(...l.map((p) => su(p, v))); let a0 = 1e9, a1 = -1e9;
+    for (let i = 0; i < l.length; i++) { const p = l[i], q = l[(i + 1) % l.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 0.4 || Math.abs((q[0] - p[0]) * u[0] + (q[1] - p[1]) * u[1]) / L < 0.75 || (su(p, v) + su(q, v)) / 2 < av - 4) continue; a0 = Math.min(a0, su(p, u), su(q, u)); a1 = Math.max(a1, su(p, u), su(q, u)); }
+    const large = a1 - a0; if (!(large > 1.5)) return;
+    // Vitrines du rez-de-chaussée, en pour cent de la façade
+    const T = rez.slice(rez.indexOf('|') + 1).split(' ').map((t) => /^([a-zA-Z_])(\d+)/.exec(t)).filter((m) => m && +m[2]), libre = Math.max(0, 100 - T.reduce((t, m) => t + +m[2], 0)) / (T.length + 1), baies = []; let x = libre;
+    for (const m of T) { if (m[1] === 'c') baies.push({ de: x, a: x + +m[2], l: [] }); x += +m[2] + libre; }
+    let noms = !f.n ? [] : (Array.isArray(f.n[0]) ? f.n : [f.n]).map((e) => [e[0], e[1], e[2], e[3] ?? 0, e[4] ?? 100]);
+    const cles = noms.map((e) => cleNom(e[0])).filter(Boolean);
+    for (const c of b.com) {
+      const k = cleNom(c.n); if (!k || su(c.m, v) < av - 4.5 || cles.some((o) => o.includes(k) || k.includes(o))) continue;
+      const p = ((su(c.s, u) - a0) / large) * 100, loin = (q) => Math.max(0, q.de - p, p - q.a), q = baies.sort((r, t) => loin(r) - loin(t))[0];
+      if (q && (loin(q) * large) / 100 < 4) { q.l.push([p, c]); cles.push(k); }
+    }
+    let neuf = 0;
+    for (const q of baies) {
+      if (!q.l.length || noms.some((e) => e[0] && Math.min(e[4], q.a) - Math.max(e[3], q.de) > (q.a - q.de) * 0.5)) continue;
+      noms = noms.filter((e) => e[0] || Math.min(e[4], q.a) - Math.max(e[3], q.de) <= 0);
+      q.l.sort((r, t) => r[0] - t[0]).forEach(([, c], i, t) => { const e = (q.a - q.de) / t.length; noms.push([c.n.toLocaleUpperCase('fr'), c.c?.[1] || '#3c4248', c.c?.[2] || '#f2f2ee', q.de + i * e, q.de + (i + 1) * e]); neuf++; });
+    }
+    if (neuf) b.digue = { ...b.digue, f: { ...f, n: noms.sort((r, t) => r[3] - t[3]), g: f.g || b.com[0].g } };
+  };
+
+  /**
    * Donne à chaque bâtiment ordinaire sa matière (mat), sa teinte, son genre de façade (st) et ses commerces (com), rangés sur le mur
    * qui donne sur la rue. Les bâtiments typés, les lieux connus et la digue de Malo gardent leur propre dessin.
    */
@@ -127,6 +155,7 @@
       if (c.ici && meilleur?.cout < 40 && meilleur.b.st === 'annexe') meilleur.b.st = 'commerce'; // boutique basse, pas un garage
       if (meilleur && meilleur.cout < 40) (meilleur.b.com ||= []).push({ n: c.n, g: c.g, m: meilleur.m, s: meilleur.s, ...(c.s ? { a: c.s } : {}), ...(c.l ? { l: c.l } : {}), ...(c.r ? { r: c.r } : {}), ...(c.e ? { e: c.e } : {}), ...(c.ici ? { ici: 1 } : {}), ...(c.c ? { c: c.c } : {}), ...(c.t ? { t: c.t } : {}) });
     }
+    for (const b of bats) nommer(b);
     return bats;
   };
 
@@ -134,8 +163,11 @@
   /** Clé « x_y » (centre de l'emprise, Lambert 93) → correction. Gardées par le serveur (/api/facades), lues une fois par page. */
   const corrections = new Map();
   let lues = null;
-  const lireCorrections = () => (lues ??= Promise.race([fetch('/api/facades', { credentials: 'include' }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Façades : ${r.status}`)))), new Promise((_, ko) => setTimeout(ko, 5000, new Error('Façades : pas de réponse')))])
-    .then((j) => { for (const f of j.facades) corrections.set(f.cle, f.d); }).catch((e) => { lues = null; console.warn(e); }));
+  const demander = () => fetch('/api/facades', { credentials: 'include', signal: AbortSignal.timeout(12000) }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Façades : ${r.status}`))));
+  /** Lit les corrections, avec un second essai ; faute de réponse, etat.manque le dit, pour que la page prévienne au lieu de montrer l'ancien dessin sans un mot. */
+  const etat = { manque: false };
+  const lireCorrections = () => (lues ??= demander().catch(() => demander())
+    .then((j) => { etat.manque = false; for (const f of j.facades) corrections.set(f.cle, f.d); }).catch((e) => { etat.manque = true; lues = null; console.warn(e); }));
   /** Centre d'un bâtiment en Lambert 93, dans la carte s. */
   const centre = (b, s) => [(b.x0 + b.x1) / 2 + s.x - W / 2, s.y + H / 2 - (b.y0 + b.y1) / 2];
   const cleDe = (b, s) => b.cle || centre(b, s).map(Math.round).join('_');
@@ -144,16 +176,23 @@
   /** Applique une correction d à un bâtiment, ou le rend à son dessin d'origine si d est nul. */
   const corriger = (b, d, s, cle) => {
     b.origine ||= { teinte: b.teinte, mat: b.mat, st: b.st, et: b.et, com: b.com, vu: b.vu, digue: b.digue && { ...b.digue } };
-    Object.assign(b, b.origine, b.digue ? { digue: { ...b.origine.digue } } : {});
+    Object.assign(b, b.origine, b.origine.digue ? { digue: { ...b.origine.digue } } : {});
     delete b.cor;
     if (!d) return b;
     b.cle = cle; b.cor = d;
     for (const k of ['teinte', 'mat', 'et']) if (d[k]) b[k] = d[k];
+    // Façade de ville relevée : la correction faite à la main passe devant. Un genre ou un décor choisi remplace le relevé ; sinon couleur, matière et étages s'y appliquent
+    if (b.digue?.f?.dir !== undefined) {
+      const f = b.digue.f, m = /^(?:(\w+):)?(#\w+)$/.exec(f.b) || [];
+      if (d.st || ['pied', 'raies', 'fer'].some((k) => d[k] !== undefined)) { delete b.digue; b.st = d.st || (b.h > 9 ? 'recon' : 'ville'); }
+      else b.digue = { ...b.digue, f: { ...f, ...(d.teinte || d.mat ? { b: ((d.mat ? d.mat === 'brique' : m[1] === 'brique') ? 'brique:' : '') + (d.teinte || m[2]) } : {}), ...(d.et ? { nv: Math.max(1, d.et - 1) } : {}), ...(d.coms ? { n: undefined } : {}) } };
+    }
     if (d.st && !b.g && !b.digue) b.st = d.st;
     if (b.digue && d.digue !== undefined) { b.digue.st = d.digue; delete b.digue.e; delete b.digue.f; }
     const v = {}; for (const k of ['pied', 'raies', 'fer']) if (d[k] !== undefined) v[k] = d[k];
     if (Object.keys(v).length) b.vu = { ...b.vu, ...v };
     if (d.coms) b.com = d.coms.map((c) => { const q = mur(b, c.x - s.x + W / 2, s.y + H / 2 - c.y); const v = b.origine.com?.find((o) => o.n === c.n); return q && { n: c.n, g: c.g, m: q.m, s: q.s, ...(c.a ? { a: c.a } : {}), ...(c.e ? { e: c.e } : {}), ...(v?.l ? { l: v.l } : {}), ...(v?.r ? { r: v.r } : {}), ...(!v || v.ici ? { ici: 1 } : {}), ...(v?.c ? { c: v.c } : {}), ...(v?.t ? { t: v.t } : {}) }; }).filter(Boolean);
+    if (d.coms) nommer(b);
     return b;
   };
   /** Applique toutes les corrections connues à une liste de bâtiments de la carte s. */
@@ -196,5 +235,5 @@
     for (const b of voi.navires) if (b.n && !env.noms.some((o) => o.n === b.n)) env.noms.push({ n: b.n, k: 'Navire du port-musée ou navire historique', d: '', i: 4, x: b.x, y: b.y, p: null });
     return env;
   };
-  return { vetir, jardins, matiere, corrections, lireCorrections, corriger, corrigerTous, cleDe };
+  return { etat, vetir, jardins, matiere, corrections, lireCorrections, corriger, corrigerTous, cleDe };
 })();

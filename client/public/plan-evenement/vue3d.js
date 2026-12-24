@@ -20,10 +20,16 @@ class Faces{constructor(){this.p=[];this.n=[];this.u=[];this.c=[];this.i=[]}
  mesh(mat,o=true){const g=new X.BufferGeometry,n=this.p.length/3,no=new Int8Array(n*4);for(let i=0;i<n;i++)for(let k=0;k<3;k++)no[i*4+k]=Math.round(this.n[i*3+k]*127);for(const[k,v,s]of[['position',this.p,3],['uv',this.u,2],['color',this.c,3]])g.setAttribute(k,new X.Float32BufferAttribute(v,s));g.setAttribute('normal',new X.BufferAttribute(no,4,true));g.setIndex(this.i);AP.alleger(g);const m=new X.Mesh(g,mat);m.castShadow=m.receiveShadow=o;return m}}
 
 const TEINTES=['#75594c','#6a4d43','#7d6454','#6f5147','#887261','#644840','#7a6151'];
-// Styles de façade relevés sur les photos Panoramax du 16 avril 2016 (numéro du bâtiment dans quartier.json).
+// Styles de façade relevés sur les photos Panoramax du 16 avril 2016 : centre de chaque bâtiment en Lambert 93, pour les retrouver où que la carte soit ouverte.
 // Les bâtiments absents de la liste reprennent le vocabulaire du quartier.
-const STYLE={506:'angle',508:'recon',509:'recon',510:'recon',511:'recon',514:'recon',515:'recon',516:'recon',517:'recon',519:'recon',671:'recon',675:'recon',676:'recon',668:'recon',505:'loggia',507:'loggia',512:'loggia',672:'loggia',673:'loggia',513:'balcons',620:'pignons',621:'pignons',622:'pignons',623:'pignons',624:'pignons',500:'pignons'};
-for(const i of[518,520,521,522,523,524,525,526,395,396,397,398])STYLE[i]='arcade';
+const STYLES={arcade:[[656238.8,7104746],[656228.9,7104747],[656252,7104744.8],[656219,7104748],[656214.2,7104719.5],[656219.1,7104719.2],[656224.1,7104718.5],[656229.1,7104718.2],[656234.1,7104717.6],[656239,7104717.2],[656245.3,7104716.6],[656252.6,7104715.7]],
+ pignons:[[656205,7104636.8],[656133.4,7104646],[656140,7104646.3],[656149.7,7104635.9],[656146.1,7104647],[656154.1,7104648.5]],
+ loggia:[[656193.1,7104683.2],[656194.8,7104694.7],[656196.7,7104708],[656157,7104680.7],[656158.6,7104692]],
+ angle:[[656194.2,7104671.4]],
+ recon:[[656212.4,7104669.2],[656229.1,7104668.3],[656245.8,7104667.5],[656262.8,7104669.5],[656274.6,7104672.9],[656284.4,7104672.9],[656298.9,7104674.8],[656300.6,7104689.8],[656301.3,7104703.4],[656157.7,7104711.7],[656154.7,7104673],[656159.9,7104701.7],[656161.8,7104714.8]],
+ balcons:[[656201.8,7104720.5]]};
+/** Style relevé d'un bâtiment de la carte centrée en s ; vide s'il n'en a pas, s'il a été corrigé à la main ou redessiné depuis. */
+const styleDe=(b,s)=>{if(b.cor||b.digue?.f)return'';if(b.sty===undefined){b.sty='';const X=(b.x0+b.x1)/2+s.x-320,Y=s.y+240-(b.y0+b.y1)/2;if(Math.abs(X-656200)<140&&Math.abs(Y-7104690)<90)for(const[k,l]of Object.entries(STYLES))if(l.some(q=>Math.abs(q[0]-X)<1.2&&Math.abs(q[1]-Y)<1.2)){b.sty=k;break}}return b.sty};
 const BRIQUE={angle:'#64473d',recon:'#694c42',loggia:'#64473d',balcons:'#7e6452',pignons:'#693d34',arcade:'#8d7560'};
 // Découpe d'une façade en travées [type, largeur en m]. v : mur plein, f : fenêtre, g : baie triple et balcon, l : loggia, a : arcade, p : petits carreaux, d : courant
 const DECOUPE={recon:[['v',1.3],['g',5],['v',.7],['f',2],['v',.8]],balcons:[['f',2.6],['v',.5],['g',4.4],['v',.5]],pignons:[['p',2.7]],arcade:[['a',4.1]],d:[['d',3.1]]};
@@ -40,7 +46,7 @@ void main(){vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(hz,zn,pow(y,.45))
 #include <encodings_fragment>
 }`});
 const open=async(a,x)=>{
- const jalon=n=>performance.mark('plan3d:'+n);jalon('debut');delete x.env.toit;{const l=PK.longeMur(x.env);x={...x,buissons:x.buissons.filter(t=>!l(t))}}/* la photo des toits lointains a été rendue à la fermeture : elle se refait */const{S,G,T,photo}=x,env0=x.env,L=env0.L,LW=L[2]-L[0],LD=L[3]-L[1],rel=x.relief||{d:await chargeRelief(x.base||''),x:0,y:0,l:1280,h:960},rl=rel.d,E=[rel.x,rel.y,rel.x+rel.l/2,rel.y+rel.h/2],B=[...G.b,...env0.b],RT=env0.r.length?env0.r:G.r,Z0={env:env0,RT,B};B.forEach((b,i)=>{b.id=i+(x.local?0:1e5);if(STYLE[b.id]&&!b.cor){delete b.teinte;delete b.st}});sd=11;
+ const jalon=n=>performance.mark('plan3d:'+n);jalon('debut');delete x.env.toit;{const l=PK.longeMur(x.env);x={...x,buissons:x.buissons.filter(t=>!l(t))}}/* la photo des toits lointains a été rendue à la fermeture : elle se refait */const{S,G,T,photo}=x,env0=x.env,L=env0.L,LW=L[2]-L[0],LD=L[3]-L[1],rel=x.relief||{d:await chargeRelief(x.base||''),x:0,y:0,l:1280,h:960},rl=rel.d,E=[rel.x,rel.y,rel.x+rel.l/2,rel.y+rel.h/2],B=[...G.b,...env0.b],RT=env0.r.length?env0.r:G.r,Z0={env:env0,RT,B};B.forEach((b,i)=>{b.id=i+(x.local?0:1e5);if(styleDe(b,S.site)){delete b.teinte;delete b.st}});sd=11;
  const cxm=(a[0]+a[2])/2,cym=(a[1]+a[3])/2,aw=a[2]-a[0],ad=a[3]-a[1],MG=32;
  const box=[Math.max(E[0],a[0]-MG),Math.max(E[1],a[1]-MG),Math.min(E[2],a[2]+MG),Math.min(E[3],a[3]+MG)];
  // Passages sous immeubles : axe, largeur et hauteur libre
@@ -147,7 +153,7 @@ float vitreF=smoothstep(.25,.45,metalnessFactor);${nuit}`)};return q};
  const col=h=>{const c=lin(h);return[c.r,c.g,c.b]};
  const CR=col('#d9d2c2'),BL=col('#e6e4de'),GR=col('#b9b6ae'),SO=col('#5c5a56'),HUI=col('#4a4d50');
  // Façades. souffle rend la main au navigateur pendant la construction d'un quartier voisin ; cede fait de même pour la zone ouverte, sans la traiter en voisine
- const teinteMur=b=>b.teinte?col(b.teinte):b.g&&b.g!=='eglise'&&!/Tour/.test(b.n||'')&&ED.murDe(b)||col(/Eglise/.test(b.n||'')?'#a48a69':/Tour/.test(b.n||'')?'#a5885f':BRIQUE[STYLE[b.id]]||TEINTES[(b.id*7+(b.x0|0))%TEINTES.length]);
+ const teinteMur=b=>styleDe(b,S.site)?col(BRIQUE[b.sty]):b.teinte?col(b.teinte):b.g&&b.g!=='eglise'&&!/Tour/.test(b.n||'')&&ED.murDe(b)||col(/Eglise/.test(b.n||'')?'#a48a69':/Tour/.test(b.n||'')?'#a5885f':TEINTES[(b.id*7+(b.x0|0))%TEINTES.length]);
  // Toits proches : pans tirés du LiDAR, tuile ou ardoise selon la photo aérienne
  const toiture=(l,env)=>!(l=l.filter(b=>b.g!=='tribune'&&!b.mon)).length?new X.Group:TO.construire(l,{P,env,texture,mur:MT.mur,vitre:MT.vit,verriere,rideau,brique:teinteMur});
  const habiller=async(near,{hAt,enB,PAS,RT},souffle,cede)=>{const GP=new X.Group,grl=new Faces,mur=new Faces,crep=new Faces,pie=new Faces,vit=new Faces,lit=new Faces,cad=new Faces,vitr=new Faces,bar=new Faces,rid=new Faces,det=new Kit;
@@ -156,8 +162,8 @@ float vitreF=smoothstep(.25,.45,metalnessFactor);${nuit}`)};return q};
  const relevee=(b,{d,no,L,creux,a})=>{const f=b.digue.f,z=(s,o)=>{const x=a[0]+d[0]*s-no[0]*o,y=a[1]+d[1]*s-no[1]*o;return OU.dans(x,y,b.p[0])?TO.hauteur(b.toit,x,y):null},med=l=>l.sort((u,v)=>u-v)[l.length>>1],U=[.1,.2,.3,.4,.5,.6,.7,.8,.9];let h=med(U.map(u=>{for(let o=.25;o<4;o+=.3){const v=z(L*u,o);if(v!==null)return v}return b.h})),rec=null;
   if(!f.k&&h<(f.rec?5.8:5)){const de=[],hs=[];for(const u of U){for(let o=.6;o<22;o+=.2){const v=z(L*u,o);if(v!==null&&v>h+2.6){de.push(o);hs.push(z(L*u,o+.8)??v);break}}}if(de.length>4&&f.e)rec=[med(de)-.1,med(hs)]}
   if(!f.k&&f.e&&!rec&&h<5&&b.h>6)h=b.h;
-  Digue3D.dessiner(f,{F:{mur,crep,cad,lit,vit,grl,vitr},L,h,creux,rec,noms:b.cor?.coms?(b.com||[]).map(c=>c.n):null,pt:(x,y,o)=>P(a[0]+d[0]*(x+L/2)+no[0]*o,a[1]+d[1]*(x+L/2)+no[1]*o,y),pose:(x,o,g)=>{const k=new Kit;g(k);k.g.position.set(...P(a[0]+d[0]*(x+L/2)+no[0]*o,a[1]+d[1]*(x+L/2)+no[1]*o,0));k.g.rotation.y=Math.atan2(no[0],no[1]);det.g.add(k.g)}})};
- const facade=b=>{const bi=b.id,sty=b.cor?undefined:STYLE[bi],eg=/Eglise/.test(b.n||''),tour=/Tour/.test(b.n||''),st0=sty||(b.h>10.5?'recon':'d'),F=b.mat&&!/brique/.test(b.mat)&&!sty?crep:mur,ux=1/1.76,t=teinteMur(b);
+  Digue3D.dessiner(f,{F:{mur,crep,cad,lit,vit,grl,vitr},L,h,creux,rec,noms:b.cor?.coms&&f.dir===undefined?(b.com||[]).map(c=>c.n):null,pt:(x,y,o)=>P(a[0]+d[0]*(x+L/2)+no[0]*o,a[1]+d[1]*(x+L/2)+no[1]*o,y),pose:(x,o,g)=>{const k=new Kit;g(k);k.g.position.set(...P(a[0]+d[0]*(x+L/2)+no[0]*o,a[1]+d[1]*(x+L/2)+no[1]*o,0));k.g.rotation.y=Math.atan2(no[0],no[1]);det.g.add(k.g)}})};
+ const facade=b=>{const bi=b.id,sty=styleDe(b,S.site)||undefined,eg=/Eglise/.test(b.n||''),tour=/Tour/.test(b.n||''),st0=sty||(b.h>10.5?'recon':'d'),F=b.mat&&!/brique/.test(b.mat)&&!sty?crep:mur,ux=1/1.76,t=teinteMur(b);
   b.p.forEach((ring,ri)=>{let ar=0;ring.forEach((p,i)=>{const q=ring[(i+1)%ring.length];ar+=p[0]*q[1]-q[0]*p[1]});const pts=(ar>0)===(ri===0)?[...ring].reverse():ring;const FD=ri===0&&b.digue?.f?Digue3D.front(b,pts):null;if(FD)relevee(b,FD);
    for(let i=0;i<pts.length;i++){const p=pts[i],q=pts[(i+1)%pts.length],L=Math.hypot(q[0]-p[0],q[1]-p[1]);if(L<.05)continue;const d=[(q[0]-p[0])/L,(q[1]-p[1])/L],no=[-d[1],d[0]],mx=(p[0]+q[0])/2,my=(p[1]+q[1])/2;
     const at=(s,y,o=0)=>P(p[0]+d[0]*s+no[0]*o,p[1]+d[1]*s+no[1]*o,y),hh=s=>TO.hauteur(b.toit,p[0]+d[0]*s-no[0]*.12,p[1]+d[1]*s-no[1]*.12),vend=L>.44&&ri===0?FC.commercesDe(b,p,d,L,mx,my):[],rue=(L>1.8&&surRue(mx+no[0]*2,my+no[1]*2))||vend.some(q=>q.suite||q.ici);
