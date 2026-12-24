@@ -273,6 +273,7 @@ window.CataloguePlan = (() => {
 
     // Tracés et zones
     zone: { c: 'tra', n: 'Zone public (jauge)', k: 'z' },
+    public: objet('tra', 'Public clairsemé', [8, 6, 1.8], { sol: 1, hors: 1, m: 'foule visiteurs personnes gens spectateurs groupe' }),
     cortege: { c: 'tra', n: 'Cortège ou parcours', k: 'l', w: 5 },
     mes: { c: 'tra', n: 'Mesure', k: 'l', w: 0 },
     pas: { c: 'tra', n: 'Passage sous immeuble', k: 'l', w: 4 },
@@ -303,5 +304,21 @@ window.CataloguePlan = (() => {
       default: return '';
     }
   };
-  return { FAMILLES, types, note };
+  /**
+   * Place des personnes d'un « Public clairsemé » : [x, y, orientation], en mètres depuis le centre. Le plan et la 3D lisent la même liste.
+   * Près d'une personne sur deux rejoint quelqu'un ; les autres se tiennent à l'écart.
+   */
+  const semis = (i, max = 900) => {
+    let g = (1 + (i.id || 1) * 48271) % 2147483647;
+    const h = () => (g = (g * 16807) % 2147483647) / 2147483647, n = Math.min(max, Math.round(i.w * i.d * (i.dens || 0.3))), l = [], W = Math.max(0.1, i.w - 0.6), H = Math.max(0.1, i.d - 0.6), loin = (x, y) => l.reduce((m, p) => Math.min(m, Math.hypot(p[0] - x, p[1] - y)), 1e9);
+    while (l.length < n) {
+      const p = l.length > 1 && h() < 0.45 ? l[Math.floor(h() * l.length)] : null;
+      if (p) { const a = h() * 6.283, x = p[0] + Math.cos(a) * 0.75, y = p[1] + Math.sin(a) * 0.75; if (Math.abs(x) < W / 2 && Math.abs(y) < H / 2 && loin(x, y) > 0.6) { l.push([x, y, Math.atan2(p[0] - x, p[1] - y) + (h() - 0.5)]); continue; } }
+      let m = null, d = -1;
+      for (let k = 0; k < 6; k++) { const x = (h() - 0.5) * W, y = (h() - 0.5) * H, e = loin(x, y); if (e > d) { d = e; m = [x, y]; } }
+      l.push([...m, h() * 6.283]);
+    }
+    return l;
+  };
+  return { FAMILLES, types, note, semis };
 })();

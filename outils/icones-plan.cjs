@@ -40,7 +40,7 @@ const D = path.join(__dirname, '../client/public/plan-evenement/');
       const t = T[k], sc = new X.Scene(), soleil = new X.DirectionalLight('#fff3df', 1.7);
       sc.environment = env; soleil.position.set(-6, 11, 9); sc.add(soleil);
       let o = new X.Group();
-      if (t.o) o.add(O.modele({ id: 3, t: k, w: t.o[0], d: t.o[1], h: t.o[2], n: '' }));
+      if (t.o) o.add(O.modele({ id: 3, t: k, w: t.o[0], d: t.o[1], h: t.o[2], n: '', ...(k === 'public' ? { w: 3.4, d: 2.6, dens: 0.9 } : {}) })); // public : quelques personnes rapprochées, lisibles en petit
       else if (t.k === 'z') { o.add(O.trace({ t: k, p: [[-4, -3], [4, -3], [4, 3], [-4, 3]] }, true)); if (k === 'bande') { const f = new O.Kit(); for (let i = 0; i < 12; i++) O.gens(f, ((i % 4) - 1.5) * 1.6, (Math.floor(i / 4) - 1) * 1.6, -1.1, { plume: i % 2 ? '#c4161c' : undefined }); o.add(f.g); } }
       else if (t.u) for (const a of t.u < 1.5 ? [-1, 0, 1] : t.u < 3 ? [-0.5, 0.5] : [0]) { const q = O.barriere(k, t.u, { t: k, w: t.w, h: t.h, id: 3, n: '' }, Math.round(a + 1)); q.position.x = a * t.u; o.add(q); }
       else o.add(O.trace({ t: k, w: t.w, p: [[-3, 0], [3, 0]] }, false));

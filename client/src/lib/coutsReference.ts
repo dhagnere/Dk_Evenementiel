@@ -441,4 +441,4 @@ export const PLAN: Record<string, ['m' | 'c' | 'r', string, 'n' | 'p' | 'l' | 's
   ligneeau: ["m", "bouee-et-ligne-de-balisage", "p", 1],
 };
 /** Repères, tracés et véhicules de passage : sur le plan, mais sans coût pour l'organisateur. */
-export const SANS_COUT = new Set(["voie", "sortie", "hydrant", "echelle", "helico", "borne", "placepmr", "guidage", "parking", "sens", "livraison", "bande", "zone", "cortege", "mes", "pas", "voiture", "food", "triporteur", "canot", "vedette", "voilier", "voilierf", "gvoilier", "gvoilierf", "chalutier", "remorqueur", "peniche", "cargo", "militaire", "ferry", "paquebot", "kilometre"]);
+export const SANS_COUT = new Set(["voie", "public", "sortie", "hydrant", "echelle", "helico", "borne", "placepmr", "guidage", "parking", "sens", "livraison", "bande", "zone", "cortege", "mes", "pas", "voiture", "food", "triporteur", "canot", "vedette", "voilier", "voilierf", "gvoilier", "gvoilierf", "chalutier", "remorqueur", "peniche", "cargo", "militaire", "ferry", "paquebot", "kilometre"]);
