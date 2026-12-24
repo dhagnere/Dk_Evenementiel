@@ -37,10 +37,12 @@ window.Facades3D = (() => {
    * q : { n nom, g genre, c couleurs relevées [boiserie, enseigne, lettres], t toile du store } ; sans genre, un local commercial dont on ne sait pas l'occupant.
    */
   const devanture = (c, s0, s1, rez, q, n, { r0 = 0, marge = 0.12, t } = {}) => {
-    const { Q, V, F, at } = c, [bois, fond, encre] = palette(q, n), B = rgb(bois), w0 = s0 + marge, w1 = s1 - marge, w = w1 - w0, o = r0 || 0.03, b0 = 0.42, b1 = Math.min(2.6, rez - 0.75);
+    const { Q, V, F, at } = c, nc = q.k ?? n, [bois, fond, encre] = palette(q, nc), B = rgb(bois), a0 = q.e0 !== undefined, a1 = q.e1 !== undefined, w0 = s0 + (a0 ? 0.04 : marge), w1 = s1 - (a1 ? 0.04 : marge), w = w1 - w0, o = r0 || 0.03, b0 = 0.42, b1 = Math.min(2.6, rez - 0.75);
+    /** Bords d'un élément en saillie de v : à un angle de rue, il va jusqu'à la rencontre de celui de l'autre pan. */
+    const g = (v) => (a0 ? s0 - v * q.e0 : w0), d = (v) => (a1 ? s1 + v * q.e1 : w1);
     if (!r0) Q(s0, s1, 0, rez, 0, F.pied, t);
-    V(w0, w1, 0, rez - 0.05, o - 0.02, o, B);
-    const porte = w > 2.6 ? (hasard(n, 5) < 0.5 ? w0 + 0.12 : w1 - 1.12) : null, pans = porte === null ? [[w0 + 0.1, w1 - 0.1]] : [[w0 + 0.12, porte - 0.08], [porte + 1.08, w1 - 0.12]].filter(([a, b]) => b - a > 0.4);
+    V(g(o), d(o), 0, rez - 0.05, o - 0.02, o, B);
+    const porte = q.porte === 0 && q.g !== 'vide' ? null : q.porte === 1 ? (w > 1.4 ? (w0 + w1) / 2 - 0.5 : null) : w > 2.6 ? (hasard(n, 5) < 0.5 ? w0 + 0.12 : w1 - 1.12) : null, pans = porte === null ? (w > 0.4 ? [[w0 + 0.1, w1 - 0.1]] : []) : [[w0 + 0.12, porte - 0.08], [porte + 1.08, w1 - 0.12]].filter(([a, b]) => b - a > 0.4);
     const vg = (MOTIF[q.g] ?? 3) / 4;
     for (const [a, b] of pans) {
       if (q.g === 'vide') { Q(a, b, b0, b1, o + 0.02, F.cad, rgb('#c9c7c0')); continue; }
@@ -51,21 +53,93 @@ window.Facades3D = (() => {
     if (porte !== null) { Q(porte + 0.06, porte + 0.94, 0.12, b1, o + 0.03, F.vit, [1, 1, 1]); V(porte, porte + 0.06, 0, b1, o, o + 0.06, B); V(porte + 0.94, porte + 1, 0, b1, o, o + 0.06, B); V(porte + 0.06, porte + 0.94, 0, 0.14, o, o + 0.05, B); }
     // Bandeau et enseigne
     const y0 = b1 + 0.08, y1 = rez - 0.1;
-    if (y1 - y0 > 0.25) V(w0, w1, y0, y1, o, o + 0.13, rgb(fond));
-    if (q.n && encre && y1 - y0 > 0.25) {
+    if (y1 - y0 > 0.25) V(g(o + 0.13), d(o + 0.13), y0, y1, o, o + 0.13, rgb(fond));
+    if (q.n && encre && y1 - y0 > 0.25 && (!q.suite || w > 2.2)) {
       const h = Math.min(0.62, y1 - y0 - 0.06), lw = Math.min(w - 0.2, Math.max(1.4, q.n.length * h * 0.46)), px = Math.max(96, Math.min(512, Math.round((lw / h) * 64)));
       c.pose((w0 + w1) / 2, (k) => k.plane(lw, h, O.sign(q.n.toUpperCase(), fond, encre, px, 64), 0, (y0 + y1) / 2, o + 0.14));
     }
-    if (q.g === 'pharmacie') c.pose(w1 - 0.1, (k) => { const v = O.m('#1f9a55', { emi: '#25c56b', emissiveIntensity: 1.1 }); k.box(0.06, 0.8, 0.26, v, 0, rez + 0.2, 0.62); k.box(0.06, 0.26, 0.8, v, 0, rez + 0.2, 0.62); });
-    else if (!r0 && w > 2 && (q.c ? q.t : /bouche|table|mode|fleurs/.test(q.g || '') && hasard(n, 7) < 0.34)) {
-      const T = rgb(q.t || [fond, '#7d1a1e', '#33564a', '#c9c2b2'][Math.floor(hasard(n, 8) * 4)]);
-      F.cad.q(at(w0, 2.35, 1.2), at(w1, 2.35, 1.2), at(w1, y0 + 0.06, 0.12), at(w0, y0 + 0.06, 0.12), T); V(w0, w1, 2.16, 2.36, 1.17, 1.2, T);
+    if (q.g === 'pharmacie') { if (!q.suite) c.pose(w1 - 0.1, (k) => { const v = O.m('#1f9a55', { emi: '#25c56b', emissiveIntensity: 1.1 }); k.box(0.06, 0.8, 0.26, v, 0, rez + 0.2, 0.62); k.box(0.06, 0.26, 0.8, v, 0, rez + 0.2, 0.62); }); }
+    else if (!r0 && (w > 2 || a0 || a1) && (q.c ? q.t : /bouche|table|mode|fleurs/.test(q.g || '') && hasard(nc, 7) < 0.34)) {
+      const T = rgb(q.t || [fond, '#7d1a1e', '#33564a', '#c9c2b2'][Math.floor(hasard(nc, 8) * 4)]);
+      F.cad.q(at(g(1.2), 2.35, 1.2), at(d(1.2), 2.35, 1.2), at(d(0.12), y0 + 0.06, 0.12), at(g(0.12), y0 + 0.06, 0.12), T); V(g(1.2), d(1.2), 2.16, 2.36, 1.17, 1.2, T);
     }
   };
-  /** Commerces du mur dont le milieu est (mx, my), avec la portion de façade de chacun. */
+
+  // ————— Commerces d'angle —————
+  const COIN = 7, SUITE = Symbol('pans');
+  /** Largeur d'un commerce sur son mur, puis longueur qu'il peut prendre au-delà d'un angle. */
+  const largeur = (q) => q.l || (q.a > 400 ? 60 : q.a ? 16 : 8), retour = (q) => q.r || (q.a > 400 ? 40 : q.a ? 12 : COIN);
+  /** Même graine pour tous les pans d'un commerce : boiserie, bandeau et store y gardent leurs couleurs. */
+  const graine = (q) => { let h = 7; for (const c of `${q.n}${q.g}`) h = (h * 31 + c.charCodeAt(0)) % 99991; return h; };
+  /** Enseigne d'une maison relevée au rez-de-chaussée commerçant (releves-digue.js, releves-ville.js), côté gauche ou droit de sa façade. */
+  const enseigneDe = (b, droite) => {
+    const f = b.digue.f, l = !f.n ? [] : Array.isArray(f.n[0]) ? f.n : [f.n], e = l[droite ? l.length - 1 : 0], rez = String(f.r || 'c84');
+    if (f.k || (!e && !/(^|[ |])c\d/.test(rez))) return null;
+    const c = (b.cor?.coms && (b.com || [])[droite ? b.com.length - 1 : 0])?.n, bois = f.m && /^#/.test(f.m) ? f.m : '#3c4248';
+    return { n: c ?? e?.[0] ?? '', g: 'table', c: [bois, e?.[1] || bois, e?.[2] || '#ffffff'], releve: 1 };
+  };
+  /**
+   * Murs d'un bâtiment, l'extérieur à gauche du sens de marche, avec la portion que chaque commerce y occupe. Un commerce qui touche
+   * le bout de son mur continue sur le suivant : tout droit quand le mur n'est que coupé en deux, en tournant quand l'angle donne sur
+   * une autre rue (b.libre). Un pan coupé reçoit la porte.
+   */
+  const pans = (b) => {
+    const cle = b.com || 0, v = b[SUITE]; if (v && v.cle === cle && v.libre === b.libre) return v.murs;
+    const R = b.p[0]; let ar = 0; R.forEach((p, i) => { const q = R[(i + 1) % R.length]; ar += p[0] * q[1] - q[0] * p[1]; });
+    const pts = ar > 0 ? [...R].reverse() : R, murs = [];
+    pts.forEach((p, i) => { const q = pts[(i + 1) % pts.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 0.05) return; const d = [(q[0] - p[0]) / L, (q[1] - p[1]) / L], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; murs.push({ p, q, L, d, no: [-d[1], d[0]], m, libre: (b.libre || []).some((e) => Math.hypot(e[0] - m[0], e[1] - m[1]) < 0.15), c: [] }); });
+    for (const w of murs) {
+      const l = (b.com || []).filter((q) => Math.hypot(q.m[0] - w.m[0], q.m[1] - w.m[1]) < 0.15).map((q) => ({ ...q, s: (q.s[0] - w.p[0]) * w.d[0] + (q.s[1] - w.p[1]) * w.d[1] })).sort((a, z) => a.s - z.s);
+      w.c = l.map((q, i) => { const max = largeur(q), a = i ? (l[i - 1].s + q.s) / 2 : 0, z = i < l.length - 1 ? (l[i + 1].s + q.s) / 2 : w.L, s0 = Math.max(a, q.s - max / 2, 0), s1 = Math.min(z, Math.max(q.s, s0) + max / 2, w.L); return { ...q, s0: Math.max(a, Math.min(s0, s1 - Math.min(max, z - a))), s1 }; }).filter((q) => q.s1 - q.s0 > 1.1);
+    }
+    const n = murs.length;
+    /** Prolonge q au bout sens (1 : fin, -1 : début) du mur i. */
+    const suivre = (i, q, sens, jeu) => {
+      const w = murs[i], trou = sens > 0 ? w.L - q.s1 : q.s0; if (trou > jeu || q.e === 'seul') return;
+      let droit = q.releve ? 0 : Math.max(0, largeur(q) - (q.s1 - q.s0) - trou), coin = q.e === 'tous' ? 1e3 : retour(q), tour = 0, passe = 0, vu = w, bout = q; const faits = [];
+      for (let k = 1; k < Math.min(n, 14); k++) {
+        const j = (((i + sens * k) % n) + n) % n, o = murs[j], a = vu.d, z = o.d, an = -sens * Math.atan2(z[0] * vu.no[0] + z[1] * vu.no[1], a[0] * z[0] + a[1] * z[1]);
+        if (o === w) break;
+        tour += an; passe += an;
+        if (o.L < 0.45) { vu = o; if (Math.abs(tour) > 2.2) break; continue; } // ressaut de maçonnerie, ou angle cassé en deux
+        if (tour < -0.45 || tour > 2.25 || !o.libre) break;
+        const tourne = Math.abs(tour) > 0.35, suiv = murs[(((j + sens) % n) + n) % n], apres = -sens * Math.atan2(suiv.d[0] * o.no[0] + suiv.d[1] * o.no[1], o.d[0] * suiv.d[0] + o.d[1] * suiv.d[1]), coupe = tourne && o.L <= 4.6 && apres > 0.35;
+        const voisin = sens > 0 ? o.c[0] : o.c[o.c.length - 1], place = voisin ? (sens > 0 ? voisin.s0 : o.L - voisin.s1) : o.L;
+        if (place < (voisin ? 1.6 : 0.45)) break;
+        let l = Math.min(place, coupe ? o.L : tourne ? coin : droit); if (place - l < 1.4) l = l > 0.8 || o.L < 1.8 ? place : l;
+        if (l < Math.min(1.1, o.L * 0.9)) break;
+        const e = Math.max(-0.4, Math.min(1.2, Math.tan(passe / 2))), r = { n: q.n, g: q.g, ...(q.c ? { c: q.c } : {}), ...(q.t ? { t: q.t } : {}), k: q.k, suite: 1, porte: coupe && o.L > 1.7 ? 1 : 0, s0: sens > 0 ? 0 : o.L - l, s1: sens > 0 ? l : o.L };
+        r.s = (r.s0 + r.s1) / 2; bout[sens > 0 ? 'e1' : 'e0'] = e; r[sens > 0 ? 'e0' : 'e1'] = e; faits.push([o, r]);
+        if (coupe && o.L > 1.7) q.porte = 0;
+        if (!coupe) { if (tourne) coin -= l; else droit -= l; }
+        if (l < o.L - 0.05) break;
+        passe = 0; vu = o; bout = r;
+      }
+      if (!faits.length) return;
+      if (sens > 0) q.s1 = w.L; else q.s0 = 0;
+      for (const [o, r] of faits) sens > 0 ? o.c.unshift(r) : o.c.push(r);
+    };
+    const premiers = murs.map((w) => w.c.slice());
+    premiers.forEach((l, i) => { if (!l.length || !(murs[i].libre || l.some((q) => q.ici))) return; const jeu = l.length === 1 ? 4.2 : 3; for (const q of new Set([l[0], l[l.length - 1]])) q.k = graine(q); suivre(i, l[l.length - 1], 1, jeu); suivre(i, l[0], -1, jeu); });
+    // Maison relevée : sa façade a déjà sa vitrine, seuls ses côtés sur rue restent à faire
+    const FD = b.digue?.f && window.Digue3D?.front(b, pts);
+    if (FD) for (const sens of [1, -1]) { const e = enseigneDe(b, sens > 0); if (!e) continue; const i = murs.findIndex((w, i) => FD.est(w.p) && !FD.est(murs[(i + sens + n) % n].p)); if (i < 0) continue; const w = murs[i], q = { ...e, k: graine(e), s: w.L / 2, s0: 0, s1: w.L }; suivre(i, q, sens, 0.1); }
+    for (const w of murs) w.c = w.c.filter((q) => q.suite || q.s1 - q.s0 > 1.1);
+    Object.defineProperty(b, SUITE, { value: { cle, libre: b.libre, murs }, configurable: true, enumerable: false });
+    return murs;
+  };
+  /** Commerces du mur dont le milieu est (mx, my), avec la portion de façade de chacun ; p, d, L : le mur tel que l'appelant le parcourt. */
   const commercesDe = (b, p, d, L, mx, my) => {
-    const l = (b.com || []).filter((q) => Math.hypot(q.m[0] - mx, q.m[1] - my) < 0.15).map((q) => ({ ...q, s: (q.s[0] - p[0]) * d[0] + (q.s[1] - p[1]) * d[1] })).sort((a, z) => a.s - z.s);
-    return l.map((q, i) => { const max = q.a > 400 ? 60 : q.a ? 16 : 8, a = i ? (l[i - 1].s + q.s) / 2 : 0, z = i < l.length - 1 ? (l[i + 1].s + q.s) / 2 : L, s0 = Math.max(a, q.s - max / 2, 0), s1 = Math.min(z, Math.max(q.s, s0) + max / 2, L); return { ...q, s0: Math.max(a, Math.min(s0, s1 - Math.min(max, z - a))), s1 }; }).filter((q) => q.s1 - q.s0 > 1.1);
+    if (!b.com?.length && !b.digue?.f) return [];
+    const w = pans(b).find((e) => Math.hypot(e.m[0] - mx, e.m[1] - my) < 0.15); if (!w) return [];
+    if (w.d[0] * d[0] + w.d[1] * d[1] > 0) return w.c;
+    return w.c.map((q) => ({ ...q, s: L - q.s, s0: L - q.s1, s1: L - q.s0, e0: q.e1, e1: q.e0 })).reverse();
+  };
+  /** Rang dans b.com du commerce qui occupe le point x, y d'une façade, retours d'angle compris ; -1 si aucun. */
+  const commerceAu = (b, x, y) => {
+    let m = 1.5, r = null;
+    for (const w of b.com?.length ? pans(b) : []) { const s = (x - w.p[0]) * w.d[0] + (y - w.p[1]) * w.d[1], o = Math.abs((x - w.p[0]) * w.no[0] + (y - w.p[1]) * w.no[1]); if (o > m) continue; const q = w.c.find((e) => s > e.s0 - 0.3 && s < e.s1 + 0.3); if (q) { m = o; r = q; } }
+    return r ? b.com.findIndex((c) => c.n === r.n && c.g === r.g) : -1;
   };
 
   // ————— Façades —————
@@ -78,6 +152,8 @@ window.Facades3D = (() => {
     const comble = (y0, k = T, Fa = M) => { for (let i = 1; i < pr.length; i++) { const [a, u] = pr[i - 1], [z, v] = pr[i]; if (Math.max(u, v) > y0) Fa.q(at(a, y0), at(z, y0), at(z, Math.max(y0, v)), at(a, Math.max(y0, u)), k, [[a * ux, y0 * ux], [z * ux, y0 * ux], [z * ux, Math.max(y0, v) * ux], [a * ux, Math.max(y0, u) * ux]]); } };
     const egout = (k, o = 0.22, e = 0.18) => { for (let i = 1; i < pr.length; i++) { const [a, u] = pr[i - 1], [z, v] = pr[i]; if (Math.abs(v - u) > (z - a) * 4) continue; F.cad.q(at(a, u - e, o), at(z, v - e, o), at(z, v + 0.05, o), at(a, u + 0.05, o), k); F.cad.q(at(a, u + 0.05, o), at(z, v + 0.05, o), at(z, v + 0.05, -0.15), at(a, u + 0.05, -0.15), k); F.cad.q(at(a, u - e, 0), at(z, v - e, 0), at(z, v - e, o), at(a, u - e, o), k); } };
     const cache = [0.12, 0.31, 0.5, 0.69, 0.88].map((f) => vois(L * f)), mitoyen = cache.filter(Boolean).length;
+    // Facette d'un angle arrondi : la vitrine y passe, l'étage reste plein
+    if (L < 1.8 && com.length && hm > 2.9 && mitoyen < 3) { const rez = Math.min(3.5, hm > 5 ? (hm - 0.35) * 0.62 : hm - 0.35); for (const q of com) devanture(c, q.s0, q.s1, rez, q, n, { t: T }); comble(rez); if (hm > 4) egout(SO, 0.1); return true; }
     if (L < 1.7 || hm < 2.3 || mitoyen > 2) { comble(0); if (hm > 4 && !mitoyen) egout(SO, 0.1); return true; }
 
     /** Étage de y0 à y1, percé d'ouvertures [x0, x1, b0, b1] rangées de gauche à droite ; le reste est plein. */
@@ -216,5 +292,5 @@ window.Facades3D = (() => {
     comble(rez + (et - 1) * hf, et > 3 ? A : T, et > 3 ? F.crep : M); egout(SO, 0.08, 0.3);
     return true;
   };
-  return { facade, devanture, palette, commercesDe, crepi, rgb };
+  return { facade, devanture, palette, commercesDe, commerceAu, pans, crepi, rgb };
 })();

@@ -30,11 +30,11 @@
    */
   const releves = (com, s) => {
     const l = [...com], X0 = s.x - W / 2, Y1 = s.y + H / 2;
-    for (const [X, Y, n, g, c, t] of (typeof window === 'undefined' ? self : window).COMMERCES_RELEVES || []) {
+    for (const [X, Y, n, g, c, t, o] of (typeof window === 'undefined' ? self : window).COMMERCES_RELEVES || []) {
       const x = X - X0, y = Y1 - Y; if (x < -900 || x > W + 900 || y < -900 || y > H + 900) continue;
       const k = cleNom(n), i = l.findIndex((o) => cleNom(o.n) === k && Math.hypot(o.x - x, o.y - y) < 40);
-      if (i >= 0) { l[i] = { ...l[i], c, ...(t ? { t } : {}) }; continue; }
-      const j = l.findIndex((o) => !o.c && Math.hypot(o.x - x, o.y - y) < 4), e = { x, y, n, g, c, ...(t ? { t } : {}) };
+      if (i >= 0) { l[i] = { ...l[i], c, ...(t ? { t } : {}), ...(o ? { x, y, ...o } : {}) }; continue; }
+      const j = l.findIndex((o) => !o.c && Math.hypot(o.x - x, o.y - y) < 4), e = { x, y, n, g, c, ...(t ? { t } : {}), ...o };
       if (j >= 0) l[j] = e; else l.push(e);
     }
     for (const [X, Y, r, noms] of (typeof window === 'undefined' ? self : window).COMMERCES_RUES || []) {
@@ -47,6 +47,35 @@
       }
     }
     return l;
+  };
+
+  /**
+   * Note les murs de chaque bâtiment qui donnent vraiment sur une rue (b.libre, milieux des murs) : de leur milieu, droit devant, on
+   * atteint une voie avant tout autre bâtiment. Un commerce d'angle ne tourne que sur ceux-là, jamais dans une cour (facades3d.js).
+   */
+  const ouvrir = (bats, env) => {
+    const C = 24, PORTEE = 26, voies = new Map(), murs = new Map(), poser = (m, x0, y0, x1, y1, o) => { for (let x = Math.floor(x0 / C); x <= Math.floor(x1 / C); x++) for (let y = Math.floor(y0 / C); y <= Math.floor(y1 / C); y++) { const k = x * 100003 + y; m.has(k) ? m.get(k).push(o) : m.set(k, [o]); } };
+    const cle = (x, y) => Math.floor(x / C) * 100003 + Math.floor(y / C);
+    for (const r of env.r || []) if (r.n || /^(Route|Rond|Bretelle)/.test(r.t || '')) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i]; poser(voies, Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1]), [a, b]); }
+    for (const b of bats) poser(murs, b.x0, b.y0, b.x1, b.y1, b);
+    const pris = (x, y, b) => (murs.get(cle(x, y)) || []).some((o) => o !== b && x > o.x0 && x < o.x1 && y > o.y0 && y < o.y1 && dans(x, y, o.p[0]));
+    /** Distance de la première voie que croise la demi-droite partie de x, y vers u. */
+    const voie = (x, y, u) => {
+      const vus = new Set(); let m = 1e9;
+      for (let t = 0; t <= PORTEE; t += C / 4) for (const e of voies.get(cle(x + u[0] * t, y + u[1] * t)) || []) { if (vus.has(e)) continue; vus.add(e); const [a, b] = e, vx = b[0] - a[0], vy = b[1] - a[1], D = u[0] * vy - u[1] * vx; if (Math.abs(D) < 1e-6) continue; const wx = a[0] - x, wy = a[1] - y, d = (wx * vy - wy * vx) / D, k = (wx * u[1] - wy * u[0]) / D; if (d >= 0 && k >= -0.02 && k <= 1.02) m = Math.min(m, d); }
+      return m;
+    };
+    for (const b of bats) {
+      if (b.mon || b.h < 2.6) continue;
+      const l = b.p[0], lib = []; let ar = 0; for (let i = 0; i < l.length; i++) { const q = l[(i + 1) % l.length]; ar += l[i][0] * q[1] - q[0] * l[i][1]; }
+      for (let i = 0; i < l.length; i++) {
+        const p = l[i], q = l[(i + 1) % l.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 0.45) continue;
+        const z = ar > 0 ? 1 : -1, no = [(z * (q[1] - p[1])) / L, (-z * (q[0] - p[0])) / L], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, d = voie(mx, my, no); if (d > PORTEE) continue;
+        let clos = pris(mx + no[0] * 0.8, my + no[1] * 0.8, b); for (let t = 2; t < d && !clos; t += 2) clos = pris(mx + no[0] * t, my + no[1] * t, b);
+        if (!clos) lib.push([Math.round(mx * 100) / 100, Math.round(my * 100) / 100]);
+      }
+      if (lib.length > 1) b.libre = lib;
+    }
   };
 
   /**
@@ -76,6 +105,7 @@
         : b.h > 9 && a >= 1945 && a < 1965 ? 'recon'
         : b.h < 6.2 && (!a || a >= 1950) && (!lg || lg < 3) ? 'pavillon' : 'ville';
     }
+    ouvrir(bats, env);
     const boutiques = releves(voi?.com || [], s);
     if (!boutiques.length) return bats;
     // Chaque commerce va au mur sur rue le plus proche de son point
@@ -90,11 +120,11 @@
           if (L < 1.9) continue;
           const z = ar > 0 ? 1 : -1, no = [(z * (q[1] - p[1])) / L, (-z * (q[0] - p[0])) / L], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, [d, pr] = surSegment(c.x, c.y, p, q);
           const loin = Math.min(rue(mx + no[0] * 2, my + no[1] * 2), rue(pr[0] + no[0] * 2, pr[1] + no[1] * 2)), devant = bats.some((o) => o !== b && pr[0] + no[0] * 0.8 > o.x0 && pr[0] + no[0] * 0.8 < o.x1 && pr[1] + no[1] * 0.8 > o.y0 && pr[1] + no[1] * 0.8 < o.y1 && dans(pr[0] + no[0] * 0.8, pr[1] + no[1] * 0.8, o.p[0]));
-          const cout = (interieur ? d : d + 4 + (d > 9 ? 50 : 0)) + (loin < 13 ? 0 : 14) + (devant ? 60 : 0) + (L < 3 ? 2.5 : 0) + (b.digue && no[0] * b.digue.v[0] + no[1] * b.digue.v[1] < 0.8 ? 30 : 0);
+          const cout = (interieur ? d : d + 4 + (d > 9 ? 50 : 0)) + (loin < 13 || c.ici ? 0 : 14) + (devant ? 60 : 0) + (L < 3 ? 2.5 : 0) + (b.digue && no[0] * b.digue.v[0] + no[1] * b.digue.v[1] < 0.8 ? 30 : 0);
           if (!meilleur || cout < meilleur.cout) meilleur = { cout, b, m: [mx, my], s: pr };
         }
       }
-      if (meilleur && meilleur.cout < 40) (meilleur.b.com ||= []).push({ n: c.n, g: c.g, m: meilleur.m, s: meilleur.s, ...(c.s ? { a: c.s } : {}), ...(c.c ? { c: c.c } : {}), ...(c.t ? { t: c.t } : {}) });
+      if (meilleur && meilleur.cout < 40) (meilleur.b.com ||= []).push({ n: c.n, g: c.g, m: meilleur.m, s: meilleur.s, ...(c.s ? { a: c.s } : {}), ...(c.l ? { l: c.l } : {}), ...(c.r ? { r: c.r } : {}), ...(c.e ? { e: c.e } : {}), ...(c.ici ? { ici: 1 } : {}), ...(c.c ? { c: c.c } : {}), ...(c.t ? { t: c.t } : {}) });
     }
     return bats;
   };
@@ -122,7 +152,7 @@
     if (b.digue && d.digue !== undefined) { b.digue.st = d.digue; delete b.digue.e; delete b.digue.f; }
     const v = {}; for (const k of ['pied', 'raies', 'fer']) if (d[k] !== undefined) v[k] = d[k];
     if (Object.keys(v).length) b.vu = { ...b.vu, ...v };
-    if (d.coms) b.com = d.coms.map((c) => { const q = mur(b, c.x - s.x + W / 2, s.y + H / 2 - c.y); const v = b.origine.com?.find((o) => o.n === c.n); return q && { n: c.n, g: c.g, m: q.m, s: q.s, ...(c.a ? { a: c.a } : {}), ...(v?.c ? { c: v.c } : {}), ...(v?.t ? { t: v.t } : {}) }; }).filter(Boolean);
+    if (d.coms) b.com = d.coms.map((c) => { const q = mur(b, c.x - s.x + W / 2, s.y + H / 2 - c.y); const v = b.origine.com?.find((o) => o.n === c.n); return q && { n: c.n, g: c.g, m: q.m, s: q.s, ...(c.a ? { a: c.a } : {}), ...(c.e ? { e: c.e } : {}), ...(v?.l ? { l: v.l } : {}), ...(v?.r ? { r: v.r } : {}), ...(!v || v.ici ? { ici: 1 } : {}), ...(v?.c ? { c: v.c } : {}), ...(v?.t ? { t: v.t } : {}) }; }).filter(Boolean);
     return b;
   };
   /** Applique toutes les corrections connues à une liste de bâtiments de la carte s. */

@@ -30,6 +30,8 @@ const schemaFacade = z
           x: nombre,
           y: nombre,
           a: nombre.optional(),
+          /** Murs occupés : un seul, ou tous ceux qui donnent sur rue ; sinon le dessin décide. */
+          e: z.enum(['seul', 'tous']).optional(),
         })
       )
       .max(40),

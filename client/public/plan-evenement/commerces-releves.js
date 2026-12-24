@@ -1,7 +1,8 @@
 /*
  * Commerces relevés façade par façade sur photos de rue : point en Lambert 93, nom, genre (facades3d.js), couleurs de la boiserie, du
  * bandeau et des lettres, puis toile du store s'il y en a un. Un nom connu d'OpenStreetMap y garde sa place et prend ces couleurs ;
- * les autres sont ajoutés à la position estimée sur la photo. Aucun logo. habillage.js les pose sur les murs.
+ * les autres sont ajoutés à la position estimée sur la photo. Un septième terme { ici, l, r, e } dit que le point
+ * est sur la bonne façade (ici : 1), et fixe la largeur, le retour d'angle et les murs occupés (e : 'seul' ou 'tous'). Aucun logo. habillage.js les pose sur les murs.
  */
 (typeof window === 'undefined' ? self : window).COMMERCES_RELEVES = [
   // Quai de la Citadelle
@@ -15,6 +16,14 @@
   [655927, 7104961, 'La Marie Jane', 'table', ['#232323', '#232323', '#f2f2ee']],
   [655983, 7105002, 'Quai 17', 'table', ['#5d6a78', '#1f2f4a', '#f2f2ee']],
   [655932, 7104974, 'Centre d’archives du Nord', 'service', ['#4a3a33', '#4a3a33', '#f0ece4']],
+  // Autour de la tour du Leughenaer : l : largeur sur le mur, r : longueur du retour après l'angle (septembre et octobre 2025)
+  [656319.6, 7105136.8, 'L’Aréna', 'table', ['#4a4139', '#1b1b1e', '#f2f2ee'], '', { ici: 1, l: 10.4, r: 7 }],
+  [656329.4, 7105132.1, 'Restaurant La Maison', 'table', ['#a8242e', '#3a2a26', '#f2ead8'], '', { ici: 1, l: 11, r: 5 }],
+  [656314.6, 7105157.6, 'À Mi-Chemin', 'table', ['#6d7276', '#2c3034', '#f0f0ec'], '', { ici: 1, l: 7.2, e: 'seul' }],
+  [656315.5, 7105165.9, 'Aux Indépendants', 'table', ['#e6e4de', '#2b3038', '#e39a5a'], '', { ici: 1, l: 9, e: 'seul' }],
+  [656327.7, 7105070.6, 'Du Bol', 'table', ['#4f6360', '#e6dfc8', '#3a3a34'], '', { ici: 1, l: 6 }],
+  [656328.1, 7105063.6, 'Aux Dames du Minck', 'table', ['#a8283a', '#a8283a', '#f6e9d0'], '', { ici: 1, l: 6.4 }],
+  [656328.5, 7105057.2, 'Petite Marée', 'table', ['#4f5a56', '#5b6660', '#f0ede2'], '', { ici: 1, l: 5.6 }],
   // Rue Clemenceau
   [656152, 7104575, 'Jeff de Bruges', 'bouche', ['#1f5f66', '#1f3d44', '#e9e4d8']],
   [656161, 7104678, 'Go Mobile', 'service', ['#22272d', '#22272d', '#58b4e8']],

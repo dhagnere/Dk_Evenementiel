@@ -97,10 +97,10 @@ window.Lointain3D = (() => {
               for (let k = 1; k < S.length; k++) { const A = S[k - 1], B = S[k], hA = Math.max(bas, H(A)), hB = Math.max(bas, H(B)); if (Math.max(hA, hB) > bas + 0.02) w.q(P(...A, bas), P(...B, bas), P(...B, hB), hA > bas + 0.02 ? P(...A, hA) : P(...B, hB), t, UNI); }
             }
             // Devantures : boiserie, vitrine et bandeau aux couleurs du commerce
-            if (b.com?.length && l0 > 1.8 && bas > 2.9) {
+            if (ri === 0 && (b.com?.length || f) && l0 > 0.44 && bas > 2.9) {
               const X0 = mx + site.x, Y0 = site.y - my, g0 = Math.abs(Math.round(X0 * 3.1 + Y0 * 1.7)), rez = n > 1 ? Math.min(3.5, bas * 0.62) : bas - 0.35;
               const pan = (a, z, y0, y1, o, c) => { const E = (s, y) => P(p[0] + d[0] * s + no[0] * o, p[1] + d[1] * s + no[1] * o, y); w.q(E(a, y0), E(z, y0), E(z, y1), E(a, y1), c, UNI); };
-              for (const c of FC.commercesDe(b, p, d, l0, mx, my)) { const [bois, fond] = FC.palette(c, g0 + Math.round(c.s)), y = Math.min(2.6, rez - 0.75); pan(c.s0 + 0.12, c.s1 - 0.12, 0, rez - 0.05, 0.08, col(bois)); pan(c.s0 + 0.3, c.s1 - 0.3, 0.42, y, 0.14, VITRE); pan(c.s0 + 0.12, c.s1 - 0.12, y + 0.08, rez - 0.1, 0.16, col(fond)); }
+              for (const c of FC.commercesDe(b, p, d, l0, mx, my)) { const [bois, fond] = FC.palette(c, c.k ?? g0 + Math.round(c.s)), y = Math.min(2.6, rez - 0.75); const a0 = c.e0 === undefined ? 0.12 : -0.1, a1 = c.e1 === undefined ? 0.12 : -0.1, m = Math.min(0.3, (c.s1 - c.s0) / 4); pan(c.s0 + a0, c.s1 - a1, 0, rez - 0.05, 0.08, col(bois)); pan(c.s0 + m, c.s1 - m, 0.42, y, 0.14, VITRE); pan(c.s0 + a0, c.s1 - a1, y + 0.08, rez - 0.1, 0.16, col(fond)); }
             }
           });
         });

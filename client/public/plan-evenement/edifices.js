@@ -88,6 +88,9 @@ window.Edifices = (() => {
     { k: 'piscine-delaune', x: 652985, y: 7103885, ry: 0.3837, r: [-28, 19, -14, 9], s: 952, h: 6.5 },
     { k: 'mairie-petite-synthe', x: 653561, y: 7103002, ry: -1.2356, r: [-9, 24, -12, 12], s: 723, h: 13 },
     { k: 'mairie-coudekerque', x: 656472, y: 7102706, ry: 0, r: [-15, 6, -16, 4], s: 1266, h: 18 },
+    { k: 'protocole', x: 656160.55, y: 7105069.5, ry: -2.7871, r: [-14, 14, -17, 0], s: 263, h: 6.5 },
+    { k: 'la-halle', x: 656194.1, y: 7105118.65, ry: -0.4813, r: [-5, 5, -13, -4], s: 164, h: 7.5 },
+    { k: 'aubettes', x: 656261.1, y: 7105050.7, ry: 0, r: [-16, 21, -46, -38], s: 77, h: 5 },
     { k: 'mairie-fort-mardyck', x: 651175, y: 7103766, ry: -2.8316, r: [-20, 20, -17, 14], s: 687, h: 9.5 },
   ];
   /** Ouvrages dessinés à part et posés en un point : modèle, Lambert 93, orientation. */
@@ -113,6 +116,7 @@ window.Edifices = (() => {
     ['Statue de Jean Bart', 'David d’Angers, 1845', 656238.7, 7104507.5], ['Théâtre Le Bateau Feu', 'Scène nationale', 656486.4, 7104791.6], ['Halles des Sœurs Blanches', 'Halles alimentaires, 2025', 656278, 7104727], ['Bibliothèque B!B', 'Ancien musée des Beaux-Arts, 1973 et 2019', 656516, 7104651], ['Ancien collège Lamartine', 'École puis collège, 1914', 656407, 7104631], ['Bâtiment Lamartine', 'Université du Littoral, 1993', 656374, 7104676], ['LAAC', 'Lieu d’art et action contemporaine', 656602.9, 7105768.5],
     ['Beffroi de Saint-Éloi', 'Beffroi et office de tourisme', 656145.9, 7104612.4], ['Plage de Malo-les-Bains', 'Plage', 657120, 7106190], ['Digue de Mer', 'Promenade', 657260, 7106190], ['Casino de Dunkerque', 'Reichen et Robert, 2002', 656955, 7105998], ['Îlots bleus', 'Reconstruction, 1956', 656748, 7106052], ['Poste central de secours', 'André Neuville, 1955', 657873, 7106345], ['Mairie de Malo-les-Bains', '1899-1903', 657713, 7105842], ['Église Notre-Dame du Sacré-Cœur', 'Paul Destombes, 1903', 657441, 7105998], ['Kiosque de la place Turenne', 'Kiosque à musique', 657467.7, 7105927.2], ['Passerelle du Grand Large', 'Brigit de Kosmi, 2015', 656388, 7106014], ['Parc de la Marine', 'Parc', 655935, 7104425], ['Kiosque du parc de la Marine', 'Jules Lecocq, 1885', 655929.3, 7104380.9], ['Centre Marine', 'Atelier de l’Île, 2001', 656045, 7104472], ['Porte de la Marine', 'Ancienne porte remontée', 656017, 7104471], ['Pôle Marine', 'Reichen et Robert, 1999', 655765, 7104400], ['Blockhaus aux miroirs', 'Anonyme', 660844, 7107354], ['Grand Hôtel de Malo', 'Radisson Blu, 2022', 656591, 7106031], ['Hôtel Le Merveilleux', '77, digue de Mer', 657763, 7106292],
     ['Mairie de Saint-Pol-sur-Mer', 'Place Jean-Jaurès', 653741, 7103750], ['Centre Jean Cocteau', 'Centre culturel et médiathèque', 653449, 7103432], ['Centre Romain Rolland', 'Complexe sportif et salle', 654306, 7104227],
+    ['Le Protocole', 'Restaurant, place du Minck', 656161, 7105060], ['La Halle', 'Poissonnerie et restaurant, place du Minck', 656197, 7105126], ['Aubettes du Minck', 'Étals des pêcheurs', 656261, 7105095],
     ['Piscine Auguste Delaune', 'Piscine, Saint-Pol-sur-Mer', 652983, 7103887], ['Mairie de Petite-Synthe', 'Mairie annexe, rue de la Concorde', 653561, 7103002], ['Mairie de Fort-Mardyck', 'Mairie', 651175, 7103766],
   ];
   /** Teinte des murs de côté, pour chacun des styles de façade de la digue. */
