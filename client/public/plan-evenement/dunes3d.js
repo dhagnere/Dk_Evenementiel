@@ -43,11 +43,20 @@ window.Dunes3D = (() => {
       sable[k] = libre[k] && r > 128 && r - b > 20 && r >= g * 0.99 ? 1 : 0;
       vert[k] = g >= r * 0.96 && g > b * 1.04 ? 1 : 0;
     }
+    // Haut de plage : de proche en proche depuis le sable découvert, jusqu'à ce qu'une digue, un mur ou un revêtement gris l'arrête
+    const plage = new Uint8Array(n), suite = [], chaud = new Float32Array(n);
+    for (let k = 0; k < n; k++) chaud[k] = pix[k * 4] - pix[k * 4 + 2];
+    const tiede = flou(chaud, w, h, 2);
+    for (let k = 0; k < n; k++) if (q[k] < 1 && occ[k * 4 + 3] < 90) suite.push(k);
+    while (suite.length) {
+      const k = suite.pop(), i = k % w;
+      for (const o of [i ? k - 1 : -1, i < w - 1 ? k + 1 : -1, k - w, k + w]) if (o >= 0 && o < n && !plage[o] && libre[o] && q[o] < 130 && tiede[o] > 3 && Math.abs(z[o] - z[k]) < 0.7) { plage[o] = 1; suite.push(o); }
+    }
     const part = flou(sable, w, h, 10), proche = flou(sable, w, h, 3), v = new Float32Array(n);
     for (let j = 2, k; j < h - 2; j++) for (let i = 2; i < w - 2; i++) {
       k = j * w + i;
       if (!libre[k]) continue;
-      if (q[k] < 260 && proche[k] > 0.45) { v[k] = 1; continue; } // haut de plage, sec par toutes les marées
+      if (plage[k] || (q[k] < 260 && proche[k] > 0.45)) { v[k] = 1; continue; } // sec par toutes les marées
       if (part[k] < 0.1) continue;
       let a = 99, b = -99;
       for (let d = -2; d < 3; d += 2) for (let c = -2; c < 3; c += 2) { const t = z[k + d * w + c]; a = Math.min(a, t); b = Math.max(b, t); }
@@ -60,7 +69,7 @@ window.Dunes3D = (() => {
       if (!libre[k] || doux[k] < 0.3) continue;
       total++;
       d.data.set([255, 255, 255, Math.min(255, (doux[k] - 0.3) * 900)], k * 4);
-      if (vert[k] || (proche[k] < 0.6 && q[k] > 20)) { const x = L[0] + (k % w) * PAS, y = L[1] + Math.floor(k / w) * PAS; for (let t = 0; t < 2; t++) touffes.push([x + rnd() * PAS, y + rnd() * PAS, 0.55 + rnd() * 0.6]); }
+      if (vert[k] || (!plage[k] && proche[k] < 0.6 && q[k] > 20)) { const x = L[0] + (k % w) * PAS, y = L[1] + Math.floor(k / w) * PAS; for (let t = 0; t < 2; t++) touffes.push([x + rnd() * PAS, y + rnd() * PAS, 0.55 + rnd() * 0.6]); }
     }
     if (total < 60) return;
     mc.putImageData(d, 0, 0);
