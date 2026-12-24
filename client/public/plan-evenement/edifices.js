@@ -90,6 +90,9 @@ window.Edifices = (() => {
     { k: 'mairie-coudekerque', x: 656472, y: 7102706, ry: 0, r: [-15, 6, -16, 4], s: 1266, h: 18 },
     { k: 'commissariat', x: 656165, y: 7104905, ry: 0, r: [-22, 32, -12, 15], s: 551, h: 14 },
     { k: 'banque-de-france', x: 656242.75, y: 7104463.05, ry: -3.1102, r: [-6, 8, -24, -15], s: 1156, h: 15.5, nom: 'Ancienne Banque de France' },
+    { k: 'bains', x: 655880, y: 7104041, ry: 0, r: [20, 35, -10, 0], s: 1356, h: 12, nom: 'Bains dunkerquois' },
+    { k: 'sous-prefecture', x: 655900, y: 7104085, ry: 0, r: [-21, 26, -24, 33], s: 747, h: 17 },
+    { k: 'palais-justice', x: 656068, y: 7104136, ry: 0, r: [-3, 3, -3, 3], s: 1601, h: 20 },
     { k: 'veranda-palais', x: 656281.9, y: 7104464.2, ry: -3.1067, r: [-2, 2, 0, 3.4], s: 29.6, h: 3.8, nom: 'Café Au Palais Jean Bart' },
     { k: 'protocole', x: 656160.55, y: 7105069.5, ry: -2.7871, r: [-14, 14, -17, 0], s: 263, h: 6.5 },
     { k: 'la-halle', x: 656194.1, y: 7105118.65, ry: -0.4813, r: [-5, 5, -13, -4], s: 164, h: 7.5 },
@@ -98,7 +101,15 @@ window.Edifices = (() => {
   ];
   /** Ouvrages dessinés à part et posés en un point : modèle, Lambert 93, orientation. */
   const OUVRAGES = [['pont-rosendael', 656890, 7104492, 0], ['pont-carnot', 656858, 7105216, 0], ['pont-furnes', 656555, 7103948, 0], ['pont-ghesquiere', 654097, 7103347, 0], ['pont-mole2', 655560, 7105474, 0], ['pont-trystram', 655472, 7105779, 0], ['pont-samaritaine', 655362, 7104545, 0], ['pont-universite', 655655, 7104720, 0], ['pont-pertuis', 655760, 7104708, 0], ['pont-texel', 656130, 7105348, 0], ['pont-bains', 656775, 7105662, 0],
-    ['parvis-mairie', 656200, 7104850, 0], ['passerelle', 656279, 7105991, 0], ['portail-malo', 657253.3, 7105827.3, 2.746], ['camping-licorne', 659240, 7106440, 0], ['steles', 655948.3, 7104468.2, 0]];
+    ['parvis-mairie', 656200, 7104850, 0], ['passerelle', 656279, 7105991, 0], ['portail-malo', 657253.3, 7105827.3, 2.746], ['camping-licorne', 659240, 7106440, 0], ['steles', 655948.3, 7104468.2, 0],
+    ['passerelle-saint-martin', 656059.8, 7104032, 0], ['fontaine-wallace', 656062.3, 7104089.8, 0]];
+  /** Massifs plantés que la photo montre en terre nue : contours en Lambert 93 (monuments3d-soubise.js). */
+  const MASSIFS = [
+    [[656055.8, 7104105], [656069.9, 7104108.3], [656070, 7104098.8], [656057, 7104096.4]], [[656074, 7104104.2], [656075.5, 7104104.6], [656075.7, 7104098.6], [656074.2, 7104098.3]], // place du Palais de Justice
+    [[656055, 7104091], [656057.1, 7104091.3], [656057.6, 7104079.6], [656055.3, 7104079.2]], [[656074.3, 7104085.2], [656075.9, 7104085.2], [656076.4, 7104076.4], [656074.7, 7104076.4]],
+    [[656062.4, 7104052.4], [656061.9, 7104055.9], [656064.2, 7104059.4], [656068.5, 7104061.1], [656072.4, 7104059.9], [656070.2, 7104055.9], [656066.2, 7104053.2]],
+    [[655820, 7104064.4], [655825.8, 7104062.6], [655826.4, 7104058], [655822, 7104052], [655820.6, 7104056]], [[655848, 7104063], [655850.8, 7104065.6], [655850.8, 7104055.8], [655845.4, 7104056.4], [655844.6, 7104059.4]], // square Lucien-Duffuler
+  ];
   /**
    * Abris de bus et marquises de quai, que la BD TOPO donne parfois pour des maisons : centre en Lambert 93, longueur, largeur, azimut vers
    * lequel l'abri s'ouvre, modèle (monuments3d-abris.js). Repérés un par un sur la vue aérienne, parmi les emprises étroites et basses
@@ -122,7 +133,7 @@ window.Edifices = (() => {
     [656555, 7103940, 5, -1], [656862, 7105225, 5, -1], [656862, 7105201, 5, -1], // passerelles des Quatre Écluses et du pont Carnot, que l'IGN donne pour des routes
     [656890, 7104492, 24, 0], [656866, 7105216, 26, 0], [656556, 7103949, 14, 0], [654095, 7103352, 14, 0], [655572, 7105478, 20, 0], [655467, 7105779, 14, 0], [655366, 7104540, 17, 0],
     [655440, 7103776, 32, '#1f5a4d'], [655290, 7103792, 34, '#1f5a4d'], [655870, 7103917, 14, '#20403a'], [655806, 7103974, 22, '#b9bcb8', 1], [656228, 7103958, 10, '#b4b8b2'], [656187, 7103968, 10, '#b4b8b2'],
-    [656974, 7104779, 34, '#9aa0a0'], [658263, 7104541, 20, '#1f4a44'], [656234, 7103364, 22, '#a8352c'], [656782, 7105650, 46, '#8e9aa3'], [657719, 7104015, 12, '#d8ab2a'], [655634, 7104708, 16, '#23272b'], [655772, 7104694, 14, '#23272b'],
+    [656060, 7104032, 12, 0], [656974, 7104779, 34, '#9aa0a0'], [658263, 7104541, 20, '#1f4a44'], [656234, 7103364, 22, '#a8352c'], [656782, 7105650, 46, '#8e9aa3'], [657719, 7104015, 12, '#d8ab2a'], [655634, 7104708, 16, '#23272b'], [655772, 7104694, 14, '#23272b'],
     [657996, 7104434, 12, '#8d8f8c'], [656606, 7105885, 42, '#8e9aa3'], [656124, 7105341, 34, '#a9b0b2'], [656974, 7103552, 10, '#8d8f8c'],
   ];
   /** Sols que la photo rend mal : contour en Lambert 93, matière, et part de la photo ou d'herbe mêlée dessus. */
@@ -136,6 +147,7 @@ window.Edifices = (() => {
     ['Statue de Jean Bart', 'David d’Angers, 1845', 656238.7, 7104507.5], ['Théâtre Le Bateau Feu', 'Scène nationale', 656486.4, 7104791.6], ['Halles des Sœurs Blanches', 'Halles alimentaires, 2025', 656278, 7104727], ['Bibliothèque B!B', 'Ancien musée des Beaux-Arts, 1973 et 2019', 656516, 7104651], ['Ancien collège Lamartine', 'École puis collège, 1914', 656407, 7104631], ['Bâtiment Lamartine', 'Université du Littoral, 1993', 656374, 7104676], ['LAAC', 'Lieu d’art et action contemporaine', 656602.9, 7105768.5],
     ['Beffroi de Saint-Éloi', 'Beffroi et office de tourisme', 656145.9, 7104612.4], ['Plage de Malo-les-Bains', 'Plage', 657120, 7106190], ['Digue de Mer', 'Promenade', 657260, 7106190], ['Casino de Dunkerque', 'Reichen et Robert, 2002', 656955, 7105998], ['Îlots bleus', 'Reconstruction, 1956', 656748, 7106052], ['Poste central de secours', 'André Neuville, 1955', 657873, 7106345], ['Mairie de Malo-les-Bains', '1899-1903', 657713, 7105842], ['Église Notre-Dame du Sacré-Cœur', 'Paul Destombes, 1903', 657441, 7105998], ['Kiosque de la place Turenne', 'Kiosque à musique', 657467.7, 7105927.2], ['Passerelle du Grand Large', 'Brigit de Kosmi, 2015', 656388, 7106014], ['Parc de la Marine', 'Parc', 655935, 7104425], ['Kiosque du parc de la Marine', 'Jules Lecocq, 1885', 655929.3, 7104380.9], ['Centre Marine', 'Atelier de l’Île, 2001', 656045, 7104472], ['Porte de la Marine', 'Ancienne porte remontée', 656017, 7104471], ['Pôle Marine', 'Reichen et Robert, 1999', 655765, 7104400], ['Blockhaus aux miroirs', 'Anonyme', 660844, 7107354], ['Grand Hôtel de Malo', 'Radisson Blu, 2022', 656591, 7106031], ['Hôtel Le Merveilleux', '77, digue de Mer', 657763, 7106292],
     ['Mairie de Saint-Pol-sur-Mer', 'Place Jean-Jaurès', 653741, 7103750], ['Centre Jean Cocteau', 'Centre culturel et médiathèque', 653449, 7103432], ['Centre Romain Rolland', 'Complexe sportif et salle', 654306, 7104227],
+    ['Bains dunkerquois', 'Bains publics de style mauresque, 1896', 655883, 7104043], ['Passerelle Saint-Martin', 'Passerelle', 656060, 7104032], ['Fontaine Wallace', 'Place du Palais de Justice', 656062.3, 7104089.8],
     ['Hôtel de police', 'Commissariat, quai des Hollandais', 656160, 7104905], ['Le Protocole', 'Restaurant, place du Minck', 656161, 7105060], ['La Halle', 'Poissonnerie et restaurant, place du Minck', 656197, 7105126], ['Aubettes du Minck', 'Étals des pêcheurs', 656261, 7105095],
     ['Piscine Auguste Delaune', 'Piscine, Saint-Pol-sur-Mer', 652983, 7103887], ['Mairie de Petite-Synthe', 'Mairie annexe, rue de la Concorde', 653561, 7103002], ['Mairie de Fort-Mardyck', 'Mairie', 651175, 7103766],
   ];
@@ -165,8 +177,9 @@ window.Edifices = (() => {
         if (d) d.n = n; else if (env.noms) noms.push({ n, k, d: '', i: 3, x, y, p: null });
       }
       // Monuments dont la BD TOPO ne donne que le point
-      for (const [k, n, X, Y, ry] of [['jean-bart', 'Statue de Jean Bart', 656238.7, 7104507.5, 0.222], ['allies', 'Mémorial des Alliés', 656487.7, 7106030.8, 1.35], ['guillain', 'Monument à Guillain', 655963.5, 7105245.5, 0.35]]) for (const p of [...(env.pts || []), ...zones]) if (p.k === 'Monument' && Math.hypot(p.x - px(X), p.y - py(Y)) < (k === 'guillain' ? 10 : 6)) Object.assign(p, { mon: k, n, ry });
+      for (const [k, n, X, Y, ry] of [['jean-bart', 'Statue de Jean Bart', 656238.7, 7104507.5, 0.222], ['allies', 'Mémorial des Alliés', 656487.7, 7106030.8, 1.35], ['guillain', 'Monument à Guillain', 655963.5, 7105245.5, 0.35], ['fusiliers-marins', 'Monument aux Fusiliers marins', 655835.6, 7104044.8, 0.314], ['enfants-dunkerque', 'Monument aux enfants de Dunkerque', 656092.9, 7104254, -2.793]]) for (const p of [...(env.pts || []), ...zones]) if (p.k === 'Monument' && Math.hypot(p.x - px(X), p.y - py(Y)) < (k === 'guillain' ? 10 : 6)) Object.assign(p, { mon: k, n, ry }, /^(fus|enf)/.test(k) ? { x: px(X), y: py(Y) } : null);
       if (env.pts) for (const [k, X, Y, ry] of OUVRAGES) env.pts.push({ k: 'Ouvrage', d: '', n: '', h: 0, x: px(X), y: py(Y), ry, mon: k });
+      if (env.pts) for (const l of MASSIFS) env.pts.push({ k: 'Ouvrage', d: '', n: '', h: 0, x: px(l[0][0]), y: py(l[0][1]), ry: 0, mon: 'massif', l: l.map(([X, Y]) => [X - l[0][0], l[0][1] - Y]) });
       for (const [X, Y, L, l, d, t] of ABRIS) {
         const x = px(X), y = py(Y), ry = Math.atan2(Math.sin((d * Math.PI) / 180), -Math.cos((d * Math.PI) / 180));
         for (const b of bats) if (!b.mon && b.h < 7 && aire(b.p[0]) < 950 && (Math.hypot((b.x0 + b.x1) / 2 - x, (b.y0 + b.y1) / 2 - y) < 3.6 || (dans(x, y, b.p[0]) && aire(b.p[0]) < L * l * 2.2))) { b.mon = { k: 'compris', abri: 1 }; b.nom = t === 'quai' ? 'Quai couvert' : 'Abri de bus'; b.g = undefined; }

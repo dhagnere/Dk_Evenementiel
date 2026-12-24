@@ -8,7 +8,7 @@
   const { X, O, PI, Dessin, MAT, m, deux } = Monuments3D.outils, { STATUES } = Monuments3D;
   Object.assign(MAT, {
     bordeaux: () => m('#7b2430', { ...deux, roughness: 0.55, metalness: 0.15 }), grisTreillis: () => m('#b7bfc1', { ...deux, roughness: 0.6, metalness: 0.15 }),
-    vertPasserelle: () => m('#1f7a5e', { ...deux, roughness: 0.55, metalness: 0.15 }), rougePont: () => m('#b93440', { ...deux, roughness: 0.5, metalness: 0.15 }),
+    vertPasserelle: () => m('#1f7a5e', { ...deux, roughness: 0.55, metalness: 0.15 }), vertSaintMartin: () => m('#24594e', { ...deux, roughness: 0.55, metalness: 0.2 }), rougePont: () => m('#b93440', { ...deux, roughness: 0.5, metalness: 0.15 }),
     noirPont: () => m('#22262a', { ...deux, roughness: 0.5, metalness: 0.3 }), rouillePont: () => m('#8b6148', { ...deux, roughness: 0.9 }), betonPont: () => m('#cfcbc0', { ...deux, roughness: 0.9 }),
     betonUse: () => m('#8d8b80', { ...deux, roughness: 0.95 }), macadamPont: () => m('#5d5f61', { ...deux, roughness: 0.95 }), rougeSol: () => m('#8f5c50', { ...deux, roughness: 0.95 }), bleuPale: () => m('#a9c3c6', { ...deux, roughness: 0.6 }),
     acierPale: () => m('#c3c8c9', { ...deux, roughness: 0.45, metalness: 0.3 }),
@@ -165,6 +165,17 @@
       e.quaternion.setFromUnitVectors(new X.Vector3(0, 1, 0), v.clone().normalize());
       D.k.add(new X.ConeGeometry(0.16, 0.7, 10), mat('rougePont'), B[0], B[1] + 0.3, B[2]); D.boite('betonPont', 1.9, 0.9, 1.9, p[0], -0.6, -p[1], 0.7);
     }
+    return O.fusion(D.fin());
+  };
+  // ————— Passerelle Saint-Martin, du palais de justice à la Basse Ville : deux poutres vertes en arc, platelage de bitume —————
+  STATUES['passerelle-saint-martin'] = () => {
+    const D = new Dessin(), A = 19, k = 'vertSaintMartin';
+    tablier(D, [[-1.9, A], [1.9, A], [1.9, -A], [-1.9, -A]], 'macadamPont', SOL + 0.12, 0.45);
+    for (const s of [-2.05, 2.05]) { treillis(D, [s, A], [s, -A], { h0: 1.5, h1: 4.3, n: 16, k, w: 0.3, plein: 0.6 }); fer(D, pt([s, A], SOL - 0.25), pt([s, -A], SOL - 0.25), 0.6, 0.26, k); for (const v of [0.45, 0.75, 1.1]) fer(D, pt([s * 0.9, A], SOL + v), pt([s * 0.9, -A], SOL + v), 0.05, 0.05, k); }
+    for (let i = -8; i <= 8; i++) D.boite(k, 4.2, 0.25, 0.16, 0, SOL - 0.6, i * 2.35);
+    for (const s of [-1, 1]) { D.boite('betonUse', 6.4, 2.6, 1.6, 0, SOL - 2.7, s * (A + 0.4)); for (const u of [-1, 1]) balustrade(D, [u * 2.3, s * A], [u * 9, s * (A + 0.6)], k); }
+    // Lanterne à l'entrée sud, au milieu du passage
+    D.k.cyl(0.13, 2.9, mat('noirPont'), 0, SOL + 1.45, A + 1.6, 'y', 0.07, 10); D.k.cyl(0.26, 0.5, mat('noirPont'), 0, SOL + 0.25, A + 1.6, 'y', 0.18, 10); D.k.cyl(0.14, 0.5, MAT.verriere(), 0, SOL + 3.15, A + 1.6, 'y', 0.2, 6); D.k.add(new X.ConeGeometry(0.26, 0.28, 6), mat('noirPont'), 0, SOL + 3.52, A + 1.6);
     return O.fusion(D.fin());
   };
   // ————— Pont des Bains : mâts de pavoisement penchés vers l'eau —————
