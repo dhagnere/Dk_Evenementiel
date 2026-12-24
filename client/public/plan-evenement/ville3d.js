@@ -231,7 +231,21 @@ window.Ville3D = (() => {
       textes.ajouter(q.cle, { ...env, r: env.r }, env.b);
       q.etat = 'pose';
       R.redessine();
+      if (env.manque && !q.repris) completer(q);
     };
+    /** Un quartier reçu incomplet reste à l'écran ; on le redemande au calme, et la version complète prend sa place. */
+    const completer = (q, essai = 1) => setTimeout(async () => {
+      const vif = () => !ferme && quartiers.get(q.cle) === q;
+      if (!vif()) return;
+      const d = await demander(q.i, q.j).catch(() => null);
+      if (!vif()) return;
+      if (!d || d.env.manque) { if (essai < 4) completer(q, essai + 1); return; }
+      q.donnees = null;
+      oublier(q);
+      const n = { cle: q.cle, i: q.i, j: q.j, L: q.L, etat: 'charge', groupes: [], repris: true };
+      quartiers.set(q.cle, n);
+      poser(n, d).then(() => { if (!ferme) suivre(); }, (e) => { console.warn('Quartier complété', q.cle, e); if (quartiers.get(q.cle) === n) oublier(n); });
+    }, 9000 * essai);
     const oublier = (q) => {
       quartiers.delete(q.cle);
       for (const g of q.groupes || []) liberer(g);
@@ -239,13 +253,14 @@ window.Ville3D = (() => {
       q.Z?.env.toit?.map.dispose();
       q.Z?.env.toit?.dispose();
       if (q.Z) delete q.Z.env.toit;
-      if (q.donnees && q.etat === 'pose') ranger(nomDe(q.i, q.j), q.donnees);
+      if (q.donnees && q.etat === 'pose' && !q.donnees.env.manque) ranger(nomDe(q.i, q.j), q.donnees);
       lampes.retirer(q.cle);
       textes.retirer(q.cle);
     };
 
     // ————— Conduite : que charger, que détailler, que lâcher —————
     let encours = 0, pris = false, minuteur = 0;
+    const rates = new Map(); // échecs par quartier : chaque reprise attend un peu plus
     const portee = () => (R.mode === 'pied' ? VUE.ville : Math.min(VUE.ville + (LEGER ? 140 : 530), VUE.ville - (LEGER ? 160 : 300) + R.r * (LEGER ? 0.4 : 0.9)));
     const priorite = (r) => { const cx = (r[0] + r[2]) / 2 - foyer[0], cy = (r[1] + r[3]) / 2 - foyer[1], d = Math.hypot(cx, cy) || 1; return loinDe(r) - ((cx * cap[0] + cy * cap[1]) / d) * 120; };
     /** Quartiers à moins de D mètres du point regardé ou de celui vers lequel on va, et pas encore en place. */
@@ -261,13 +276,12 @@ window.Ville3D = (() => {
     /** Quand plus rien n'est attendu à l'écran, l'atelier prépare la couronne suivante, dans le sens de la marche d'abord. */
     let prepare = 0;
     const devancer = () => {
-      if (!AVANCE || ferme || encours || !ateliers.length || prepare >= Math.max(1, VUE.ateliers - 1) || reserve.size >= GARDE.donnees - 6) return;
+      if (!AVANCE || ferme || encours || !ateliers.length || prepare >= 1 || reserve.size >= GARDE.donnees - 6) return;
       const q = autour(portee() + AVANCE).filter((k) => !reserve.has(nomDe(k.i, k.j)) && !avances.has(k.cle)).sort((a, b) => priorite(a.L) - priorite(b.L))[0];
       if (!q) return;
       prepare++;
       avances.add(q.cle);
-      demander(q.i, q.j).then((d) => { if (!ferme) ranger(nomDe(q.i, q.j), d); }).catch(() => null).finally(() => { prepare--; devancer(); });
-      devancer();
+      demander(q.i, q.j).then((d) => { if (!ferme && !d.env.manque) ranger(nomDe(q.i, q.j), d); }).catch(() => null).finally(() => { prepare--; setTimeout(devancer, 400); }); // un seul à la fois : l'IGN sert d'abord ce qui est à l'écran
     };
     const avances = new Set();
     const charger = () => {
@@ -279,7 +293,7 @@ window.Ville3D = (() => {
         quartiers.set(q.cle, q);
         q.etat = 'charge';
         q.groupes = [];
-        demander(q.i, q.j).then((d) => { if (!ferme && quartiers.get(q.cle) === q) return poser(q, d); }).then(() => { if (!ferme) R.degager?.(); }).catch((e) => { console.warn('Quartier voisin', q.cle, e); setTimeout(() => { if (quartiers.get(q.cle) === q) { oublier(q); suivre(); } }, 6000); }).finally(() => { encours--; if (!ferme) charger(); });
+        demander(q.i, q.j).then((d) => { if (!ferme && quartiers.get(q.cle) === q) return poser(q, d); }).then(() => { if (!ferme) R.degager?.(); }).catch((e) => { console.warn('Quartier voisin', q.cle, e); setTimeout(() => { if (quartiers.get(q.cle) === q) { oublier(q); suivre(); } }, 6000 * (rates.set(q.cle, (rates.get(q.cle) || 0) + 1).get(q.cle))); }).finally(() => { encours--; if (!ferme) charger(); });
       }
       const poses = [...quartiers.values()].filter((q) => q !== base && q.etat === 'pose'), t = performance.now();
       for (const q of poses) if (ecart(q.L, fx, fy) < D) q.vu = t;
@@ -319,7 +333,7 @@ window.Ville3D = (() => {
           if (!file.length) break;
           for (const [k, n] of file.slice(0, 6)) if (n === 'fin') { precharger(k); if (k.q === base) toitsDe(k); }
           const [c, cle] = file[0], g = cle === 'net' ? solNet(c) : await detailler(c);
-          if (ferme || !quartiers.has(c.q.cle)) { liberer(g); if (ferme) return; continue; }
+          if (ferme || quartiers.get(c.q.cle) !== c.q) { liberer(g); if (ferme) return; continue; }
           enScene(c, cle, g);
           await pause();
         }
