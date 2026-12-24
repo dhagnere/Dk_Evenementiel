@@ -8,6 +8,9 @@
   [655579.3, 7104561.1, { teinte: '#7f7164', mat: 'bois' }],
   [655536.3, 7104581, { teinte: '#7f7164', mat: 'bois' }],
   [655561.2, 7104578.2, { teinte: '#7f7164', mat: 'bois' }],
+  // Place Charles-Valentin : passage du cours François-Bart, immeuble bas du sud
+  [656247.55, 7104818.15, { teinte: '#b9b1a2', mat: 'beton' }],
+  [656231.8, 7104783.3, { teinte: '#8a5f4c', mat: 'brique', pied: 1 }],
   // Place Turenne et avenue Kléber
   [657527, 7105936, { teinte: '#8a5443', mat: 'brique', pied: 1, raies: 1, fer: 1 }], // banque au coin de l'avenue
   [657516, 7105962, { teinte: '#a87a66', mat: 'brique', pied: 1, fer: 1 }],

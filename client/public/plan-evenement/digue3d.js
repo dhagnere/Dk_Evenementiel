@@ -141,6 +141,7 @@ window.Digue3D = (() => {
     for (let i = 0; i < ne; i++) {
       const E = lire(f.e[Math.min(i, f.e.length - 1)], L), y0 = bas + i * hf, y1 = y0 + hf, s = E.fond || f.b;
       paroi(-w, w, y0, i === ne - 1 ? H : y1, 0.02, s);
+      if (!E.fond) for (const [u, v, q] of f.pans || []) paroi(-w + (L * u) / 100, -w + (L * v) / 100, y0, i === ne - 1 ? H : y1, 0.024, q);
       if (f.damier && !E.fond) { const k = rgb(f.damier), n = Math.round(L / 0.5); for (let a = 0; a < n; a++) for (let b = 0; b < Math.floor(hf / 0.42); b++) if ((a + b) % 2) pan(-w + (L * a) / n + 0.05, -w + (L * (a + 1)) / n - 0.05, y0 + b * 0.42 + 0.05, y0 + b * 0.42 + 0.34, 0.026, k); }
       if (f.raies) for (let y = y0 + 0.25; y < y1 - 0.2; y += 0.55) pan(-w, w, y, y + 0.2, 0.03, PC);
       if (f.tr) { const k = rgb(f.tr), l = E.l; for (let a = 0; a <= l.length; a++) { const u = a ? l[a - 1].x1 + 0.12 : -w, v = a < l.length ? l[a].x0 - 0.12 : w; if (v - u > 0.12) pan(u + (a ? 0 : 0.1), v - (a < l.length ? 0 : 0.1), y0 + 0.8, y1 - 0.4, 0.028, k); } }

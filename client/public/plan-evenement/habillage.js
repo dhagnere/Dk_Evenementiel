@@ -32,9 +32,9 @@
     const l = [...com], X0 = s.x - W / 2, Y1 = s.y + H / 2;
     for (const [X, Y, n, g, c, t, o] of (typeof window === 'undefined' ? self : window).COMMERCES_RELEVES || []) {
       const x = X - X0, y = Y1 - Y; if (x < -900 || x > W + 900 || y < -900 || y > H + 900) continue;
-      const k = cleNom(n), i = l.findIndex((o) => cleNom(o.n) === k && Math.hypot(o.x - x, o.y - y) < 40);
+      const k = cleNom(n), i = !k ? -1 : l.findIndex((o) => !o.ici && cleNom(o.n) === k && Math.hypot(o.x - x, o.y - y) < 40);
       if (i >= 0) { l[i] = { ...l[i], c, ...(t ? { t } : {}), ...(o ? { x, y, ...o } : {}) }; continue; }
-      const j = l.findIndex((o) => !o.c && Math.hypot(o.x - x, o.y - y) < 4), e = { x, y, n, g, c, ...(t ? { t } : {}), ...o };
+      const j = l.findIndex((o) => !o.c && !o.ici && Math.hypot(o.x - x, o.y - y) < 4), e = { x, y, n, g, c, ...(t ? { t } : {}), ...o };
       if (j >= 0) l[j] = e; else l.push(e);
     }
     for (const [X, Y, r, noms] of (typeof window === 'undefined' ? self : window).COMMERCES_RUES || []) {

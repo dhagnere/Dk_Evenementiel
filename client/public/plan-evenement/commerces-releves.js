@@ -17,13 +17,21 @@
   [655983, 7105002, 'Quai 17', 'table', ['#5d6a78', '#1f2f4a', '#f2f2ee']],
   [655932, 7104974, 'Centre d’archives du Nord', 'service', ['#4a3a33', '#4a3a33', '#f0ece4']],
   // Autour de la tour du Leughenaer : l : largeur sur le mur, r : longueur du retour après l'angle (septembre et octobre 2025)
-  [656319.6, 7105136.8, 'L’Aréna', 'table', ['#4a4139', '#1b1b1e', '#f2f2ee'], '', { ici: 1, l: 10.4, r: 7 }],
+  [656319.6, 7105136.8, 'L’Aréna', 'table', ['#4a4139', '#1b1b1e', '#f2f2ee'], '', { ici: 1, l: 10.4, r: 10 }],
   [656329.4, 7105132.1, 'Restaurant La Maison', 'table', ['#a8242e', '#3a2a26', '#f2ead8'], '', { ici: 1, l: 11, r: 5 }],
   [656314.6, 7105157.6, 'À Mi-Chemin', 'table', ['#6d7276', '#2c3034', '#f0f0ec'], '', { ici: 1, l: 7.2, e: 'seul' }],
   [656315.5, 7105165.9, 'Aux Indépendants', 'table', ['#e6e4de', '#2b3038', '#e39a5a'], '', { ici: 1, l: 9, e: 'seul' }],
   [656327.7, 7105070.6, 'Du Bol', 'table', ['#4f6360', '#e6dfc8', '#3a3a34'], '', { ici: 1, l: 6 }],
   [656328.1, 7105063.6, 'Aux Dames du Minck', 'table', ['#a8283a', '#a8283a', '#f6e9d0'], '', { ici: 1, l: 6.4 }],
   [656328.5, 7105057.2, 'Petite Marée', 'table', ['#4f5a56', '#5b6660', '#f0ede2'], '', { ici: 1, l: 5.6 }],
+  // Rue Jean-Jaurès et place Charles-Valentin (septembre 2025)
+  [656230.9, 7104888.1, '', 'service', ['#8d9296', '#8d9296', ''], '', { ici: 1, l: 4.6 }],
+  [656232.2, 7104893.9, 'Au Garage à vélos', 'bazar', ['#3a4a44', '#e9ebe6', '#2a8a5a'], '', { ici: 1, l: 3.2 }],
+  [656233.2, 7104898.1, '', 'vide', ['#8d9296', '#8d9296', ''], '', { ici: 1, l: 4.4 }],
+  [656234.3, 7104903.0, 'Quality Barber', 'service', ['#26302f', '#2a3433', '#f0f0ec'], '', { ici: 1, l: 4.8 }],
+  [656237.3, 7104916.3, 'Candy Market', 'bouche', ['#1d1d1f', '#1d1d1f', '#f4f4f2'], '', { ici: 1, l: 4.2 }],
+  [656239.0, 7104924.1, 'Confiance Déménagement', 'service', ['#b9b6ae', '#f1f0ec', '#2f5aa8'], '', { ici: 1, l: 6.8 }],
+  [656240.8, 7104932.0, '', 'service', ['#3a3f45', '#3a3f45', ''], '', { ici: 1, l: 7.6 }],
   // Rue Clemenceau
   [656152, 7104575, 'Jeff de Bruges', 'bouche', ['#1f5f66', '#1f3d44', '#e9e4d8']],
   [656161, 7104678, 'Go Mobile', 'service', ['#22272d', '#22272d', '#58b4e8']],

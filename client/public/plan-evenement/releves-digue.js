@@ -7,6 +7,7 @@
  * r : rez-de-chaussée, e : étages du bas vers le haut (le dernier dessin se répète si la maison est plus haute), c : couronnement
  * n : enseignes [nom, fond, lettres, de %, à %]   k : véranda ou kiosque   d : nom peint sur la façade [nom, étage]
  * plat : hauteur en mètres d'un toit plat, quand le LiDAR est plus ancien que le bâtiment ou le lit mal
+ * pans : parties des étages dans une autre matière [de %, à %, mur]
  * nv : nombre d'étages au-dessus du rez-de-chaussée quand la hauteur mesurée ne suffit pas à le deviner
  *
  * Un étage se lit de gauche à droite, vu de la mer : un signe, une largeur en % de la façade, une couleur après « / ». « #couleur| » en

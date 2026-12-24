@@ -20,7 +20,7 @@ window.Facades3D = (() => {
   }, 1);
 
   // ————— Devantures —————
-  /** Couleurs de devanture par genre : [boiserie, fond de l'enseigne, lettres], et rang du motif de vitrine (vue3d.js : 0 rayons, 1 mode, 2 pain, 3 stores). */
+  /** Couleurs de devanture par genre : [boiserie, fond de l'enseigne, lettres], et rang du motif de vitrine (vue3d.js : 0 rayons, 1 mode, 2 pain, 3 stores, 4 salle de café). */
   const DEVANTURES = {
     mode: [['#2e3338', '#2e3338', '#f1efe9'], ['#e2e0d9', '#e2e0d9', '#2a2a2a'], ['#27474d', '#27474d', '#f3ead6'], ['#5a2328', '#5a2328', '#f6e9d8']],
     bouche: [['#7a4a26', '#6b3f20', '#ffe9c4'], ['#33564a', '#33564a', '#f4ead2'], ['#a02b22', '#a02b22', '#fff3e0'], ['#d9c9a6', '#5a3a22', '#f7e6c4']],
@@ -31,7 +31,7 @@ window.Facades3D = (() => {
   };
   /** Couleurs d'une devanture : relevées sur photo, sinon tirées de son genre. */
   const palette = (q, n) => { const l = DEVANTURES[q.g] || DEVANTURES.service; return q.c || l[Math.floor(hasard(n, 3) * l.length)]; };
-  const MOTIF = { mode: 1, bouche: 2, table: 2, service: 3, pharmacie: 0, fleurs: 0, hotel: 3, bazar: 0, vide: 3 };
+  const MOTIF = { mode: 1, bouche: 2, table: 4, service: 3, pharmacie: 0, fleurs: 0, hotel: 3, bazar: 0, vide: 3 };
   /**
    * Devanture entre s0 et s1, au pied d'un mur : vitrine, porte, bandeau et enseigne. r0 : retrait sous une arcade.
    * q : { n nom, g genre, c couleurs relevées [boiserie, enseigne, lettres], t toile du store } ; sans genre, un local commercial dont on ne sait pas l'occupant.
@@ -43,10 +43,10 @@ window.Facades3D = (() => {
     if (!r0) Q(s0, s1, 0, rez, 0, F.pied, t);
     V(g(o), d(o), 0, rez - 0.05, o - 0.02, o, B);
     const porte = q.porte === 0 && q.g !== 'vide' ? null : q.porte === 1 ? (w > 1.4 ? (w0 + w1) / 2 - 0.5 : null) : w > 2.6 ? (hasard(n, 5) < 0.5 ? w0 + 0.12 : w1 - 1.12) : null, pans = porte === null ? (w > 0.4 ? [[w0 + 0.1, w1 - 0.1]] : []) : [[w0 + 0.12, porte - 0.08], [porte + 1.08, w1 - 0.12]].filter(([a, b]) => b - a > 0.4);
-    const vg = (MOTIF[q.g] ?? 3) / 4;
+    const vg = (MOTIF[q.g] ?? 3) / 8;
     for (const [a, b] of pans) {
       if (q.g === 'vide') { Q(a, b, b0, b1, o + 0.02, F.cad, rgb('#c9c7c0')); continue; }
-      F.vitr.q(at(a, b0, o + 0.02), at(b, b0, o + 0.02), at(b, b1, o + 0.02), at(a, b1, o + 0.02), [1, 1, 1], [[vg, 0], [vg + 0.25, 0], [vg + 0.25, 1], [vg, 1]]);
+      F.vitr.q(at(a, b0, o + 0.02), at(b, b0, o + 0.02), at(b, b1, o + 0.02), at(a, b1, o + 0.02), [1, 1, 1], [[vg, 0], [vg + 0.125, 0], [vg + 0.125, 1], [vg, 1]]);
       const k = Math.max(1, Math.round((b - a) / 1.7)); for (let i = 1; i < k; i++) { const u = a + ((b - a) * i) / k; V(u - 0.03, u + 0.03, b0, b1, o, o + 0.05, B); }
       V(a - 0.05, b + 0.05, b0 - 0.08, b0, o, o + 0.07, B);
     }
@@ -76,7 +76,7 @@ window.Facades3D = (() => {
     const f = b.digue.f, l = !f.n ? [] : Array.isArray(f.n[0]) ? f.n : [f.n], e = l[droite ? l.length - 1 : 0], rez = String(f.r || 'c84');
     if (f.k || (!e && !/(^|[ |])c\d/.test(rez))) return null;
     const c = (b.cor?.coms && (b.com || [])[droite ? b.com.length - 1 : 0])?.n, bois = f.m && /^#/.test(f.m) ? f.m : '#3c4248';
-    return { n: c ?? e?.[0] ?? '', g: 'table', c: [bois, e?.[1] || bois, e?.[2] || '#ffffff'], releve: 1 };
+    return { n: c ?? e?.[0] ?? '', g: 'table', c: [bois, e?.[1] || bois, e?.[2] || '#ffffff'], ...(typeof f.store === 'string' ? { t: f.store } : {}), releve: 1 };
   };
   /**
    * Murs d'un bâtiment, l'extérieur à gauche du sens de marche, avec la portion que chaque commerce y occupe. Un commerce qui touche
