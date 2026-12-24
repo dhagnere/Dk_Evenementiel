@@ -150,8 +150,11 @@ window.Edifices = (() => {
     { m: 'sable', dessus: 1, p: Array.from({ length: 28 }, (_, i) => [655929.3 + 12.5 * Math.cos((i * Math.PI) / 14), 7104380.9 + 12.5 * Math.sin((i * Math.PI) / 14)]) }, // rond du kiosque de la Marine
     { m: 'macadam', p: [[655918, 7105142], [655874, 7105077], [655953, 7105020], [655974, 7105046], [656000, 7105079], [656021, 7105110], [655983, 7105139], [655974, 7105128], [655942, 7105124], [655937, 7105140]] }, { m: 'pelouse', dessus: 1, p: [[655899, 7105087], [655914, 7105110], [655929, 7105133], [655935, 7105134], [655931, 7105108], [655969, 7105081], [655967, 7105066], [655959, 7105055], [655952, 7105046], [655949, 7105049]] },
     { m: 'pelouse', dessus: 1, p: [[655945, 7105124], [655980, 7105099], [656001, 7105083], [656012, 7105097], [655974, 7105125], [655962, 7105133]] }, // cour et jardin de Dock 28, encore en chantier sur la photo aérienne
+    { m: 'dalles', dessus: 1, p: [[653717.5, 7103730.5], [653762.5, 7103740.5], [653765.3, 7103716], [653779, 7103713.4], [653779.6, 7103711.2], [653741, 7103704.6], [653708.4, 7103706.2], [653706.8, 7103712]] }, // place de la mairie de Saint-Pol
     { m: 'dallesGrises', dessus: 1, p: Array.from({ length: 28 }, (_, i) => [653749.6 + 12.6 * Math.cos((i * Math.PI) / 14), 7103717.6 + 12.6 * Math.sin((i * Math.PI) / 14)]) }, // rond du kiosque de Saint-Pol
     { m: 'dalles', dessus: 2, p: [[656591.6, 7106077.5], [656649.7, 7106092.2], [656651.5, 7106079], [656630, 7106076.4], [656613, 7106074.4], [656593.1, 7106069]] }]; // perré et terrasse du poste de secours des Alliés, 2 : par-dessus le sable
+  /** Stationnements de la BD TOPO qui n'existent plus : place de la Gare depuis 2018, trottoir du parc de l'Écluse-de-Bergues. */
+  const SANS_PARKING = [[655691, 7104054], [655818, 7104184]];
   const MIROIRS = [660844, 7107354];
   /** Noms à afficher, absents de la BD TOPO ou mal écrits : nom, nature, Lambert 93. */
   const NOMS = [
@@ -203,6 +206,7 @@ window.Edifices = (() => {
       if (env.pts) for (const [X, Y, d, t] of window.TERRASSES || []) env.pts.push({ k: 'Ouvrage', d: '', n: '', h: 0, x: px(X), y: py(Y), ry: Math.atan2(Math.sin((d * Math.PI) / 180), -Math.cos((d * Math.PI) / 180)), mon: 'terrasse', t });
       // Blockhaus : béton brut, sans fenêtres ni toit ; celui de la plage de Leffrinckoucke est couvert de miroirs
       for (const b of bats) if (!b.mon && /blockhaus/i.test(b.n || '') && b.s < 420) { const x = (b.x0 + b.x1) / 2, y = (b.y0 + b.y1) / 2; b.mon = { k: 'blockhaus', x, y, ry: 0, X: Math.round(x + site.x), Y: Math.round(site.y - y) }; if (Math.hypot(x - px(MIROIRS[0]), y - py(MIROIRS[1])) < 9) b.mon.m = 1; }
+      if (env.parc) env.parc = env.parc.filter((r) => { const l = r[0] || [], n = l.length || 1, x = l.reduce((t, p) => t + p[0], 0) / n, y = l.reduce((t, p) => t + p[1], 0) / n; return !SANS_PARKING.some(([X, Y]) => Math.hypot(x - px(X), y - py(Y)) < 13); });
       env.sols = SOLS.map((o) => ({ ...o, p: o.p.map(([X, Y]) => [px(X), py(Y)]) }));
       for (const z of zones) if (z.k === 'Camping' && z.p?.[0]) env.sols.push({ m: 'sable', herbe: 0.42, p: z.p[0] });
       for (const z of zones) if (z.k === 'Espace public' && /parc|jardin/i.test(z.n || '') && z.p?.[0]) env.sols.push({ m: 'pelouse', photo: 0.22, p: z.p[0] });

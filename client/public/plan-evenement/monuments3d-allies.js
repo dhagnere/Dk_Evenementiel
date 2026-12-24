@@ -9,7 +9,7 @@
   Object.assign(MAT, {
     betonClair: () => m('#cbc6ba', { ...deux, roughness: 0.92 }),
     betonMarche: () => m('#c4c0b5', { ...deux, roughness: 0.92 }), verreTurquoise: () => toile('verre-marsouin', 256, 64, (g) => { for (let i = 0; i < 32; i++) { g.fillStyle = ['#7cc3c6', '#8fd0d1', '#69b1b6', '#a3dbda'][i % 4]; g.fillRect(i * 8, 0, 8, 64); g.fillStyle = 'rgba(255,255,255,.4)'; g.fillRect(i * 8, 0, 1, 64); } }, { roughness: 0.2, metalness: 0.2 }),
-    acierGris: () => m('#5d6468', { roughness: 0.45, metalness: 0.5 }), vitreAllies: () => m('#8fb0ba', { ...deux, roughness: 0.12, metalness: 0.3, transparent: true, opacity: 0.55 }), boisBanc: () => m('#8a4f37', { roughness: 0.85 }),
+    acierGris: () => m('#5d6468', { roughness: 0.45, metalness: 0.5 }), vitreAllies: () => m('#8fb0ba', { ...deux, roughness: 0.12, metalness: 0.3, transparent: true, opacity: 0.55 }), boisBanc: () => m('#6d4230', { roughness: 0.85 }),
     graminee: () => m('#a8a662', { roughness: 1 }), arbuste: () => m('#6f8150', { roughness: 1 }), plafondClair: () => m('#e9e7e0', { ...deux, roughness: 0.8, emi: '#fff2d8', emissiveIntensity: 0.35 }),
   });
   /** Du Lambert 93 au repère du modèle. */
@@ -20,7 +20,11 @@
   /** Mur d'une épaisseur e entre deux points : pied et tête à des hauteurs données. */
   const muret = (D, a, b, e, y0, y1, mat = 'betonClair') => { const l = long(a, b), E = D.sous((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, tour(a, b)); for (const z of [-e / 2, e / 2]) E.mur(mat, [-l / 2, z], [l / 2, z], y0, y1); for (const x of [-l / 2, l / 2]) E.mur(mat, [x, -e / 2], [x, e / 2], y0, y1); E.boite('betonMarche', l + 0.04, 0.05, e + 0.04, 0, y1, 0); };
   /** Muret qui suit la pente du sol, h mètres au-dessus. */
-  const rampant = (D, sol, a, b, e, h, mat) => { const n = Math.max(1, Math.round(long(a, b) / 1.4)); for (let i = 0; i < n; i++) { const p = [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n], q = [a[0] + ((b[0] - a[0]) * (i + 1)) / n, a[1] + ((b[1] - a[1]) * (i + 1)) / n], y = Math.max(sol(...p), sol(...q)); muret(D, p, q, e, y - 1.2, y + h, mat); } };
+const rampant = (D, sol, a, b, e, h, mat = 'betonClair') => {
+    const n = Math.max(1, Math.round(long(a, b) / 1.4)), l = long(a, b), v = [(-(b[1] - a[1]) / l) * (e / 2), ((b[0] - a[0]) / l) * (e / 2)], P = Array.from({ length: n + 1 }, (_, i) => { const x = a[0] + ((b[0] - a[0]) * i) / n, z = a[1] + ((b[1] - a[1]) * i) / n; return [x, z, sol(x, z)]; }), q = ([x, z], s, y) => [x + v[0] * s, y, z + v[1] * s];
+    for (let i = 0; i < n; i++) { const A = P[i], B = P[i + 1], y = A[2] + h, w = B[2] + h; for (const s of [-1, 1]) D.face(mat, q(A, s, A[2] - 0.8), q(B, s, B[2] - 0.8), q(B, s, w), q(A, s, y)); D.face('betonMarche', q(A, -1, y), q(B, -1, w), q(B, 1, w), q(A, 1, y)); }
+    for (const A of [P[0], P[n]]) D.face(mat, q(A, -1, A[2] - 0.8), q(A, 1, A[2] - 0.8), q(A, 1, A[2] + h), q(A, -1, A[2] + h));
+  };
   /** Volée de marches : part de [x, z] au niveau y0 et monte vers +z ; n marches de pas p et de hauteur c. */
   const volee = (D, x, z, w, y0, n, p, c, bas = y0 - 0.6) => { for (let i = 0; i < n; i++) D.boite('betonMarche', w, y0 + c * (i + 1) - bas, p * (n - i), x, bas, z + (p * (n + i)) / 2); };
   const rampe = (D, a, b, h = 0.95, n = 2) => { for (let k = 0; k < n; k++) D.k.bar([a[0], a[1] + h - k * 0.42, a[2]], [b[0], b[1] + h - k * 0.42, b[2]], 0.024, MAT.acierGris(), 5); const c = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 1.5)); for (let i = 0; i <= c; i++) { const t = i / c, u = a.map((v, j) => v + (b[j] - v) * t); D.k.bar(u, [u[0], u[1] + h, u[2]], 0.024, MAT.acierGris(), 5); } };
