@@ -638,7 +638,7 @@ self.Toits3D = (() => {
         const s = (lots[k] ||= { p: [], n: [], u: [], c: [] }), kuv = k === 'mur' ? 1 / 1.76 : 1;
         const tri = P.length === 3 && !trou ? [[0, 1, 2]] : P.length === 4 && !trou && genre !== 'pan' ? [[0, 1, 2], [0, 2, 3]] : X.ShapeUtils.triangulateShape(P.map(V2), trou ? [trou.map(V2)] : []);
         const pts = trou ? [...P, ...trou.map(([x, y]) => { const [u, v] = local(t, x, y); return [x, y, cote(a, u, v)]; })] : P, tex = trou ? [...uv, ...trou.map(() => uv[0])] : uv;
-        const S = pts.map((p) => o.P(p[0], p[1], p[2])), n = [N[0], N[2], N[1]];
+        const S = pts.map((p) => o.P(p[0], p[1], p[2] + (b.base || 0))), n = [N[0], N[2], N[1]];
         for (const f of tri) {
           const [A, B, C] = f.map((i) => S[i]), x = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], y = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
           const sens = (x[1] * y[2] - x[2] * y[1]) * n[0] + (x[2] * y[0] - x[0] * y[2]) * n[1] + (x[0] * y[1] - x[1] * y[0]) * n[2];

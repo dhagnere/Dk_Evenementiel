@@ -27,7 +27,7 @@ window.Ville3D = (() => {
   const ranger = (cle, d) => { reserve.delete(cle); reserve.set(cle, d); while (reserve.size > GARDE.donnees) reserve.delete(reserve.keys().next().value); };
 
   const creer = (v) => {
-    const { sc, P, x, Z0, B, nset, box, E, rel, R, rn, cam, sz, textes, lampes, ombrer, outils: o } = v;
+    const { sc, P, Ps, x, Z0, B, nset, box, E, rel, R, rn, cam, sz, textes, lampes, ombrer, outils: o } = v;
     const quartiers = new Map(), site = x.S.site;
     let ferme = false, foyer = [v.cxm, v.cym], cap = [0, 0], visee = null, allure = [0, 0], tSuivi = 0;
     /** Distance d'une zone au point regardé, ou à celui vers lequel on se dirige. */
@@ -192,7 +192,10 @@ window.Ville3D = (() => {
       const ajout = (g) => { TR.eclairer(g); if (env.mer) Mer3D.flotter(g); sc.add(g); q.groupes.push(g); return g; };
       await pause(); // les données arrivent de l'atelier : les relire a déjà pris du temps
       if (!vif()) return;
-      env.souterrain = Tunnels3D.creer(env, P, { largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] });
+      await Relief.relever(q.cle, L, env, (r) => Math.max(4, r.l || 0) + 3.7);
+      if (!vif()) return;
+      Relief.asseoir(env.b);
+      env.souterrain = Tunnels3D.creer(env, Ps, { alt: Relief.alt, largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] });
       { const l = Parcs3D.longeMur(env); d.buissons = d.buissons.filter((t) => !l(t)); }
       const couvert = (t) => !env.souterrain.ouvert(t[0], t[1]);
       if (!env.souterrain.vide) { d.a = d.a.filter(couvert); d.buissons = d.buissons.filter(couvert); ajout(env.souterrain.g); if (env.souterrain.obstacles) o.solide(env.souterrain.obstacles); }
@@ -205,17 +208,17 @@ window.Ville3D = (() => {
           await pause();
           if (!vif()) return;
         }
-        ajout(OU.poser(env, P, { largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] }));
+        ajout(OU.poser(env, P, { alt: Relief.alt, largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] }));
         await pause();
         if (!vif()) return;
         if (env.releves?.length) { d.a = d.a.filter(couvert); d.buissons = d.buissons.filter(couvert); } // rien ne pousse à travers une rampe
-        ajout(TR.buts(env.sport, P));
+        ajout(TR.buts(env.sport, Ps));
         await pause();
         if (!vif()) return;
-        for (const g of o.garer(env, (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), (px, py) => (env.mer ? env.mer.altitude(px, py) : 0) + env.souterrain.dalle(px, py))) ajout(g);
+        for (const g of o.garer(env, (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), (px, py) => Relief.alt(px, py) + env.souterrain.dalle(px, py))) ajout(g);
         await pause();
         if (!vif()) return;
-        ajout(o.solide(Edifices3D.enceintes(env, P, { RT: env.r, largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] })));
+        ajout(o.solide(Edifices3D.enceintes(env, Ps, { RT: env.r, largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] })));
         await pause();
         if (!vif()) return;
       }
@@ -369,12 +372,13 @@ window.Ville3D = (() => {
       minuteur ||= setTimeout(suivre, 180);
       cam.updateMatrixWorld();
       pyr.setFromProjectionMatrix(mat.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+      fond.position.y = Relief.alt(...foyer) - 2.7;
       const loin = sc.fog.far + 120;
       // Hors de portée, un quartier gardé ne coûte que de la mémoire
       for (const q of quartiers.values()) if (q !== base && q.L) { const pres = ecart(q.L, cam.position.x + v.cxm, cam.position.z + v.cym) < loin; for (const g of q.groupes || []) g.visible = pres; }
       for (const q of quartiers.values()) for (const c of q.cases || []) {
         const cx = (c.r[0] + c.r[2]) / 2, cy = (c.r[1] + c.r[3]) / 2;
-        boule.center.set(...P(cx, cy, c.haut / 2));
+        boule.center.set(...Ps(cx, cy, c.haut / 2));
         boule.radius = 150 + c.haut / 2;
         const vu = ecart(c.r, ...foyer) < sz + 60 || (boule.center.distanceTo(cam.position) < loin + 150 && pyr.intersectsSphere(boule));
         if (c.loin) c.loin.visible = vu && (!c.fin || c.passe);

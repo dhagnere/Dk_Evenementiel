@@ -44,7 +44,7 @@ window.Lointain3D = (() => {
   const travee = (b) => (b.st === 'barre' ? 3.1 : b.st === 'ville' && (!b.an || b.an < 1950) ? 2.05 : b.st && b.st !== 'recon' ? 2.9 : 3);
 
   /** o : outils de la vue (vue3d.js). Rend la fonction qui dessine une liste de bâtiments d'un quartier. */
-  const creer = ({ P, Faces, ms, tx, cv, FEN, LUEUR, eclairable, col, teinteMur, cxm, cym, site }) => {
+  const creer = ({ P: P0, Faces, ms, tx, cv, FEN, LUEUR, eclairable, col, teinteMur, cxm, cym, site }) => {
     const fac = O.texture('loin', 512, 512, (g) => {
       g.fillStyle = '#fff'; g.fillRect(0, 0, 512, 512);
       for (let y = 0; y < 2; y++) for (let q = 0; q < 2; q++) {
@@ -63,12 +63,14 @@ window.Lointain3D = (() => {
       eclairable(s); Object.assign(s.uniforms, FEN);
       s.fragmentShader = 'uniform float partF,forceF;\n' + LUEUR + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nvec2 cF=floor(vUv*2.),qF=fract(vUv*2.);float rF=fract(sin(dot(cF,vec2(12.9898,78.233)))*43758.5453);if(qF.x>.32&&qF.x<.69&&qF.y>.27&&qF.y<.76)totalEmissiveRadiance+=lueur(fract(rF*31.7))*step(rF,partF)*forceF;');
     };
-    const UNI = [[0.01, 0.01], [0.02, 0.01], [0.02, 0.02], [0.01, 0.02]], VITRE = col('#4a5a63');
+    const UNI = [[0.01, 0.01], [0.02, 0.01], [0.02, 0.02], [0.01, 0.02]], VITRE = col('#4a5a63'), SOCLE = col('#7d766b');
     return (l, env) => {
       const w = new Faces(), toits = new Faces(), G = new X.Group(), vol = new X.Group(), L = env.L, LW = L[2] - L[0], LD = L[3] - L[1];
       const mt = env.toit ||= Object.assign(ms({ roughness: 0.95, map: Appareil.jeter(tx(cv(LW * KT, LD * KT, (c, cw, ch) => { c.filter = 'saturate(.95) brightness(.76) contrast(.95)'; c.drawImage(env.photo, 0, 0, cw, ch); }))) }), { userData: { propre: true } });
       const uvT = (p) => [(p[0] - L[0]) / LW, 1 - (p[1] - L[1]) / LD];
       for (const b of l) {
+        const y0 = b.base || 0, P = (x, y, h = 0) => P0(x, y, h + y0); // chaque bâtiment part de son propre rez-de-chaussée
+        Relief.socle(b, (p, q, a, z) => w.q(P(...p, a), P(...q, a), P(...q, z), P(...p, z), SOCLE, UNI));
         if (b.mon) { const v = Monuments3D.dessiner(b, { P, loin: true }); if (v) vol.add(v); continue; }
         if (b.g || b.clo) { const v = ED.volumes(b, { P, loin: true }); if (v) vol.add(v); if (b.g === 'tribune') continue; }
         const f = b.digue?.f, mat = f && Digue3D.mur(f.b), brique = mat ? mat.t === 'brique' : !b.mat || /brique/.test(b.mat);

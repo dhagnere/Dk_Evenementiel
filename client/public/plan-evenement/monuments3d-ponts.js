@@ -80,7 +80,7 @@
   };
   // ————— Pont Ghesquière, Saint-Pol : deux arcs de béton blanc et leurs suspentes, au-dessus du boulevard Simone-Veil —————
   STATUES['pont-ghesquiere'] = () => {
-    const D = new Dessin(), y = Ouvrages3D.HAUT, H = 6.2, n = 18, arcs = [[[-12.1, 18.3], [-2.2, -9.3]], [[-2.6, 19.1], [7.6, -7.6]]], h = (t) => H * 4 * t * (1 - t);
+    const D = new Dessin(), y = 0.24, H = 6.2, n = 18, arcs = [[[-12.1, 18.3], [-2.2, -9.3]], [[-2.6, 19.1], [7.6, -7.6]]], h = (t) => H * 4 * t * (1 - t);
     for (const [a, b] of arcs) {
       for (let i = 0; i < n; i++) fer(D, pt(mi(a, b, i / n), y + h(i / n)), pt(mi(a, b, (i + 1) / n), y + h((i + 1) / n)), 0.75, 0.55, 'betonPont');
       fer(D, pt(a, y - 0.15), pt(b, y - 0.15), 1.15, 0.6, 'betonPont');

@@ -4,6 +4,8 @@
  * d'une tente, sous un câble ou sur un passe-câble, pas à travers une barrière. Coordonnées de la scène, en mètres.
  */
 window.Obstacles = (() => {
+  /** Hauteur du sol en un point de la scène : un obstacle se juge d'après ce qui dépasse sous les yeux du promeneur. Réglé par vue3d.js. */
+  let sol = () => 0;
   const THREE = window.THREE, PAS = 0.1, N = 40, BAS = 0.32, HAUT = 1.72; // carreaux de 4 m, créés seulement où il y a quelque chose
 
   const couche = () => {
@@ -45,7 +47,7 @@ window.Obstacles = (() => {
         if (!m.isMesh || m.isInstancedMesh) return;
         const p = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : p.count;
         for (let i = 0; i + 2 < n; i += 3) {
-          let T = [0, 1, 2].map((k) => { v.fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(m.matrixWorld); return [v.x, v.y, v.z]; });
+          let T = [0, 1, 2].map((k) => { v.fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(m.matrixWorld); return [v.x, v.y - sol(v.x, v.z), v.z]; });
           const y = T.map((q) => q[1]);
           if (Math.max(...y) < BAS || Math.min(...y) > HAUT) continue;
           if (Math.min(...y) < BAS) T = couper(T, BAS, 1);
@@ -83,5 +85,5 @@ window.Obstacles = (() => {
       },
     };
   };
-  return { couche };
+  return { couche, regler: (f) => { sol = f; } };
 })();

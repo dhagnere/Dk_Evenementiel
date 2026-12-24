@@ -276,7 +276,7 @@ window.Littoral = (() => {
     };
     /** Part de l'estran sous l'eau, comptée depuis la basse mer. */
     const part = (m) => (1 - SEC) * (1 - niveau(m) / BASSE);
-    return { zone, plan, altitude, niveau, part, recouvert, suitMaree, nu, sterile, profond, ds, mer: (x, y) => ds(x, y) < 0, image, N, OX, OY, COTE, BASSE, HAUTE, lignes, digues, platiers, sable, galets };
+    return { zone, plan, altitude, niveau, part, recouvert, suitMaree, nu, sterile, profond, ds, dSable, hautes, mer: (x, y) => ds(x, y) < 0, image, N, OX, OY, COTE, BASSE, HAUTE, lignes, digues, platiers, sable, galets };
   };
 
   /** Un seul calcul par lieu ; null loin des côtes ou si l'IGN ne répond pas. */

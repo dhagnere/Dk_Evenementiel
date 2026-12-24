@@ -357,15 +357,15 @@ window.Terrain3D = (() => {
   });
 
   // ————— Éclairage public —————
-  const COM = { lampes: { value: null }, zoneL: { value: new X.Vector4(0, 0, 1, 1) }, nuitL: { value: 0 } };
+  const COM = { lampes: { value: null }, zoneL: { value: new X.Vector4(0, 0, 1, 1) }, nuitL: { value: 0 }, solL: { value: 0 } };
   const VS = 'varying vec3 vMonde;\n', VF = `#include <project_vertex>
 vec4 pMonde=vec4(transformed,1.);
 #ifdef USE_INSTANCING
 pMonde=instanceMatrix*pMonde;
 #endif
 vMonde=(modelMatrix*pMonde).xyz;`;
-  const FS = 'varying vec3 vMonde;uniform sampler2D lampes;uniform vec4 zoneL;uniform float nuitL;\n', FF = `#include <emissivemap_fragment>
-if(nuitL>0.){vec2 qL=(vMonde.xz-zoneL.xy)/zoneL.zw;totalEmissiveRadiance+=diffuseColor.rgb*texture2D(lampes,vec2(qL.x,1.-qL.y)).rgb*(1.-smoothstep(3.5,10.,vMonde.y))*nuitL;}`;
+  const FS = 'varying vec3 vMonde;uniform sampler2D lampes;uniform vec4 zoneL;uniform float nuitL,solL;\n', FF = `#include <emissivemap_fragment>
+if(nuitL>0.){vec2 qL=(vMonde.xz-zoneL.xy)/zoneL.zw;totalEmissiveRadiance+=diffuseColor.rgb*texture2D(lampes,vec2(qL.x,1.-qL.y)).rgb*(1.-smoothstep(3.5,10.,vMonde.y-solL))*nuitL;}`;
   const eclairable = (s) => {
     Object.assign(s.uniforms, COM);
     s.vertexShader = VS + s.vertexShader.replace('#include <project_vertex>', VF);
@@ -537,6 +537,7 @@ diffuseColor.rgb*=mix(1.,.72+dM*.56,clamp(1.-gS.r-gS.g-gS.b-sableS,0.,1.))*mix(1
     };
     /** Recentre la carte de lumière sur le point (x, y) s'il s'approche de son bord. */
     const centrer = (x, y) => {
+      COM.solL.value = Relief.alt(x, y); // la portée d'un lampadaire se compte depuis la rue
       if (Math.abs(x - (L[0] + L[2]) / 2) < 330 && Math.abs(y - (L[1] + L[3]) / 2) < 330) return;
       const a = Math.round(x) - w / 2, b = Math.round(y) - h / 2;
       L = [a, b, a + w, b + h];

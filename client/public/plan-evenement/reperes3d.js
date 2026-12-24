@@ -27,7 +27,7 @@ window.Reperes3D = (() => {
     const ruban = (l, H) => {
       const n = l.p.length, po = [], u = [], id = [];
       l.p.forEach(([a, b, c, d], i) => {
-        po.push(...P(a + (d * H) / 2, b - (c * H) / 2, 0.035), ...P(a - (d * H) / 2, b + (c * H) / 2, 0.035));
+        po.push(...P(a + (d * H) / 2, b - (c * H) / 2, 0.06), ...P(a - (d * H) / 2, b + (c * H) / 2, 0.06));
         u.push(i / (n - 1), 1, i / (n - 1), 0);
         if (i < n - 1) id.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
       });
@@ -77,7 +77,7 @@ window.Reperes3D = (() => {
           g.font = `700 400px ${police}`;
           g.fillText(t[1], w / 2, 680, w * 0.96);
         }, -3));
-        m.position.set(...P(l.x, l.y, 0.04));
+        m.position.set(...P(l.x, l.y, 0.09));
         m.userData.d = [l.u, l.v];
         m.receiveShadow = true;
         pas.add(m);

@@ -158,69 +158,6 @@ window.LieuxIGN = (() => {
   };
 
   /**
-   * Ponts au-dessus d'une rue ou d'une voie ferrée : le terrain de la vue est plat, il faut donc dire qui bouge. Marque haut les ponts à
-   * lever (le tablier dépasse le sol des environs), et rend les passages où c'est la rue du dessous qui plonge. hauts, bas : objets de
-   * l'IGN avec leur altitude ; M : sol du LiDAR dans la zone Z ; mouille(x, y) : vrai sur l'eau.
-   */
-  const franchir = (T, hauts, bas, M, Z, mouille) => {
-    const alt = (x, y) => { const i = Math.floor(x - Z[0]), j = Math.floor(y - Z[1]), w = Z[2] - Z[0]; return M && i >= 0 && j >= 0 && i < w && j < Z[3] - Z[1] ? M[j * w + i] : NaN; };
-    const cadre = (l) => l.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [1e9, 1e9, -1e9, -1e9]);
-    const dessous = bas.flatMap((f) => T.hautes(f).map((p) => ({ f, p, b: cadre(p) }))), plonge = [];
-    for (const f of hauts) for (const p of T.hautes(f)) {
-      const b = cadre(p), eau = p.some((q, i) => i && mouille((q[0] + p[i - 1][0]) / 2, (q[1] + p[i - 1][1]) / 2));
-      for (const d of dessous) {
-        if (d.b[0] > b[2] || d.b[2] < b[0] || d.b[1] > b[3] || d.b[3] < b[1]) continue;
-        const n = d.f.properties.nature, fer = 'nombre_de_voies' in d.f.properties && !('largeur_de_chaussee' in d.f.properties), petit = /^(Sentier|Escalier|Piste|Chemin)|empierr/.test(n);
-        if (petit && (eau || !/^(Sentier|Escalier|Piste|Chemin)|empierr/.test(f.properties.nature || 'Sentier'))) continue; // une rue ne s'élève pas pour un sentier de berge
-        for (let i = 1; i < p.length; i++) for (let j = 1; j < d.p.length; j++) {
-          const A = p[i - 1], B = p[i], C = d.p[j - 1], E = d.p[j], u = [B[0] - A[0], B[1] - A[1]], v = [E[0] - C[0], E[1] - C[1]], k = u[0] * v[1] - u[1] * v[0];
-          if (Math.abs(k) < 1e-6) continue;
-          const t = ((C[0] - A[0]) * v[1] - (C[1] - A[1]) * v[0]) / k, s = ((C[0] - A[0]) * u[1] - (C[1] - A[1]) * u[0]) / k;
-          if (t < 0 || t > 1 || s < 0 || s > 1) continue;
-          const x = A[0] + u[0] * t, y = A[1] + u[1] * t, zh = A[2] > -90 && B[2] > -90 ? A[2] + (B[2] - A[2]) * t : NaN, bouts = [d.p[0][2], d.p[d.p.length - 1][2]].filter((z) => z > -90);
-          let zb = C[2] > -90 && E[2] > -90 ? C[2] + (E[2] - C[2]) * s : NaN;
-          if (zh - zb < 2.5 && bouts.length) zb = Math.min(...bouts); // sous un tablier, l'altitude relevée est parfois celle du pont
-          if (Math.min(Math.hypot(x - p[0][0], y - p[0][1]), Math.hypot(x - p[p.length - 1][0], y - p[p.length - 1][1])) < 0.6 || zh - zb < 2.5) continue;
-          // Sol des environs : altitude des rues entre 40 et 130 m, connue partout ; à défaut, celle du LiDAR
-          const autour = [];
-          for (const r of dessous) { if (r === d || r.b[0] > x + 130 || r.b[2] < x - 130 || r.b[1] > y + 130 || r.b[3] < y - 130) continue; for (const q of r.p) { const e = Math.hypot(q[0] - x, q[1] - y); if (e > 40 && e < 130 && q[2] > -90) autour.push(q[2]); } }
-          if (autour.length < 6) for (let a = 0; a < 16; a++) for (const R of [45, 80]) { const q = [x + Math.cos((a * Math.PI) / 8) * R, y + Math.sin((a * Math.PI) / 8) * R], z = alt(...q); if (z > -90 && !mouille(...q)) autour.push(z); }
-          const sol = autour.length > 5 ? autour.sort((q, w) => q - w)[autour.length >> 1] : NaN, monte = zh - sol, creux = sol - (Number.isNaN(zb) ? alt(x, y) : zb);
-          if (!fer && !petit && creux > 1.8 && monte < 4 && creux > monte - 1.2) plonge.push({ x, y, e: (Math.hypot(...u) * Math.hypot(...v)) / Math.abs(k), l: f.properties.largeur_de_chaussee || 4, f });
-          else f.properties.haut = 1;
-        }
-      }
-    }
-    return plonge.filter((c) => !c.f.properties.haut);
-  };
-  /** Coupe les rues qui plongent sous un pont : la partie couverte passe avec les voies souterraines, tunnels3d.js dessine les rampes. */
-  const plonger = (q, plonge) => {
-    const cle = (p) => `${Math.round(p[0])},${Math.round(p[1])}`, dist = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]), long = (l) => l.reduce((s, p, i) => (i ? s + dist(l[i - 1], p) : 0), 0);
-    const noeuds = new Map();
-    for (const r of q.r) for (const p of [r.p[0], r.p[r.p.length - 1]]) noeuds.set(cle(p), [...(noeuds.get(cle(p)) || []), r]);
-    /** Longueur de rue sans carrefour à partir d'un bout, 80 m au plus : de quoi loger la rampe. */
-    const suite = (r, p) => { let L = 0, k = cle(p), avant = r; for (let n = 0; n < 6 && L < 80; n++) { const s = (noeuds.get(k) || []).filter((o) => o !== avant); if (s.length !== 1) break; avant = s[0]; L += long(avant.p); k = cle(avant.p[0]) === k ? cle(avant.p[avant.p.length - 1]) : cle(avant.p[0]); } return L; };
-    const garde = [];
-    for (const r of q.r) {
-      const S = [0], T = [];
-      for (let i = 1; i < r.p.length; i++) S.push(S[i - 1] + dist(r.p[i - 1], r.p[i]));
-      const fin = S[S.length - 1];
-      for (const c of plonge) for (let i = 1; i < r.p.length; i++) {
-        const a = r.p[i - 1], b = r.p[i], u = [b[0] - a[0], b[1] - a[1]], l = u[0] ** 2 + u[1] ** 2, t = ((c.x - a[0]) * u[0] + (c.y - a[1]) * u[1]) / (l || 1);
-        if (t < -0.02 || t > 1.02 || Math.hypot(c.x - a[0] - u[0] * t, c.y - a[1] - u[1] * t) > 0.35) continue;
-        const d = Math.min(16, ((c.l + 5.5) / 2 + 0.6) * c.e);
-        T.push([S[i - 1] + t * Math.sqrt(l) - d, S[i - 1] + t * Math.sqrt(l) + d]);
-      }
-      const m = T.length && [Math.max(1, Math.min(...T.map((t) => t[0]))), Math.min(fin - 1, Math.max(...T.map((t) => t[1])))];
-      if (!m || m[1] - m[0] > 70 || m[0] + suite(r, r.p[0]) < 38 || fin - m[1] + suite(r, r.p[r.p.length - 1]) < 38) { garde.push(r); continue; }
-      const en = (s) => { let i = 1; while (i < S.length - 1 && s > S[i]) i++; const t = (s - S[i - 1]) / (S[i] - S[i - 1] || 1), a = r.p[i - 1], b = r.p[i]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; }, part = (a, b) => [en(a), ...r.p.filter((_, i) => S[i] > a + 0.05 && S[i] < b - 0.05), en(b)];
-      garde.push({ ...r, p: part(0, m[0]) }, { ...r, p: part(m[1], fin) });
-      q.tunnels.push({ ...r, p: part(...m), plonge: 1 });
-    }
-    q.r = garde;
-  };
-
-  /**
    * Couches de la BD TOPO utiles à la vue 3D. Une couche qui ne répond pas est laissée vide : la 3D s'ouvre quand même.
    * r routes, ponts voies portées par un pont, e eau, v végétation, bois, parc stationnements, sport terrains, fer voies ferrées,
    * lin quais, murs, barrages et grues, ecl écluses, pts petits ouvrages et monuments, noms lieux nommés.
@@ -240,11 +177,10 @@ window.LieuxIGN = (() => {
     const points = (F) => F.flatMap((f) => (f.geometry?.type === 'Point' ? [{ g: T.point(f.geometry.coordinates), q: f.properties }] : []));
     const nature = (q) => ({ k: q.nature, d: q.nature_detaillee || '', n: (q.toponyme || '').trim() });
     const zones = zon.flatMap((f) => T.surfaces([f]).slice(0, 1).map((p) => { const [x, y] = centre(p[0]); return { ...nature(f.properties), i: +f.properties.importance || 6, ...(f.properties.fictif ? { f: 1 } : {}), p, x, y }; }));
-    const M = window.Tunnels && (await sol), plans = T.surfaces(eau), mouille = (x, y) => plans.some((s) => dansContour(x, y, s[0]) && !s.slice(1).some((t) => dansContour(x, y, t)));
-    const plonge = franchir(T, [...rou, ...fer].filter(enHaut), [...rou, ...fer].filter((f) => auSol(f)), M, Z, mouille), portee = (p) => ({ ...route(p), ...(p.haut ? { haut: 1 } : {}) });
+    const M = window.Tunnels && (await sol);
     const q = {
       zones, b: emprises(T.batiments(bat)), r: T.lignes(rou.filter(auSol), route), e: T.surfaces(eau), v: T.surfaces(veg),
-      ponts: [...T.lignes(rou.filter(enHaut), portee), ...T.lignes(fer.filter(enHaut), (p) => ({ n: '', l: 0, t: 'Voie ferrée', a: 0, d: 0, ...(p.haut ? { haut: 1 } : {}) }))],
+      ponts: [...T.lignes(rou.filter(enHaut), route), ...T.lignes(fer.filter(enHaut), () => ({ n: '', l: 0, t: 'Voie ferrée', a: 0, d: 0 }))],
       parc: T.surfaces(equ.filter((f) => /Parking|Service dédié/.test(f.properties.nature))),
       sport: spo.flatMap((f) => T.surfaces([f]).map((p) => ({ p, n: f.properties.nature, d: f.properties.nature_detaillee }))).sort((a, b) => /Piste/.test(b.n) - /Piste/.test(a.n)),
       bois: T.surfaces(veg.filter((f) => /Bois|Forêt|Zone arborée|Peupleraie/.test(f.properties.nature))),
@@ -257,7 +193,6 @@ window.LieuxIGN = (() => {
     };
     // Ouvrages sous le niveau de la rue : tunnels relevés comme tels, et dalles que seul le LiDAR révèle
     q.tunnels = [...T.lignes(rou.filter(enBas), route), ...T.lignes(fer.filter(enBas), () => ({ n: '', l: 0, t: 'Voie ferrée', a: 0, d: 0 }))];
-    plonger(q, plonge);
     q.dalles = M ? window.Tunnels.couvertures(rou.filter(auSol).flatMap((f) => T.hautes(f).map((p) => ({ p, r: route(f.properties) }))), M, Z, (x, y) => q.b.some((b) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && dansContour(x, y, b.p[0]))) : [];
     window.Tunnels?.amenager(q.dalles, s.x - W / 2, s.y + H / 2, Z);
     q.descentes = window.Tunnels?.descentes(s.x - W / 2, s.y + H / 2, Z) || [];

@@ -18,7 +18,7 @@ window.Tunnels3D = (() => {
    * env : couches du lieu, avec tunnels (voies souterraines) et dalles (rues couvertes). garde(x, y) : entrée à dessiner par cette zone.
    * Rend le groupe, les obstacles, les parties du sol à ouvrir et de quoi situer un promeneur.
    */
-  const creer = (env, P, { largeur, bati, garde }) => {
+  const creer = (env, P, { largeur, bati, garde, alt = () => 0 }) => {
     const g = new X.Group(), F = new OU.Faces(), D = new OU.Faces(), C = new OU.Faces(), S = new OU.Faces(), voies = [], trous = [], dalles = [], bouts = new Set();
     const larg = (r) => (r.t === 'Voie ferrée' ? 5.4 : /^(Sentier|Escalier|Piste|Chemin)/.test(r.t) ? 3.2 : largeur(r) + 1.2);
     const at = (o, z, y) => P(o.x - o.v * z, o.y + o.u * z, y);
@@ -164,7 +164,7 @@ window.Tunnels3D = (() => {
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - o0[0]) / (b[2] - b[0]), (uv.getY(i) + o0[2]) / (b[3] - b[1]));
       const dessus = new X.Mesh(geo.rotateX(-Math.PI / 2), new X.MeshStandardMaterial({ map, color: '#cfcac0', roughness: 0.9, envMapIntensity: 0.8, side: X.DoubleSide }));
       dessus.material.userData.propre = true;
-      dessus.position.y = h;
+      { const z = dessus.geometry.attributes.position, o = P(0, 0); for (let i = 0; i < z.count; i++) z.setY(i, h + alt(z.getX(i) - o[0], z.getZ(i) - o[2])); }
       dessus.castShadow = dessus.receiveShadow = true;
       g.add(dessus);
       // Pourtour : mur plein, ouvert là où passe la rue, garde-corps au bord du vide
@@ -212,7 +212,7 @@ window.Tunnels3D = (() => {
     };
     for (const [k, rs] of sous) for (const r of rs) {
       const p = cle(r.p[0]) === k ? r.p[0] : r.p[r.p.length - 1], dehors = (jour.get(k) || []).filter((o) => fer(o) === fer(r) && o.p.length > 1);
-      if (!dehors.length || !(r.plonge || garde(...p))) continue;
+      if (!dehors.length || !garde(...p)) continue;
       const bas = filer(sous, k, r, 400, false), autre = (jour.get(bas.k) || []).length > 0;
       // Parmi les voies au jour, la rampe est celle qui prolonge le tunnel
       const d0 = [bas.l[1][0] - bas.l[0][0], bas.l[1][1] - bas.l[0][1]], cap = (o) => { const q = cle(o.p[0]) === k ? o.p : [...o.p].reverse(); return -((q[1][0] - q[0][0]) * d0[0] + (q[1][1] - q[0][1]) * d0[1]) / (Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) * Math.hypot(...d0) || 1); };
@@ -274,7 +274,7 @@ window.Tunnels3D = (() => {
       }
       return r;
     };
-    const pont = passer || env.ponts?.some((r) => r.haut) ? (x, y) => passer?.(x, y) ?? releve(x, y)?.h ?? null : null, fixes = [...dalles.filter((d) => d.K), ...acces], montees = pont ? [...fixes, { b: [1e9, 1e9, 1e9, 1e9] }] : fixes;
+    const pont = passer || env.ponts?.length ? (x, y) => passer?.(x, y) ?? releve(x, y)?.h ?? null : null, fixes = [...dalles.filter((d) => d.K), ...acces], montees = pont ? [...fixes, { b: [1e9, 1e9, 1e9, 1e9] }] : fixes;
     /** Niveau d'une rampe ou de la passerelle. avant : niveau d'où l'on vient ; de la rue, on passe sous le tablier. */
     const rampe = (x, y, avant) => { const h = pont && pont(x, y); if (h !== null && h !== undefined && (avant === undefined || Math.abs(h - avant) < 1.1)) return h; for (const d of montees) if (Math.abs(x - (d.b[0] + d.b[2]) / 2) < 70 && Math.abs(y - (d.b[1] + d.b[3]) / 2) < 70) { const n = d.K.niveau(x, y); if (n !== null) return n; } return null; };
     /** Sol sous les pieds, pour qui vient du niveau avant : rampe, descente, dessus de la dalle, sinon la rue. Une descente file sous la dalle. */

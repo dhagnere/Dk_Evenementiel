@@ -193,7 +193,7 @@ window.Edifices = (() => {
       env.sols = SOLS.map((o) => ({ ...o, p: o.p.map(([X, Y]) => [px(X), py(Y)]) }));
       for (const z of zones) if (z.k === 'Camping' && z.p?.[0]) env.sols.push({ m: 'sable', herbe: 0.42, p: z.p[0] });
       for (const z of zones) if (z.k === 'Espace public' && /parc|jardin/i.test(z.n || '') && z.p?.[0]) env.sols.push({ m: 'pelouse', photo: 0.22, p: z.p[0] });
-      for (const o of env.ponts || []) if (o.t !== 'Voie ferrée') { const a = o.p[0], b = o.p[o.p.length - 1], x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, k = PONTS.find((q) => Math.hypot(x - px(q[0]), y - py(q[1])) < q[2]); if (k) o.gc = k[3]; if (k?.[4]) delete o.haut; }
+      for (const o of env.ponts || []) if (o.t !== 'Voie ferrée') { const a = o.p[0], b = o.p[o.p.length - 1], x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2, k = PONTS.find((q) => Math.hypot(x - px(q[0]), y - py(q[1])) < q[2]); if (k) o.gc = k[3]; }
       if (env.ponts) env.ponts = env.ponts.filter((o) => o.gc !== -1);
       // La passerelle du Grand Large remplace le pont type tiré de la carte
       if (env.ponts) env.ponts = env.ponts.filter((o) => !o.p.some((p) => Math.hypot(p[0] - px(656316.3), p[1] - py(7105995.2)) < 6 || Math.hypot(p[0] - px(656169.2), p[1] - py(7105986.5)) < 6));
