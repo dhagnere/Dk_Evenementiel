@@ -184,7 +184,10 @@ window.Ville3D = (() => {
       q.rel = d.relief;
       env.b.forEach((b, i) => { b.id = 1e5 + i + Math.round(Math.abs(L[0] * 7 + L[1])); });
       window.Habillage?.corrigerTous(env.b, site);
-      const vif = () => !ferme && quartiers.get(q.cle) === q, ajout = (g) => { TR.eclairer(g); if (env.mer) Mer3D.flotter(g); sc.add(g); q.groupes.push(g); return g; };
+      const vif = () => !ferme && quartiers.get(q.cle) === q;
+      const ajout = (g) => { TR.eclairer(g); if (env.mer) Mer3D.flotter(g); sc.add(g); q.groupes.push(g); return g; };
+      await pause(); // les données arrivent de l'atelier : les relire a déjà pris du temps
+      if (!vif()) return;
       env.souterrain = Tunnels3D.creer(env, P, { largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] });
       { const l = Parcs3D.longeMur(env); d.buissons = d.buissons.filter((t) => !l(t)); }
       const couvert = (t) => !env.souterrain.ouvert(t[0], t[1]);
@@ -199,9 +202,15 @@ window.Ville3D = (() => {
           if (!vif()) return;
         }
         ajout(OU.poser(env, P, { largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] }));
+        await pause();
+        if (!vif()) return;
         if (env.releves?.length) { d.a = d.a.filter(couvert); d.buissons = d.buissons.filter(couvert); } // rien ne pousse à travers une rampe
         ajout(TR.buts(env.sport, P));
+        await pause();
+        if (!vif()) return;
         for (const g of o.garer(env, (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), (px, py) => (env.mer ? env.mer.altitude(px, py) : 0) + env.souterrain.dalle(px, py))) ajout(g);
+        await pause();
+        if (!vif()) return;
         ajout(o.solide(Edifices3D.enceintes(env, P, { RT: env.r, largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] })));
         await pause();
         if (!vif()) return;
@@ -209,8 +218,12 @@ window.Ville3D = (() => {
       q.cases = [];
       const miens = env.b.filter((b) => b.m), cases = parceller(q, miens, d.a, d.buissons), t0 = performance.now();
       for (const c of cases) { fondu.lancer(simple(c), null); q.cases.push(c); if (performance.now() - t0 > 12) await pause(); if (!vif()) return; }
+      await pause();
+      if (!vif()) return;
       const rues = env.r.filter(o.carross);
       lampes.ajouter(q.cle, TR.lampadaires(rues, o.lg, env.b, (px, py) => !env.souterrain.lampeGenee(px, py) && !env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), L, env.voi?.lampes), rues);
+      await pause();
+      if (!vif()) return;
       textes.ajouter(q.cle, { ...env, r: env.r }, env.b);
       q.etat = 'pose';
       R.redessine();
