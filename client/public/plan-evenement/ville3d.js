@@ -211,7 +211,7 @@ window.Ville3D = (() => {
         quartiers.set(q.cle, q);
         q.etat = 'charge';
         q.groupes = [];
-        demander(q.i, q.j).then((d) => { if (!ferme && quartiers.get(q.cle) === q) return poser(q, d); }).catch((e) => { console.warn('Quartier voisin', q.cle, e); setTimeout(() => { if (quartiers.get(q.cle) === q) { oublier(q); suivre(); } }, 6000); }).finally(() => { encours--; if (!ferme) charger(); });
+        demander(q.i, q.j).then((d) => { if (!ferme && quartiers.get(q.cle) === q) return poser(q, d); }).then(() => { if (!ferme) R.degager?.(); }).catch((e) => { console.warn('Quartier voisin', q.cle, e); setTimeout(() => { if (quartiers.get(q.cle) === q) { oublier(q); suivre(); } }, 6000); }).finally(() => { encours--; if (!ferme) charger(); });
       }
       const poses = [...quartiers.values()].filter((q) => q !== base && q.etat === 'pose'), t = performance.now();
       for (const q of poses) if (ecart(q.L, fx, fy) < D) q.vu = t;
