@@ -51,11 +51,13 @@ window.Ville3D = (() => {
      * Toits du relevé, calculés par l'atelier : une grande emprise demande un tiers de seconde, que la page passait figée.
      * Sans réponse, la page les calcule elle-même, comme avant.
      */
+    let toitier = null; // un atelier à lui : les autres sont pris par les quartiers à télécharger
     const toitsAPart = async (q, l, r) => {
-      if (!ateliers.length || r !== rel || q.cle !== '0') return;
+      if (LEGER || !ateliers.length || r !== rel || q.cle !== '0' || !l.length) return;
       const reduit = (b) => { const { toit, com, rel: x0, toitLoin, origine, ...n } = b; return n; };
-      const w = ateliers.reduce((a, b) => (b.charge < a.charge ? b : a)), n = ++num;
+      const n = ++num;
       try {
+        const w = (toitier ||= ouvrir());
         if (!w.socle) { w.socle = true; w.postMessage({ socle: { d: r.d, brut: r.brut, l: r.l, h: r.h, x: r.x, y: r.y }, B: B.map(reduit) }); }
         w.charge++;
         const p = new Promise((ok, ko) => { attente.set(n, { ok, ko, w }); });
@@ -135,6 +137,8 @@ window.Ville3D = (() => {
       e[2] = e[0] + Math.ceil((e[2] - e[0]) / 30) * 30;
       return (c.lid = Promise.resolve(L93.lidar(site, e)).catch(() => null));
     };
+    /** Toits d'une parcelle du quartier de départ, demandés dès qu'elle entre dans la file. */
+    const toitsDe = (c) => (c.toits ||= (() => { const r = c.q.rel, h = new Set(horsReleve(c)); return toitsAPart(c.q, c.b.filter((b) => !b.toit && !h.has(b)), r); })());
     const detailler = async (c) => {
       let t = performance.now();
       const souffle = async () => { if (performance.now() - t > 9) { await pause(); t = performance.now(); } };
@@ -147,7 +151,7 @@ window.Ville3D = (() => {
         let propre = null;
         if (!releve && l.some((b) => b.s > 300)) { e[2] = e[0] + Math.ceil((e[2] - e[0]) / 30) * 30; propre = await precharger(c); c.lid = null; t = performance.now(); }
         const rr = releve ? r : L93.relief(Z.B, propre, e);
-        if (releve && reste.length) { await toitsAPart(c.q, reste, r); t = performance.now(); }
+        if (releve && reste.length) { await toitsDe(c); t = performance.now(); }
         for (const b of reste) { if (releve) TO.poser([b], r, Z.B); else if (!propre) b.toit = TO.plat(b); await souffle(); }
         if (propre) { await TO.poserParPas(reste, rr, Z.B); t = performance.now(); for (const b of reste) b.toit ||= TO.plat(b); }
         const w = (e[2] - e[0]) * 4, h = (e[3] - e[1]) * 4, d = o.cv(w, h, (k) => { k.fillStyle = '#000'; k.fillRect(0, 0, w, h); o.plan(k, 4, e, Z.B.filter((b) => b.x1 > e[0] && b.y1 > e[1] && b.x0 < e[2] && b.y0 < e[3])); k.fillStyle = '#fff'; k.fill('evenodd'); }).getContext('2d').getImageData(0, 0, w, h).data;
@@ -296,7 +300,7 @@ window.Ville3D = (() => {
           // Le sol sous les pas d'abord, puis les façades, de la plus proche à la plus lointaine
           const file = [...toutes.filter((k) => !k.net && k.loin && ecart(k.r, ...foyer) < S).map((c) => [c, 'net', priorite(c.r) - 60]), ...toutes.filter((k) => !k.fin && k.loin && loinDe(k.r) < D).map((c) => [c, 'fin', priorite(c.r)])].sort((a, b) => a[2] - b[2]);
           if (!file.length) break;
-          for (const [k, n] of file.slice(0, 6)) if (n === 'fin') precharger(k);
+          for (const [k, n] of file.slice(0, 6)) if (n === 'fin') { precharger(k); if (k.q === base) toitsDe(k); }
           const [c, cle] = file[0], g = cle === 'net' ? solNet(c) : await detailler(c);
           if (ferme || !quartiers.has(c.q.cle)) { liberer(g); if (ferme) return; continue; }
           enScene(c, cle, g);
@@ -364,7 +368,7 @@ window.Ville3D = (() => {
       souterrain: (px, py) => { for (const q of quartiers.values()) { const L = q.Z?.env.L; if (q.cle !== '0' && L && q.Z.env.souterrain && px >= L[0] && px < L[2] && py >= L[1] && py < L[3]) return q.Z.env.souterrain; } return null; },
       dedans: (px, py) => { for (const q of quartiers.values()) if (q.Z) for (const p of (q.passages ||= o.traversees(q.Z.env))) { const a = px - p.A[0], b = py - p.A[1], t = a * p.u[0] + b * p.u[1]; if (t > -0.5 && t < p.L + 0.5 && Math.abs(a * p.n[0] + b * p.n[1]) < p.w / 2 - 0.12) return false; } const E0 = px > E[0] && py > E[1] && px < E[2] && py < E[3]; return !E0 && [...B, ...proches(px, py)].some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])); },
       get etat() { const q = [...quartiers.values()]; return { quartiers: q.length, poses: q.filter((n) => n.etat === 'pose').length, detail: q.flatMap((n) => n.cases || []).filter((c) => c.fin).length, encours, pris, foyer, visee, reserve: reserve.size, prepare }; },
-      fermer: () => { ferme = true; clearTimeout(minuteur); avances.clear(); for (const w of ateliers) w.terminate(); for (const a of attente.values()) a.ko(new Error('Fermé')); attente.clear(); },
+      fermer: () => { ferme = true; clearTimeout(minuteur); avances.clear(); toitier?.terminate(); for (const w of ateliers) w.terminate(); for (const a of attente.values()) a.ko(new Error('Fermé')); attente.clear(); },
     };
   };
   return { creer };
