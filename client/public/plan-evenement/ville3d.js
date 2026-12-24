@@ -195,6 +195,7 @@ window.Ville3D = (() => {
       await Relief.relever(q.cle, L, env, (r) => Math.max(4, r.l || 0) + 3.7);
       if (!vif()) return;
       Relief.asseoir(env.b);
+      Dunes3D.relever(env, (r) => Math.max(4, r.l || 0) + 3.7);
       env.souterrain = Tunnels3D.creer(env, Ps, { alt: Relief.alt, largeur: o.lg, bati: (px, py) => env.b.some((b) => px > b.x0 && px < b.x1 && py > b.y0 && py < b.y1 && OU.dans(px, py, b.p[0])), garde: (px, py) => px >= L[0] && px < L[2] && py >= L[1] && py < L[3] });
       { const l = Parcs3D.longeMur(env); d.buissons = d.buissons.filter((t) => !l(t)); }
       const couvert = (t) => !env.souterrain.ouvert(t[0], t[1]);
@@ -212,6 +213,7 @@ window.Ville3D = (() => {
         await pause();
         if (!vif()) return;
         if (env.releves?.length) { d.a = d.a.filter(couvert); d.buissons = d.buissons.filter(couvert); } // rien ne pousse à travers une rampe
+        { const g = Dunes3D.planter(env, Ps); if (g) ajout(g); }
         ajout(TR.buts(env.sport, Ps));
         await pause();
         if (!vif()) return;

@@ -186,5 +186,32 @@ window.Voirie3D = (() => {
     G.userData.voitures = true; G.visible = false;
     return G;
   };
-  return { fond, dessus, mobilier, voitures, motif: pose };
+  /**
+   * Escaliers relevés par OpenStreetMap. Leur hauteur est celle du sol à chaque bout : autant de marches de 17 cm qu'il en faut, des côtés
+   * pleins et une main courante. P place un point à une hauteur comptée depuis le zéro de la scène ; alt donne celle du sol.
+   */
+  const escaliers = (env, P, { alt, libre = () => true, garde = () => true }) => {
+    const F = new Ouvrages3D.Faces(), ton = (c) => { const q = O.lin(c); return [q.r, q.g, q.b]; }, DESSUS = ton('#b7b1a5'), NEZ = ton('#d8d3c7'), CONTRE = ton('#8f897d'), COTE = ton('#a39d91'), MAIN = ton('#6f777b');
+    for (const a of env.voi?.allees || []) {
+      if (a.m !== 'marches' || a.fait) continue;
+      const S = [0]; for (let i = 1; i < a.p.length; i++) S.push(S[i - 1] + Math.hypot(a.p[i][0] - a.p[i - 1][0], a.p[i][1] - a.p[i - 1][1]));
+      const L = S[S.length - 1], n0 = a.p.length - 1;
+      if (L < 0.8 || L > 60) continue;
+      const en = (s) => { let i = 1; while (i < n0 && s > S[i]) i++; const p = a.p[i - 1], q = a.p[i], d = S[i] - S[i - 1] || 1, t = (s - S[i - 1]) / d; return { x: p[0] + (q[0] - p[0]) * t, y: p[1] + (q[1] - p[1]) * t, u: (q[0] - p[0]) / d, v: (q[1] - p[1]) / d }; };
+      const m = en(L / 2); if (!garde(m.x, m.y) || !libre(m.x, m.y)) continue;
+      // Un escalier de bois mène souvent d'un muret à la plage : son pied se cherche un peu plus loin que le trait de la carte
+      const bout = (s, d) => { const p = en(s); return alt(p.x + p.u * d, p.y + p.v * d); }, zA = bout(0, -1.4), zB = bout(L, 1.4), dz = zB - zA;
+      if (Math.abs(dz) < 0.32) continue;
+      const n = Math.max(2, Math.min(Math.round(Math.abs(dz) / 0.17), Math.floor(L / 0.24))), e = Math.max(0.9, Math.min(8, a.l || 2)) / 2, monte = dz > 0, bas = Math.min(zA, zB), pas = Math.abs(dz) / n, sommet = (k) => (monte ? en((L * k) / n) : en(L - (L * k) / n)), at = (p, s, y) => P(p.x - p.v * s, p.y + p.u * s, y), profil = [];
+      for (let k = 0; k < n; k++) {
+        const p = sommet(k), q = sommet(k + 1), y = Math.max(bas + pas * (k + 1), alt((p.x + q.x) / 2, (p.y + q.y) / 2) + 0.03), y0 = k ? profil[k - 1][2] : Math.min(bas, y - pas);
+        F.q(at(p, -e, y), at(p, e, y), at(q, e, y), at(q, -e, y), DESSUS); F.q(at(p, -e, y0), at(p, e, y0), at(p, e, y), at(p, -e, y), CONTRE); F.q(at(p, -e, y - 0.035), at(p, e, y - 0.035), at(p, e, y + 0.004), at(p, -e, y + 0.004), NEZ);
+        for (const s of [-e, e]) F.q(at(p, s, Math.min(alt(p.x - p.v * s, p.y + p.u * s), y) - 0.15), at(q, s, Math.min(alt(q.x - q.v * s, q.y + q.u * s), y) - 0.15), at(q, s, y), at(p, s, y), COTE);
+        profil.push([p, q, y]);
+      }
+      if (n >= 4) for (const s of [-e + 0.06, e - 0.06]) { profil.forEach(([p, q, y], k) => { const z = k ? profil[k - 1][2] : y - pas; F.barre(at(p, s, z + 0.92), at(q, s, y + 0.92), 0.022, MAIN); if (k % 4 === 0 || k === n - 1) F.barre(at(p, s, z), at(p, s, z + 0.92), 0.02, MAIN); }); }
+    }
+    return F.mesh(Ouvrages3D.mats().uni);
+  };
+  return { fond, dessus, mobilier, voitures, escaliers, motif: pose };
 })();
