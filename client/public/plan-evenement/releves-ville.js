@@ -27,8 +27,8 @@
   // Place Jean-Bart : étages du Grand Morien, au-dessus de son rez-de-chaussée avancé
   [656193.3, 7104558.75, { dir: 275, b: 'brique:#9a5a45', p: '#e9e6dd', nv: 4, r: 'f0', e: ['t24 f9 f9 t24'], c: 'plat' }],
   // Au coin de la rue Dupouy (avril 2025) : un seul immeuble de brique brune, coupé en deux par l'IGN. La véranda du café est dans terrasses3d.js
-  [656282.65, 7104456.85, { dir: 358, b: 'brique:#a06d4e', p: '#e6e3da', m: '#e9e7e0', nv: 3, r: 'y4 c66/brun c24/brun', e: ['f10 l46/blanc f10'], c: 'plat', n: ['', '#5a4636', '', 74, 100] }],
-  [656266.3, 7104455.75, { dir: 358, b: 'brique:#a06d4e', p: '#e6e3da', m: '#e9e7e0', nv: 3, r: 'c45/noir p8/noir c37/noir', e: ['f12 f12 f12 f12'], c: 'plat', n: [['CHAMAS TACOS', '#2f3a45', '#ffffff', 0, 53], ['“O” P’TIT GOURMET', '#453b4c', '#f08ac4', 57, 100]] }],
+  [656282.65, 7104456.85, { dir: 358, b: 'brique:#a06d4e', p: '#e6e3da', m: '#e9e7e0', nv: 3, r: 'y4 c66/brun c24/brun', e: ['f10 t46/blanc f10'], c: 'plat', n: ['', '#5a4636', '', 74, 100] }],
+  [656266.3, 7104455.75, { dir: 358, b: 'brique:#a06d4e', p: '#e6e3da', m: '#e9e7e0', nv: 3, r: 'c45/noir p8/noir c37/noir', e: ['v12 f12 f12 f12', 'f12 f12 v12 v12', 'f12 f12 f12 f12'], c: 'plat', n: [['CHAMAS TACOS', '#2f3a45', '#ffffff', 0, 53], ['“O” P’TIT GOURMET', '#453b4c', '#f08ac4', 57, 100]] }],
   // ————— Place Charles-Valentin (août 2024 à septembre 2025) —————
   [656203.65, 7104889.65, { dir: 192.4, b: '#ebebe6', p: '#f4f4f0', nv: 3, r: '#8f897f|c14/gris p8/brun f12 f12 f10 g20/noir', e: ['F12/bleu l12/verre F5/bleu F5/bleu F5/bleu F5/bleu F12/bleu l11/verre F5/bleu F5/bleu F5/bleu F5/bleu'], c: 'plat' }],
   [656212.25, 7104884.80, { dir: 192.6, b: 'brique:#a8603f', p: '#efece4', nv: 2, r: '#2c7a55|s48/blanc p22/blanc', e: ['t66/vert'], c: 'plat', n: ['EUROPÉEN’S PUB', '#2f9a78', '#f4f2ea'] }],

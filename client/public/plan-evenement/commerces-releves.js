@@ -306,7 +306,7 @@
     ['CBD Shop', '7aa03a 4a5a2f d8f08a'],
     ['Bohébon', 'c8c4ba e9e8e4 4a5a3a'],
     ['L’Escapade', '2f5a8a e9e6de 4a6a9a'],
-    ['Bio’Thé Divine', '8a7a5a e9e4d4 5a6a3a'],
+    ['Bio’Thé Divine', '7d8a86 5f9c86 f2f4f0'],
     ['Subway', '3f8a4a 3f8a4a f0d83a'],
     ['Pharmacie de Paris', '3a7a58 3a7a58 d8f0d8'],
     ['Pharmacie du Coq Blanc', 'dfe3dc eef0ea 5a9a3a'],
