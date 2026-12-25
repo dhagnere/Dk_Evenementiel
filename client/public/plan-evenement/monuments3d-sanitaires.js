@@ -7,7 +7,7 @@
 (() => {
   const { X, O, PI, Dessin, matiere, MAT, m, deux, bloc, lettres } = Monuments3D.outils, { MODELES } = Monuments3D;
   Object.assign(MAT, {
-    toitSanitaire: () => m('#dcdad2', { ...deux, roughness: 0.95 }), riveSanitaire: () => m('#efeee9', { ...deux, roughness: 0.7 }), murSanitaire: () => m('#d9d2c2', { ...deux, roughness: 0.92 }), dallageSanitaire: () => m('#b9b2a5', { ...deux, roughness: 0.96 }), soubassement: () => m('#8d8a83', { ...deux, roughness: 0.95 }),
+    toitSanitaire: () => m('#dcdad2', { ...deux, roughness: 0.95 }), riveSanitaire: () => m('#efeee9', { ...deux, roughness: 0.7 }), murSanitaire: () => m('#d9d2c2', { ...deux, roughness: 0.92 }), soubassement: () => m('#8d8a83', { ...deux, roughness: 0.95 }),
     opaline: () => m('#cfe0e2', { ...deux, roughness: 0.25, emi: '#fff2d2', emissiveIntensity: 0.6 }), porteSanitaire: () => m('#2f5f73', { ...deux, roughness: 0.5 }), sousToit: () => m('#f3f1ea', { ...deux, roughness: 0.85, emi: '#fff0cf', emissiveIntensity: 0.35 }),
   });
   const plat = (D, l, y, mat) => { const s = new X.Shape(l.map((p) => new X.Vector2(p[0], -p[1]))); D.k.add(new X.ShapeGeometry(s), matiere(mat), 0, y, 0, -PI / 2); };
@@ -21,10 +21,8 @@
 
   MODELES['sanitaires-thevenet'] = (loin) => {
     const D = new Dessin(), H = 2.62, S = H - 0.3;
-    // Dallage au pied des murs : il enveloppe tout le contour IGN, que la vue 3D laisse sombre au sol
-    bloc(D, [[-8, 0.5], [-6.7, 3.6], [-6.1, 4.3], [-1.5, 5.5], [-0.6, 5.6], [0.8, 5.8], [2.2, 5.2], [3, 4.8], [4.9, 3.8], [6.3, 2.7], [7.9, 0.4], [6.7, -2.5], [3.7, -4.5], [2.7, -5], [1.9, -5.4], [0.4, -5.9], [-2.1, -6], [-4.9, -4.9], [-7.2, -3], [-8, 0.3]], -0.4, 0.05, 'dallageSanitaire', 'dallageSanitaire');
     // Murs, soubassement et bandeau vitré sous la toiture
-    bloc(D, MURS, -0.4, S, 'murSanitaire', 'murSanitaire');
+    bloc(D, MURS, -0.6, S, 'murSanitaire', 'murSanitaire');
     tour(MURS, (a, b, i) => {
       const E = pan(D, a, b); E.boite('soubassement', E.w + 0.04, 0.55, 0.08, 0, -0.3, 0.01);
       if (i === 7) return; // façade d'entrée

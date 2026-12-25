@@ -62,7 +62,7 @@ const open=async(a,x)=>{
  // Par tranches, avec des pauses : la page reste vivante pendant la construction de la vue
  jalon('toits lus');await TO.poserParPas(near,rel);await pause();Relief.asseoir(B);Edifices.mesurer(B,rel);
  const hAt=(px,py)=>{const i=Math.max(0,Math.min(rel.l-1,Math.floor((px-E[0])*2))),j=Math.max(0,Math.min(rel.h-1,Math.floor((py-E[1])*2))),k=(j*rel.l+i)*4;return(rl[k]*256+rl[k+1])/100};
- const plan=(c,k,o,bs)=>{c.setTransform(k,0,0,k,-o[0]*k,-o[1]*k);c.beginPath();for(const b of bs)if(!b.mon?.abri)for(const r of b.p){r.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.closePath()}};
+ const plan=(c,k,o,bs)=>{c.setTransform(k,0,0,k,-o[0]*k,-o[1]*k);c.beginPath();for(const b of bs)if(!b.mon?.abri&&!b.mon?.sol)for(const r of b.p){r.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.closePath()}};
  const BL2=rel.l*2,BH2=rel.h*2,bati=cv(BL2,BH2,(c)=>{c.fillStyle='#000';c.fillRect(0,0,BL2,BH2);plan(c,4,E,B);c.fillStyle='#fff';c.fill('evenodd')}).getContext('2d').getImageData(0,0,BL2,BH2).data;
  const enB=(px,py)=>{const i=Math.floor((px-E[0])*4),j=Math.floor((py-E[1])*4);return i>=0&&j>=0&&i<BL2&&j<BH2&&bati[(j*BL2+i)*4]>127&&!sous(px,py)};
  const sc=new X.Scene,rn=new X.WebGLRenderer({antialias:true});

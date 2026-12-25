@@ -255,7 +255,7 @@ window.Relief = (() => {
 
   // ————— Bâtiments —————
   /** Pied de quelques monuments, en altitude NGF : ils sont bâtis sur deux niveaux. */
-  const PIEDS = { cud: 4.4, gare: 6, 'parc-ecluse': 4.7 };
+  const PIEDS = { cud: 4.4, gare: 6, 'parc-ecluse': 4.7, 'sanitaires-thevenet': 6.68 };
   const KASE = 16, ranger = (b) => { for (let i = Math.floor(b.x0 / KASE); i <= Math.floor(b.x1 / KASE); i++) for (let j = Math.floor(b.y0 / KASE); j <= Math.floor(b.y1 / KASE); j++) { const k = i * 100003 + j; lieu.cases.has(k) ? lieu.cases.get(k).push(b) : lieu.cases.set(k, [b]); } };
   /**
    * Donne à chaque bâtiment le niveau de son rez-de-chaussée (b.base) et le point le plus bas de son pourtour (b.pied). Un immeuble reste

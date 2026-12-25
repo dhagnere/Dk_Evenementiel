@@ -103,7 +103,7 @@ window.Edifices = (() => {
     { k: 'gare', x: 655640, y: 7104038, ry: 0, r: [-30, 10, -30, 20], s: 1387, h: 9, nom: 'Gare de Dunkerque' },
     { k: 'pavillons-gare', x: 655692, y: 7104052, ry: 0, r: [-6, 6, -12, 12], s: 167, h: 4.4 },
     { k: 'parc-ecluse', x: 655816, y: 7104143, ry: 0, r: [-4, 4, -6, 6], s: 2790, h: 12, nom: 'Parc de stationnement et commerces' },
-    { k: 'sanitaires-thevenet', x: 656253, y: 7104635, ry: 0, r: [-3, 3, -3, 3], s: 109, h: 3.5, nom: 'Sanitaires publics' },
+    { k: 'sanitaires-thevenet', x: 656253, y: 7104635, ry: 0, r: [-3, 3, -3, 3], s: 109, h: 3.5, sol: 1, nom: 'Sanitaires publics' },
     { k: 'kiosque-saint-pol', x: 653749.6, y: 7103717.6, ry: 0, r: [-3, 3, -3, 3], s: 73, h: 8, nom: 'Kiosque' },
     { k: 'mairie-fort-mardyck', x: 651175, y: 7103766, ry: -2.8316, r: [-20, 20, -17, 14], s: 687, h: 9.5 },
   ];
@@ -153,7 +153,8 @@ window.Edifices = (() => {
     { m: 'pelouse', dessus: 1, p: [[655945, 7105124], [655980, 7105099], [656001, 7105083], [656012, 7105097], [655974, 7105125], [655962, 7105133]] }, // cour et jardin de Dock 28, encore en chantier sur la photo aérienne
     { m: 'dalles', dessus: 1, p: [[653717.5, 7103730.5], [653762.5, 7103740.5], [653765.3, 7103716], [653779, 7103713.4], [653779.6, 7103711.2], [653741, 7103704.6], [653708.4, 7103706.2], [653706.8, 7103712]] }, // place de la mairie de Saint-Pol
     { m: 'dallesGrises', dessus: 1, p: Array.from({ length: 28 }, (_, i) => [653749.6 + 12.6 * Math.cos((i * Math.PI) / 14), 7103717.6 + 12.6 * Math.sin((i * Math.PI) / 14)]) }, // rond du kiosque de Saint-Pol
-    { m: 'dalles', dessus: 2, p: [[656591.6, 7106077.5], [656649.7, 7106092.2], [656651.5, 7106079], [656630, 7106076.4], [656613, 7106074.4], [656593.1, 7106069]] }]; // perré et terrasse du poste de secours des Alliés, 2 : par-dessus le sable
+    { m: 'dalles', dessus: 2, p: [[656591.6, 7106077.5], [656649.7, 7106092.2], [656651.5, 7106079], [656630, 7106076.4], [656613, 7106074.4], [656593.1, 7106069]] }, // perré et terrasse du poste de secours des Alliés, 2 : par-dessus le sable
+    { m: 'dalles', dessus: 1, p: [[656245, 7104634.5], [656246.3, 7104631.4], [656246.9, 7104630.7], [656251.5, 7104629.5], [656252.4, 7104629.4], [656253.8, 7104629.2], [656255.2, 7104629.8], [656256, 7104630.2], [656257.9, 7104631.2], [656259.3, 7104632.3], [656260.9, 7104634.6], [656259.7, 7104637.5], [656256.7, 7104639.5], [656255.7, 7104640], [656254.9, 7104640.4], [656253.4, 7104640.9], [656250.9, 7104641], [656248.1, 7104639.9], [656245.8, 7104638], [656245, 7104634.7]] }]; // pied des sanitaires publics, derrière Saint-Éloi
   /** Stationnements de la BD TOPO qui n'existent plus : place de la Gare depuis 2018, trottoir du parc de l'Écluse-de-Bergues. */
   const SANS_PARKING = [[655691, 7104054], [655818, 7104184]];
   const MIROIRS = [660844, 7107354];
@@ -187,7 +188,7 @@ window.Edifices = (() => {
         const la = bats.filter((b) => { const u = (b.x0 + b.x1) / 2 - x, v = (b.y0 + b.y1) / 2 - y, a = u * c - v * q, z = u * q + v * c; return a > l.r[0] && a < l.r[1] && z > l.r[2] && z < l.r[3]; }).sort((a, b) => b.s - a.s);
         if (!la.length || Math.abs(la[0].s / l.s - 1) > 0.2) continue; // bâtiment coupé par le bord du relevé, ou remplacé depuis
         for (const b of la) b.mon = { k: 'compris' };
-        la[0].mon = { k: l.k, x, y, ry: l.ry };
+        la[0].mon = { k: l.k, x, y, ry: l.ry, sol: l.sol }; // sol : le revêtement passe sous l'avancée du toit, sans tache d'emprise
         la[0].h = l.h;
         if (l.nom) la[0].nom = l.nom;
       }
