@@ -9,6 +9,7 @@ import type { RefContrat, RefMateriel, RefRole } from './chiffrage';
 const M: [string, string, string, string, 0 | 1, number, number, string, number, number, number, number, number, string, string, string?][] = [
   ["barriere-vauban", "Barriérage et délimitation", "Barrière Vauban", "u.", 1, 3, 3, "Agent technique", 4, 40, 250, 1500, 300, "Constaté", "Épinal 2,49 € HT ; Saint-Brieuc 4,50 € le 1er jour, 1,50 € ensuite", "a01"],
   ["barriere-heras-avec-plot", "Barriérage et délimitation", "Barrière Héras avec plot", "u.", 1, 4, 6, "Agent technique", 4, 0, 80, 600, 0, "Constaté", "Épinal 2,49 € HT ; Saint-Brieuc 4,89 €"],
+  ["bache-de-com-pour-heras", "Barriérage et délimitation", "Bâche de com imprimée pour Héras", "u.", 0, 130, 4, "Agent technique", 2, 0, 0, 0, 0, "Estimé", "Environ 6 m² à 22 € le m², impression comprise ; réutilisable si le texte n’est pas daté"],
   ["bache-occultante-pour-heras", "Barriérage et délimitation", "Bâche occultante pour Héras", "u.", 1, 3, 4, "Agent technique", 2, 0, 30, 250, 0, "Estimé", ""],
   ["barriere-anti-foule-de-scene", "Barriérage et délimitation", "Barrière anti-foule de scène", "m", 1, 14, 8, "Agent technique", 4, 0, 20, 80, 0, "Constaté", "Épinal 14,02 € HT l’élément"],
   ["ganivelle-en-chataignier", "Barriérage et délimitation", "Ganivelle en châtaignier", "m", 1, 3, 8, "Agent technique", 3, 0, 0, 300, 0, "Estimé", ""],
@@ -295,6 +296,7 @@ export const PLAN: Record<string, ['m' | 'c' | 'r', string, 'n' | 'p' | 'l' | 's
   gba: ["m", "separateur-de-voie-en-beton-gba", "l", 1],
   portail: ["m", "portillon-ou-passage-pmr", "n", 1],
   vaubanpmr: ["m", "portillon-ou-passage-pmr", "n", 1],
+  bachecom: ["m", "bache-de-com-pour-heras", "p", 1],
   bache: ["m", "bache-occultante-pour-heras", "p", 1],
   ganivelle: ["m", "ganivelle-en-chataignier", "l", 1],
   sangle: ["m", "potelet-a-sangle", "p", 1],

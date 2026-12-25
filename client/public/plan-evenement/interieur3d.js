@@ -228,7 +228,7 @@ window.Interieur3D = (() => {
         else for (let n = 1; n < i.p.length; n++) {
           const p = i.p[n - 1], q = i.p[n], L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.max(1, Math.round(L / t.u));
           if (L < 0.05) continue;
-          for (let k = 0; k < m; k++) { const e = (k + 0.5) / m, b = O.barriere(i.t, L / m, { ...i, h: i.h ?? t.h, w: i.w ?? t.w }, k); b.position.set(p[0] + (q[0] - p[0]) * e, 0, p[1] + (q[1] - p[1]) * e); b.rotation.y = -Math.atan2(q[1] - p[1], q[0] - p[0]); g.add(b); }
+          for (let k = 0; k < m; k++) { const e = (k + 0.5) / m, b = O.barriere(i.t, L / m, { ...i, h: i.h ?? t.h, w: i.w ?? t.w, nb: m }, k); b.position.set(p[0] + (q[0] - p[0]) * e, 0, p[1] + (q[1] - p[1]) * e); b.rotation.y = -Math.atan2(q[1] - p[1], q[0] - p[0]); g.add(b); }
         }
         const f = O.fusion(g); for (const m of f.children) m.material = local(m.material); gPose.add(f);
       }

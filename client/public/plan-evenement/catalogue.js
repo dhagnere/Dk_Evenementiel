@@ -45,6 +45,7 @@ window.CataloguePlan = (() => {
     blocage: objet('bar', 'Benne de blocage', [6, 2.5, 2.5], { m: 'engin anti-bélier' }),
     jardin: objet('bar', 'Jardinière lourde', [1.5, 0.8, 0.8], { m: 'bloc béton décoré anti-bélier' }),
     portail: objet('bar', 'Portail dans une clôture', [4, 0.5, 2], { m: 'portillon' }),
+    bachecom: trace('bar', 'Clôture de chantier, bâche de com', 3.5, 2, 0.4, { m: 'heras bache banderole communication texte imprimée logo' }),
     bache: trace('bar', 'Clôture bâchée occultante', 3.5, 2, 0.4),
     vaubanpmr: objet('bar', 'Passage PMR entre barrières', [1.4, 0.5, 1.1], { m: 'portillon chicane' }),
     ganivelle: trace('bar', 'Ganivelle en châtaignier', 2, 1.2, 0.2),
@@ -295,6 +296,7 @@ window.CataloguePlan = (() => {
       case 'tribune': return `${fr(Math.max(1, Math.floor(i.d / 0.8)) * Math.floor(i.w / 0.5))} places assises au plus, à 0,50 m par personne.`;
       case 'chaises': return `${fr(Math.max(1, Math.floor(i.w / 0.5 + 1e-6)) * Math.max(1, Math.floor(i.d / 0.9 + 1e-6)))} chaises, soit ${Math.max(1, Math.floor(i.d / 0.9 + 1e-6))} rangées de ${Math.max(1, Math.floor(i.w / 0.5 + 1e-6))}.`;
       case 'wcrang': return `${Math.max(1, Math.round(i.w / 1.2))} cabines côte à côte.`;
+      case 'bachecom': return 'Une bâche par panneau de 3,5 × 2 m, lisible des deux côtés. Pleine, elle prend le vent : prévoyez jambes de force et lest.';
       case 'wcbloc': return '14 WC dos à dos, sept de chaque côté : laissez les deux longueurs dégagées. À raccorder à l’eau, à l’évacuation et à l’électricité. Il ne compte pas de cabine PMR : ajoutez un WC autonome PMR à côté.';
       case 'vaninfo': return 'Le comptoir et l’auvent s’ouvrent sur un seul côté, à placer face au public.';
       case 'velos': return `${Math.max(1, Math.round(i.w / 1)) * 2} vélos.`;
@@ -320,5 +322,7 @@ window.CataloguePlan = (() => {
     }
     return l;
   };
-  return { FAMILLES, types, note, semis };
+  /** Bâche de com : couleur du fond et couleur du texte, noir ou blanc selon le fond quand elle n'est pas choisie. */
+  const teintes = (i) => { const f = i.cb || '#0b3d6b', [r, v, b] = [1, 3, 5].map((k) => parseInt(f.slice(k, k + 2), 16)); return [f, i.ct || (r * 0.3 + v * 0.59 + b * 0.11 > 150 ? '#14202a' : '#ffffff')]; };
+  return { FAMILLES, types, note, semis, teintes };
 })();

@@ -294,10 +294,46 @@
   const mats = (k, l, h, c = bois()) => { for (const u of [-1, 1]) k.cyl(0.06, h, c, (u * l) / 2, h / 2, 0); };
   const tapis = (k, l, w, e, mat) => k.box(l + 0.005, e, w, mat, 0, e / 2 + 0.02, 0);
   const pita = (k, l, h) => { const a = m('#8d969d', { roughness: 0.45, metalness: 0.7 }), j = jaune(); k.box(0.09, 0.06, 1.04, a, 0, 0.03, 0); k.bar([0, 0.05, -0.48], [0, h, 0.1], 0.04, a, 8); k.bar([0, h, 0.1], [0, 0.05, 0.48], 0.04, a, 8); k.bar([0, h * 0.5, -0.19], [0, h * 0.5, 0.3], 0.03, a, 8); k.cyl(0.055, 0.14, j, 0, h, 0.1); k.box(l, 0.04, 0.05, a, 0, 0.05, 0.42); };
+  /** Coupe un texte en une à trois lignes pour l'écrire le plus gros possible ; « / » force le passage à la ligne. */
+  const composer = (g, t, w, h) => {
+    const police = (s) => `700 ${s}px "Barlow Condensed","Arial Narrow",Arial,sans-serif`, mots = t.split(/\s+/).filter(Boolean).slice(0, 24), essais = [];
+    if (t.includes('/')) essais.push(t.split('/').map((x) => x.trim()).filter(Boolean).slice(0, 4));
+    else { const c = (a, b) => mots.slice(a, b).join(' '), n = mots.length; essais.push([c(0, n)]); for (let a = 1; a < n; a++) { essais.push([c(0, a), c(a, n)]); for (let b = a + 1; b < n; b++) essais.push([c(0, a), c(a, b), c(b, n)]); } }
+    g.font = police(100);
+    let m = { s: 0, l: [] };
+    for (const l of essais) { if (!l.length) continue; const s = Math.min(h / (l.length * 1.02), (w * 100) / Math.max(1, ...l.map((x) => g.measureText(x).width))); if (s > m.s) m = { s, l }; }
+    g.font = police(m.s);
+    return m;
+  };
+  /** Panneaux qu'occupe un texte écrit à pleine hauteur, huit au plus. */
+  const regle = document.createElement('canvas').getContext('2d');
+  const panneaux = (t, w, H) => { const l = String(t || '').split('/').map((x) => x.trim()).filter(Boolean); if (!l.length) return 1; regle.font = '700 100px "Barlow Condensed","Arial Narrow",Arial,sans-serif'; const s = (H * 0.72) / (l.length * 1.02); return Math.min(8, Math.max(1, Math.ceil((Math.max(...l.map((x) => regle.measureText(x).width)) * s) / 100 / (w * 0.92)))); };
+  /** Une matière par bâche différente ; les plus anciennes sont libérées, car le texte se corrige souvent. */
+  const baches = new Map();
+  const bacheDeCom = (i, q, w, H) => {
+    const [fond, encre] = window.CataloguePlan.teintes(i), t = String(i.tx || '').trim(), cle = [t, fond, encre, q, w.toFixed(1), H.toFixed(1)].join('|');
+    let mat = baches.get(cle);
+    if (mat) { baches.delete(cle); baches.set(cle, mat); return mat; }
+    const c = document.createElement('canvas'), g = c.getContext('2d'), W = (c.width = Math.min(4096, 1024 * q)), Y = (c.height = Math.round((W * H) / (w * q)));
+    g.fillStyle = fond; g.fillRect(0, 0, W, Y);
+    // Ourlet et œillets de chaque panneau
+    for (let k = 0; k < q; k++) { const x0 = (W * k) / q, pw = W / q, e = Y * 0.035; g.strokeStyle = 'rgba(0,0,0,.22)'; g.lineWidth = Math.max(1, Y * 0.004); g.strokeRect(x0 + e, e, pw - 2 * e, Y - 2 * e); g.fillStyle = '#c9cdd0'; for (let j = 0; j <= 6; j++) for (const y of [e / 2, Y - e / 2]) { g.beginPath(); g.arc(x0 + e / 2 + ((pw - e) * j) / 6, y, e * 0.26, 0, 7); g.fill(); } }
+    if (t) { const { s, l } = composer(g, t, W * 0.88, Y * 0.72); g.fillStyle = encre; g.textAlign = 'center'; g.textBaseline = 'middle'; l.forEach((x, j) => g.fillText(x, W / 2, Y / 2 + (j - (l.length - 1) / 2) * s * 1.02 + s * 0.04)); }
+    const map = new X.CanvasTexture(c); map.encoding = X.sRGBEncoding; map.anisotropy = 8;
+    mat = new X.MeshStandardMaterial({ map, roughness: 0.8 }); baches.set(cle, mat);
+    if (baches.size > 60) { const [a, b] = baches.entries().next().value; b.map.dispose(); b.dispose(); baches.delete(a); }
+    return mat;
+  };
   Object.assign(B, {
     pitagone: pita, pitagone44: pita,
     gba(k, l, h) { k.prof([[-0.3, 0], [-0.3, 0.08], [-0.17, 0.3], [-0.09, h], [0.09, h], [0.17, 0.3], [0.3, 0.08], [0.3, 0]], l - 0.03, beton(), 0.015).rotation.y = PI / 2; },
     lestable(k, l, h, i, n) { const c = m(n % 2 ? '#f1f1ee' : '#d3151c', { roughness: 0.4 }); k.prof([[-0.2, 0], [-0.2, 0.2], [-0.1, 0.35], [-0.08, h], [0.08, h], [0.1, 0.35], [0.2, 0.2], [0.2, 0]], l - 0.03, c, 0.03).rotation.y = PI / 2; k.cyl(0.05, 0.05, noir(), 0, h, 0); },
+    /** Clôture habillée d'une bâche de com, texte sur les deux faces. i.nb : panneaux du même côté droit, n : rang de celui-ci. */
+    bachecom(k, l, h, i, n) {
+      B.heras(k, l, h);
+      const w = l - 0.08, H = h - 0.2, m0 = i.nb || 1, lots = i.md === 'long' ? Math.max(1, Math.floor(m0 / panneaux(i.tx, w, H))) : m0, lot = Math.floor((n * lots) / m0), de = Math.ceil((lot * m0) / lots), q = Math.ceil(((lot + 1) * m0) / lots) - de, mat = bacheDeCom(i, q, w, H);
+      for (const s of [1, -1]) { const g = new X.PlaneGeometry(w, H), uv = g.attributes.uv, r = s > 0 ? n - de : q - 1 - (n - de); for (let j = 0; j < uv.count; j++) uv.setX(j, (r + uv.getX(j)) / q); k.add(g, mat, 0, h / 2 + 0.07, s * 0.03, 0, s > 0 ? 0 : PI); }
+    },
     bache(k, l, h) { B.heras(k, l, h); const c = m('#2f5f4a', { roughness: 0.9, side: X.DoubleSide }); for (const z of [-0.022, 0.022]) k.plane(l - 0.1, h - 0.25, c, 0, h / 2 + 0.07, z); },
     ganivelle(k, l, h) { const b = m('#8a6a48', { roughness: 0.95 }), n = Math.round(l / 0.1); for (let i = 0; i < n; i++) k.box(0.04, h * (0.92 + 0.08 * ((i * 7) % 5) / 5), 0.02, b, -l / 2 + (l * (i + 0.5)) / n, h * 0.48, 0, 0, 0, (((i * 13) % 7) - 3) * 0.008); for (const y of [0.25, h - 0.2]) k.bar([-l / 2, y, 0], [l / 2, y, 0], 0.008, acier(), 4); k.cyl(0.04, h + 0.1, b, -l / 2, h / 2, -0.03); },
     sangle(k, l, h) { const a = m('#22262a', { roughness: 0.4 }); for (const u of [-1, 1]) poteau(k, (u * l) / 2, h, a); for (const z of [0]) k.plane(l, 0.05, m('#1d4f9c', { side: X.DoubleSide }), 0, h - 0.08, z); },
