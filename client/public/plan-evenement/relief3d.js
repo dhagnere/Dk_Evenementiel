@@ -280,7 +280,7 @@ window.Relief = (() => {
   const baseEn = (x, y) => { for (const b of lieu?.cases.get(Math.floor(x / KASE) * 100003 + Math.floor(y / KASE)) || []) if (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && dans1(x, y, b.p[0])) return b.base; return alt(x, y); };
   /** Soubassement : là où le sol passe sous le rez-de-chaussée, le mur descend jusqu'à lui. pan(a, b, y0, y1) dessine un morceau. */
   const socle = (b, pan) => {
-    if (!(b.pied < b.base - 0.04)) return;
+    if (b.mon?.sol || !(b.pied < b.base - 0.04)) return;
     for (const ring of b.p) {
       let ar = 0;
       ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]; ar += p[0] * q[1] - q[0] * p[1]; });
