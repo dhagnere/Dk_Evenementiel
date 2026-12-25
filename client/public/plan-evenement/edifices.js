@@ -103,6 +103,7 @@ window.Edifices = (() => {
     { k: 'gare', x: 655640, y: 7104038, ry: 0, r: [-30, 10, -30, 20], s: 1387, h: 9, nom: 'Gare de Dunkerque' },
     { k: 'pavillons-gare', x: 655692, y: 7104052, ry: 0, r: [-6, 6, -12, 12], s: 167, h: 4.4 },
     { k: 'parc-ecluse', x: 655816, y: 7104143, ry: 0, r: [-4, 4, -6, 6], s: 2790, h: 12, nom: 'Parc de stationnement et commerces' },
+    { k: 'sanitaires-thevenet', x: 656253, y: 7104635, ry: 0, r: [-3, 3, -3, 3], s: 109, h: 3.5, nom: 'Sanitaires publics' },
     { k: 'kiosque-saint-pol', x: 653749.6, y: 7103717.6, ry: 0, r: [-3, 3, -3, 3], s: 73, h: 8, nom: 'Kiosque' },
     { k: 'mairie-fort-mardyck', x: 651175, y: 7103766, ry: -2.8316, r: [-20, 20, -17, 14], s: 687, h: 9.5 },
   ];
@@ -158,7 +159,7 @@ window.Edifices = (() => {
   const MIROIRS = [660844, 7107354];
   /** Noms à afficher, absents de la BD TOPO ou mal écrits : nom, nature, Lambert 93. */
   const NOMS = [
-    ['Poste de secours des Alliés', 'Le Marsouin, 2021', 656646, 7106083], ['Passage Devienne', 'Passage couvert', 657481.5, 7106230], ['Kiosque de Saint-Pol', 'Place de la mairie', 653749.6, 7103717.6],
+    ['Poste de secours des Alliés', 'Le Marsouin, 2021', 656646, 7106083], ['Sanitaires publics', 'Rue des Chaudronniers', 656253, 7104635], ['Passage Devienne', 'Passage couvert', 657481.5, 7106230], ['Kiosque de Saint-Pol', 'Place de la mairie', 653749.6, 7103717.6],
     ['Hôtel de ville de Dunkerque', 'Mairie et beffroi, 1901', 656186, 7104836], ['Communauté urbaine de Dunkerque', 'Siège, rue du Pertuis de la Marine', 655836.6, 7104670],
     ['Tour du Reuze', 'Tour, 1974', 656270, 7104906], ['Halle aux sucres', 'Learning center, Môle 1', 655445, 7104848], ['Patinoire Michel-Raffoux', 'Deux pistes, 2019', 655376, 7104761], ['Kursaal', 'Palais des congrès et des expositions', 657030.6, 7106108.5],
     ['Statue de Jean Bart', 'David d’Angers, 1845', 656238.7, 7104507.5], ['Théâtre Le Bateau Feu', 'Scène nationale', 656486.4, 7104791.6], ['Halles des Sœurs Blanches', 'Halles alimentaires, 2025', 656278, 7104727], ['Bibliothèque B!B', 'Ancien musée des Beaux-Arts, 1973 et 2019', 656516, 7104651], ['Ancien collège Lamartine', 'École puis collège, 1914', 656407, 7104631], ['Bâtiment Lamartine', 'Université du Littoral, 1993', 656374, 7104676], ['LAAC', 'Lieu d’art et action contemporaine', 656602.9, 7105768.5],
